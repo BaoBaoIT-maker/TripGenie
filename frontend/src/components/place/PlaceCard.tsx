@@ -307,18 +307,6 @@ export const PlaceCard = memo(function PlaceCard({
           )}
         </div>
 
-        {/* Tags */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {place.tags.slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-
         {/* Footer info: Rating & Reviews */}
         <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
           {place.rating > 0 ? (

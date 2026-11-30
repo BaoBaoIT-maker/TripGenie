@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PlacesController } from './places.controller';
 import { PlacesService } from './places.service';
+import { PlaceReviewsService } from './services/place-reviews.service';
 import { PlacesRepository } from './places.repository';
 import { GeminiEmbeddingService } from './services/gemini-embedding.service';
 import { NominatimService } from './services/nominatim.service';
@@ -15,6 +16,7 @@ import { INJECT_TOKENS } from '../../common/constants/inject-tokens';
   controllers: [PlacesController],
   providers: [
     PlacesService,
+    PlaceReviewsService,
     NominatimService,
     {
       provide: INJECT_TOKENS.PLACE_REPOSITORY,
@@ -27,6 +29,7 @@ import { INJECT_TOKENS } from '../../common/constants/inject-tokens';
   ],
   exports: [
     PlacesService,
+    PlaceReviewsService,
     NominatimService,
     INJECT_TOKENS.PLACE_REPOSITORY,
     INJECT_TOKENS.EMBEDDING_SERVICE,

@@ -53,17 +53,6 @@ describe("explore-query lib", () => {
       expect(parseExploreQuery(new URLSearchParams("category=all")).category).toBeUndefined();
     });
 
-    it("validates suitableFor against SuitableAudience enum", () => {
-      expect(parseExploreQuery(new URLSearchParams("suitableFor=couple")).suitableFor).toBe("couple");
-      expect(parseExploreQuery(new URLSearchParams("audience=family")).suitableFor).toBe("family");
-      expect(parseExploreQuery(new URLSearchParams("suitableFor=friends")).suitableFor).toBe("friends");
-      expect(parseExploreQuery(new URLSearchParams("suitableFor=solo")).suitableFor).toBe("solo");
-      expect(parseExploreQuery(new URLSearchParams("suitableFor=kids")).suitableFor).toBe("kids");
-
-      // Invalid
-      expect(parseExploreQuery(new URLSearchParams("suitableFor=invalid")).suitableFor).toBeUndefined();
-    });
-
     it("validates sort against whitelist (rating, reviews, name)", () => {
       expect(parseExploreQuery(new URLSearchParams("sort=rating")).sort).toBe("rating");
       expect(parseExploreQuery(new URLSearchParams("sortBy=reviews")).sort).toBe("reviews");
@@ -92,18 +81,16 @@ describe("explore-query lib", () => {
       expect(url.searchParams.get("keyword")).toBe("Cà phê & Trà");
     });
 
-    it("includes areaId, category, suitableFor, sort, and view when specified", () => {
+    it("includes areaId, category, sort, and view when specified", () => {
       const href = buildExploreHref({
         areaId: 2,
         category: "ca-phe",
-        suitableFor: "couple",
         sort: "rating",
         view: "split",
       });
       const url = new URL(href, "http://localhost");
       expect(url.searchParams.get("areaId")).toBe("2");
       expect(url.searchParams.get("category")).toBe("ca-phe");
-      expect(url.searchParams.get("suitableFor")).toBe("couple");
       expect(url.searchParams.get("sort")).toBe("rating");
       expect(url.searchParams.get("view")).toBe("split");
     });
@@ -118,7 +105,6 @@ describe("explore-query lib", () => {
         keyword: "Bánh xèo & Nem lụi",
         areaId: 10,
         category: "am-thuc",
-        suitableFor: "friends",
         sort: "rating",
         view: "split",
       };
@@ -158,8 +144,6 @@ describe("explore-query lib", () => {
       images: [],
       coverImage: "",
       tags: [],
-      suitableFor: ["friends"],
-      styles: ["chill"],
     });
 
     it("fills from Tier 1 (Same Category + Same Area) and falls back to Tier 2 (Same Area) when Tier 1 has < 3 results", async () => {

@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PlacesController } from './places.controller';
 import { PlacesService } from './places.service';
+import { PlaceReviewsService } from './services/place-reviews.service';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
 import { PlaceSortBy, SortOrder } from '../../common/enums/places.enum';
@@ -8,6 +9,7 @@ import { PlaceSortBy, SortOrder } from '../../common/enums/places.enum';
 describe('PlacesController', () => {
   let controller: PlacesController;
   let service: jest.Mocked<PlacesService>;
+  let reviewsService: jest.Mocked<PlaceReviewsService>;
 
   const mockPlaceItem = {
     id: 'a0000000-0000-0000-0000-000000000001',
@@ -54,6 +56,12 @@ describe('PlacesController', () => {
       syncEmbeddings: jest.fn(),
       searchPlacesGeoJson: jest.fn(),
     };
+    const mockReviewsService: Partial<jest.Mocked<PlaceReviewsService>> = {
+      getPlaceReviews: jest.fn(),
+      createReview: jest.fn(),
+      updateReview: jest.fn(),
+      deleteReview: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PlacesController],
@@ -62,11 +70,16 @@ describe('PlacesController', () => {
           provide: PlacesService,
           useValue: mockService,
         },
+        {
+          provide: PlaceReviewsService,
+          useValue: mockReviewsService,
+        },
       ],
     }).compile();
 
     controller = module.get<PlacesController>(PlacesController);
     service = module.get(PlacesService);
+    reviewsService = module.get(PlaceReviewsService);
   });
 
   it('should be defined', () => {
@@ -193,7 +206,10 @@ describe('PlacesController', () => {
 
       const result = await controller.getPlaceById(mockPlaceItem.id);
 
-      expect(service.getPlaceById).toHaveBeenCalledWith(mockPlaceItem.id);
+      expect(service.getPlaceById).toHaveBeenCalledWith(
+        mockPlaceItem.id,
+        undefined,
+      );
       expect(result).toEqual(mockDetail);
     });
   });
@@ -221,6 +237,61 @@ describe('PlacesController', () => {
 
       expect(service.syncEmbeddings).toHaveBeenCalledWith(dto);
       expect(result).toEqual(mockSyncResult);
+    });
+  });
+
+  describe('Place reviews endpoints', () => {
+    it('GET /places/:id/reviews delegates to placeReviewsService.getPlaceReviews', async () => {
+      const mockRes = {
+        items: [],
+        meta: { total: 0, page: 1, limit: 10, totalPages: 1 },
+        summary: {
+          placeRatingAvg: 4.6,
+          placeReviewCount: 25,
+          communityReviewCount: 0,
+          communityRatingAvg: 0,
+          breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        },
+        myReview: null,
+      };
+      reviewsService.getPlaceReviews.mockResolvedValue(mockRes as any);
+
+      const query = { page: 1, limit: 10 };
+      const res = await controller.getPlaceReviews(
+        mockPlaceItem.id,
+        query,
+        'viewer-1',
+      );
+
+      expect(reviewsService.getPlaceReviews).toHaveBeenCalledWith(
+        mockPlaceItem.id,
+        query,
+        'viewer-1',
+      );
+      expect(res).toEqual(mockRes);
+    });
+
+    it('DELETE /places/:id/reviews/:reviewId delegates owner-only deleteReview with userId', async () => {
+      const mockDeleteRes = {
+        success: true,
+        id: 'review-1',
+        placeRatingAvg: 4.5,
+        placeReviewCount: 24,
+      };
+      reviewsService.deleteReview.mockResolvedValue(mockDeleteRes);
+
+      const res = await controller.deletePlaceReview(
+        mockPlaceItem.id,
+        'review-1',
+        'user-1',
+      );
+
+      expect(reviewsService.deleteReview).toHaveBeenCalledWith(
+        'user-1',
+        mockPlaceItem.id,
+        'review-1',
+      );
+      expect(res).toEqual(mockDeleteRes);
     });
   });
 });

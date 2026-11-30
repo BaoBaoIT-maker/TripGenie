@@ -76,24 +76,6 @@ enum ChatSender {
   @@map("chat_sender_enum")
 }
 
-enum CrawlJobType {
-  REGION_CRAWL
-  PLACE_SYNC
-  EMBEDDING_GEN
-
-  @@map("crawl_job_type_enum")
-}
-
-enum CrawlJobStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  FAILED
-  CANCELLED
-
-  @@map("crawl_job_status_enum")
-}
-
 enum SyncStatus {
   OK
   STALE
@@ -101,15 +83,6 @@ enum SyncStatus {
   PENDING
 
   @@map("sync_status_enum")
-}
-
-enum CoverageStatus {
-  COMPLETE
-  PARTIAL
-  NOT_COVERED
-  STALE
-
-  @@map("coverage_status_enum")
 }
 
 enum ItineraryStatus {
@@ -264,7 +237,6 @@ model User {
   contentReports          ContentReport[]      @relation("UserReported")
   reviewedReports         ContentReport[]      @relation("AdminReviewedReports")
   auditLogs               AuditLog[]
-  crawlJobs               CrawlJob[]           @relation("UserCrawlJobs")
   receivedNotifications   Notification[]       @relation("ReceivedNotifications")
   triggeredNotifications  Notification[]       @relation("TriggeredNotifications")
   sentTripInvitations     TripInvitation[]     @relation("SentTripInvitations")
@@ -326,8 +298,6 @@ model TravelArea {
   parent      TravelArea?         @relation("TravelAreaParent", fields: [parentId], references: [id])
   children    TravelArea[]        @relation("TravelAreaParent")
   places      Place[]
-  coverage    DataCoverage?
-  crawlJobs   CrawlJob[]
   documents   KnowledgeDocument[]
   itineraries Itinerary[]
   transitHubs TransitHub[]
@@ -411,7 +381,6 @@ model Place {
   destinations     ItineraryDestination[]
   lodgings         ItineraryLodging[]
   proposals        GroupPlaceProposal[]
-  crawlJobs        CrawlJob[]
 
   @@index([areaId])
   @@index([categoryId])
@@ -484,23 +453,20 @@ model PlaceSource {
 }
 
 model PlaceReview {
-  id           String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  userId       String    @map("user_id") @db.Uuid
-  placeId      String    @map("place_id") @db.Uuid
-  rating       Int
-  title        String?   @db.VarChar(255)
-  comment      String?
-  images       String[]
-  helpfulCount Int       @default(0) @map("helpful_count")
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id        String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  placeId   String   @map("place_id") @db.Uuid
+  rating    Int
+  comment   String?
+  images    String[] @default([])
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
 
   @@unique([userId, placeId], map: "unique_user_place_review")
-  @@index([placeId])
+  @@index([placeId, createdAt(sort: Desc)])
   @@index([userId])
   @@map("place_reviews")
 }
@@ -872,57 +838,6 @@ model BannedWord {
   @@index([category])
   @@index([action])
   @@map("banned_words")
-}
-
-model DataCoverage {
-  areaId         Int                      @id @map("area_id")
-  placeCount     Int                      @default(0) @map("place_count")
-  status         CoverageStatus           @default(NOT_COVERED)
-  lastCrawledAt  DateTime?                @map("last_crawled_at") @db.Timestamptz
-  staleThreshold Unsupported("interval")? @default(dbgenerated("'7 days'::interval")) @map("stale_threshold")
-  updatedAt      DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-
-  area TravelArea @relation(fields: [areaId], references: [id], onDelete: Cascade)
-
-  @@map("data_coverage")
-}
-
-model CrawlJob {
-  id             String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  jobType        CrawlJobType   @map("job_type")
-  status         CrawlJobStatus @default(PENDING)
-  areaId         Int?           @map("area_id")
-  placeId        String?        @map("place_id") @db.Uuid
-  provider       String?        @db.VarChar(50)
-  params         Json           @default("{}")
-  priority       Int            @default(5)
-  totalItems     Int?           @map("total_items")
-  processedItems Int            @default(0) @map("processed_items")
-  insertedCount  Int            @default(0) @map("inserted_count")
-  updatedCount   Int            @default(0) @map("updated_count")
-  duplicateCount Int            @default(0) @map("duplicate_count")
-  errorCount     Int            @default(0) @map("error_count")
-  checkpoint     Json           @default("{}")
-  scheduledAt    DateTime       @default(now()) @map("scheduled_at") @db.Timestamptz
-  startedAt      DateTime?      @map("started_at") @db.Timestamptz
-  completedAt    DateTime?      @map("completed_at") @db.Timestamptz
-  lastError      String?        @map("last_error")
-  retryCount     Int            @default(0) @map("retry_count")
-  maxRetries     Int            @default(3) @map("max_retries")
-  bullmqJobId    String?        @map("bullmq_job_id") @db.VarChar(255)
-  createdBy      String?        @map("created_by") @db.Uuid
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-
-  area    TravelArea? @relation(fields: [areaId], references: [id], onDelete: SetNull)
-  place   Place?      @relation(fields: [placeId], references: [id], onDelete: SetNull)
-  creator User?       @relation("UserCrawlJobs", fields: [createdBy], references: [id], onDelete: SetNull)
-
-  @@index([status])
-  @@index([jobType])
-  @@index([status, priority, scheduledAt])
-  @@index([areaId])
-  @@map("crawl_jobs")
 }
 
 model KnowledgeDocument {

@@ -47,7 +47,6 @@ const mockPlace: Place = {
   priceRangeText: "100k - 300k",
   coverImage: "https://example.com/bana.jpg",
   tags: ["checkin", "view-dep"],
-  suitableFor: ["couple", "family"],
   openingHoursText: "08:00 - 18:00",
 };
 

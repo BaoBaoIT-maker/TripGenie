@@ -10,6 +10,7 @@ import { PlaceCard } from "@/components/place/PlaceCard";
 import { PlaceDetailSkeleton } from "@/components/place/ExploreListSkeleton";
 import { PhotoContributeModal } from "@/components/place/PhotoContributeModal";
 import { PlacePhotoLightboxModal } from "@/components/place/PlacePhotoLightboxModal";
+import { PlaceReviewsSection } from "@/components/place/PlaceReviewsSection";
 import { PendingContributedPhotosStrip } from "@/components/place/PendingContributedPhotosStrip";
 import { usePlacePhotoContributions } from "@/components/place/use-place-photo-contributions";
 import { SectionHeader } from "@/components/common/SectionHeader";
@@ -233,8 +234,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
       openStatusDisplay ||
       place.phone ||
       place.website ||
-      cityDisplay ||
-      place.tags.length > 0
+      cityDisplay
   );
 
   return (
@@ -645,24 +645,22 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                   )
                 )}
               </div>
-
-              {place.tags.length > 0 && (
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-500 mr-1">
-                    {pd.topicsLabel}
-                  </span>
-                  {place.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-slate-200/80 text-xs font-semibold text-slate-700"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
           )}
+
+          {/* Community Reviews & Ratings Section */}
+          <PlaceReviewsSection
+            placeId={place.id}
+            placeName={place.name}
+            placeSlug={initialSlug || place.slug}
+            initialRating={place.rating}
+            initialReviewCount={place.reviewCount}
+            onPlaceRatingUpdated={(rating, reviewCount) =>
+              setPlace((prev) =>
+                prev ? { ...prev, rating, reviewCount } : prev
+              )
+            }
+          />
         </div>
 
         {/* Right Column: Focused Sticky Action Card (Span 4) */}

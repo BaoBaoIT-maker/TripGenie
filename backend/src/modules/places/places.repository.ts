@@ -9,7 +9,6 @@ import {
   TravelAreaRow,
   PlaceForEmbedding,
 } from './interfaces/place-repository.interface';
-import { AMENITY_FILTERS, AMENITY_ALIASES } from './amenity-filters';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
 import { PlaceSortBy, SortOrder } from '../../common/enums/places.enum';
@@ -63,7 +62,6 @@ export class PlacesRepository implements IPlaceRepository {
       keyword,
       areaId,
       categorySlugs,
-      amenities,
       lat,
       lng,
       radiusMeters,
@@ -106,24 +104,6 @@ export class PlacesRepository implements IPlaceRepository {
       const placeholders = categorySlugs.map(() => `$${paramIdx++}`).join(', ');
       conditions.push(`c.slug IN (${placeholders})`);
       args.push(...categorySlugs);
-    }
-
-    // Filter by Contextual Amenities / Tags
-    if (amenities && amenities.length > 0) {
-      for (const a of amenities) {
-        const slug = a.trim().toLowerCase();
-        if (!slug) continue;
-        const predicate = AMENITY_FILTERS[AMENITY_ALIASES[slug] ?? slug];
-        if (predicate) {
-          conditions.push(predicate);
-        } else {
-          const tagIdx = paramIdx++;
-          conditions.push(
-            `(p.tags @> ARRAY[$${tagIdx}]::text[] OR p.description ILIKE '%' || $${tagIdx} || '%')`,
-          );
-          args.push(slug);
-        }
-      }
     }
 
     // Filter by Budget Levels

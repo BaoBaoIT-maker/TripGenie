@@ -88,8 +88,8 @@ export interface Place {
   phone?: string;
   website?: string;
   tags: string[];
-  suitableFor: SuitableAudience[];
-  styles: TravelStyle[];
+  suitableFor?: SuitableAudience[];
+  styles?: TravelStyle[];
   matchScore?: number; // Ví dụ: 95 (%)
   matchReason?: string;
   isOpenNow?: boolean | null;
@@ -97,4 +97,84 @@ export interface Place {
   attributes?: PlaceAttributes;
   featured?: boolean;
   distanceKm?: number;
+}
+
+export const PLACE_REVIEW_UI_CONFIG = {
+  MIN_RATING: 1,
+  MAX_RATING: 5,
+  MAX_COMMENT_LENGTH: 1500,
+  MAX_IMAGES: 4,
+  PAGE_SIZE: 6,
+  SKELETON_COUNT: 3,
+  RATING_TIERS: [5, 4, 3, 2, 1] as const,
+  FALLBACK_AVATAR_INITIAL: "T",
+  GUEST_VIEWER_KEY: "guest",
+} as const;
+
+export type PlaceReviewSortMode = "newest" | "highest" | "lowest";
+
+export interface PlaceReviewAuthor {
+  id: string;
+  fullName: string;
+  username?: string | null;
+  avatarUrl?: string | null;
+}
+
+export interface PlaceReviewItem {
+  id: string;
+  userId: string;
+  placeId: string;
+  rating: number;
+  comment: string | null;
+  images: string[];
+  createdAt: string;
+  updatedAt: string;
+  user: PlaceReviewAuthor;
+}
+
+export interface PlaceReviewSummary {
+  placeRatingAvg: number;
+  placeReviewCount: number;
+  communityReviewCount: number;
+  communityRatingAvg: number;
+  breakdown: Record<"1" | "2" | "3" | "4" | "5", number>;
+}
+
+export interface PlaceReviewsResponse {
+  items: PlaceReviewItem[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  summary: PlaceReviewSummary;
+  myReview: PlaceReviewItem | null;
+}
+
+export interface QueryPlaceReviewsParams {
+  page?: number;
+  limit?: number;
+  rating?: number;
+  sort?: PlaceReviewSortMode;
+}
+
+export interface CreatePlaceReviewPayload {
+  rating: number;
+  comment?: string | null;
+  images?: string[];
+}
+
+export interface UpdatePlaceReviewPayload {
+  rating?: number;
+  comment?: string | null;
+  images?: string[];
+}
+
+export interface PlaceReviewMutationResponse {
+  review?: PlaceReviewItem;
+  success?: boolean;
+  id?: string;
+  placeRatingAvg: number;
+  placeReviewCount: number;
 }

@@ -1,10 +1,14 @@
 import { apiClient } from "@/lib/api-client";
+import { DEFAULT_MAP_CENTER } from "@/features/map/map-config";
 import {
+  CreatePlaceReviewPayload,
   PendingContributedPhoto,
   Place,
   PlaceCategory,
-  SuitableAudience,
-  TravelStyle,
+  PlaceReviewMutationResponse,
+  PlaceReviewsResponse,
+  QueryPlaceReviewsParams,
+  UpdatePlaceReviewPayload,
 } from "@/types/place";
 
 export interface BackendCategoryItem {
@@ -46,11 +50,9 @@ export interface PlaceFilterParams {
   keyword?: string;
   category?: PlaceCategory | "all" | string;
   categorySlugs?: string[] | string;
-  amenities?: string[] | string;
   city?: string;
   areaId?: number;
   areaSlug?: string;
-  suitableFor?: SuitableAudience;
   minRating?: number;
   budgetLevels?: string[] | string;
   openNow?: boolean;
@@ -247,22 +249,12 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
         ? [coverImage]
         : [];
 
-  const city = dto.city || dto.area?.nameVi || dto.area?.name || "Đà Nẵng";
-  const tags: string[] = Array.isArray(dto.tags) && dto.tags.length > 0
-    ? dto.tags
-    : [dto.category?.nameVi || catMapping.label, city].filter(Boolean);
-
-  const suitableFor: SuitableAudience[] = ["friends", "couple", "solo", "family"];
-  const styles: TravelStyle[] = ["chill", "checkin", "foodie"];
+  const city = dto.city || dto.area?.nameVi || dto.area?.name || "";
+  const tags: string[] = Array.isArray(dto.tags) ? dto.tags : [];
 
   const matchScore = dto.similarityScore
     ? Math.min(99, Math.max(50, Math.round(dto.similarityScore * 100)))
     : undefined;
-
-  let openingHoursText: string | undefined = undefined;
-  if (dto.isOpenNow !== null && dto.isOpenNow !== undefined) {
-    openingHoursText = dto.isOpenNow ? "Đang mở cửa" : "Đã đóng cửa";
-  }
 
   const realRating = dto.ratingAvg ? Number(dto.ratingAvg) : 0;
   const realReviews = dto.reviewCount ? Number(dto.reviewCount) : 0;
@@ -286,8 +278,8 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
     areaNameVi: dto.area?.nameVi ?? null,
     address: dto.address || city,
     city,
-    latitude: Number(dto.latitude) || 16.0544,
-    longitude: Number(dto.longitude) || 108.2022,
+    latitude: Number(dto.latitude) || DEFAULT_MAP_CENTER.latitude,
+    longitude: Number(dto.longitude) || DEFAULT_MAP_CENTER.longitude,
     rating: realRating,
     reviewCount: realReviews,
     priceLevel,
@@ -298,19 +290,12 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
     phone: dto.phone || undefined,
     website: dto.website || undefined,
     tags,
-    suitableFor,
-    styles,
     matchScore,
-    matchReason: matchScore
-      ? `Độ tương đồng ngữ nghĩa AI ${matchScore}% với tìm kiếm của bạn`
-      : undefined,
     isOpenNow: dto.isOpenNow ?? null,
-    openingHoursText,
     attributes:
       dto.attributes && typeof dto.attributes === "object"
         ? dto.attributes
         : undefined,
-    featured: realRating >= 4.5 || Boolean(dto.imageCount && dto.imageCount > 0),
     distanceKm:
       typeof dto.distanceMeters === "number" && dto.distanceMeters >= 0
         ? Math.round(dto.distanceMeters / 100) / 10
@@ -332,7 +317,6 @@ export const placeService = {
       if (params?.keyword?.trim()) searchParams.set("keyword", params.keyword.trim());
       if (params?.areaId) searchParams.set("areaId", String(params.areaId));
       if (params?.areaSlug?.trim()) searchParams.set("areaSlug", params.areaSlug.trim());
-      if (params?.suitableFor) searchParams.set("suitableFor", params.suitableFor);
 
       if (params?.categorySlugs) {
         const val = Array.isArray(params.categorySlugs)
@@ -343,10 +327,6 @@ export const placeService = {
         searchParams.set("categorySlugs", params.category);
       }
 
-      if (params?.amenities) {
-        const val = Array.isArray(params.amenities) ? params.amenities.join(",") : params.amenities;
-        if (val) searchParams.set("amenities", val);
-      }
       if (params?.minRating) searchParams.set("minRating", String(params.minRating));
       if (params?.sortBy) {
         const sortMap: Record<string, string> = {
@@ -633,5 +613,59 @@ export const placeService = {
       method: "POST",
       body: formData,
     });
+  },
+
+  async getPlaceReviews(
+    placeId: string,
+    params?: QueryPlaceReviewsParams
+  ): Promise<PlaceReviewsResponse> {
+    const query = new URLSearchParams();
+    if (params?.page) query.set("page", String(params.page));
+    if (params?.limit) query.set("limit", String(params.limit));
+    if (params?.rating) query.set("rating", String(params.rating));
+    if (params?.sort) query.set("sort", params.sort);
+    const qs = query.toString();
+    return apiClient<PlaceReviewsResponse>(
+      `/places/${placeId}/reviews${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  async createPlaceReview(
+    placeId: string,
+    payload: CreatePlaceReviewPayload
+  ): Promise<PlaceReviewMutationResponse> {
+    return apiClient<PlaceReviewMutationResponse>(
+      `/places/${placeId}/reviews`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async updatePlaceReview(
+    placeId: string,
+    reviewId: string,
+    payload: UpdatePlaceReviewPayload
+  ): Promise<PlaceReviewMutationResponse> {
+    return apiClient<PlaceReviewMutationResponse>(
+      `/places/${placeId}/reviews/${reviewId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async deletePlaceReview(
+    placeId: string,
+    reviewId: string
+  ): Promise<PlaceReviewMutationResponse> {
+    return apiClient<PlaceReviewMutationResponse>(
+      `/places/${placeId}/reviews/${reviewId}`,
+      {
+        method: "DELETE",
+      }
+    );
   },
 };

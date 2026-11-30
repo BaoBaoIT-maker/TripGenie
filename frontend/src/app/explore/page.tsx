@@ -44,7 +44,7 @@ import {
   type BackendTravelAreaItem,
   type GeocodedLocation,
 } from "@/services/place.service";
-import { Place, SuitableAudience } from "@/types/place";
+import { Place } from "@/types/place";
 import { DiscoveryPlace, RadiusKm, MAP_RADIUS_OPTIONS } from "@/features/map/types";
 import { parseSearchIntent } from "@/features/map/lib/search-intent";
 import { SUPER_CATEGORIES, type SuperCategory } from "@/config/categories";
@@ -394,7 +394,6 @@ function ExploreContent() {
   const [keyword, setKeyword] = useState<string>(parsedQuery.keyword || "");
   const [selectedAreaId, setSelectedAreaId] = useState<number | "all">(parsedQuery.areaId || "all");
   const [selectedSuperCategoryId, setSelectedSuperCategoryId] = useState<string>(parsedQuery.category || "all");
-  const [selectedAudience, setSelectedAudience] = useState<SuitableAudience | "all">(parsedQuery.suitableFor || "all");
   const [selectedSort, setSelectedSort] = useState<ExploreSort>(parsedQuery.sort || "rating");
 
   // Multi-criteria GPS & Radius & Quality Filters
@@ -411,10 +410,9 @@ function ExploreContent() {
     let count = 0;
     if (minRating !== null) count++;
     if (selectedBudgetLevel !== null) count++;
-    if (selectedAudience !== "all") count++;
     if (useGpsSearch && radiusKm !== 5) count++;
     return count;
-  }, [minRating, selectedBudgetLevel, selectedAudience, useGpsSearch, radiusKm]);
+  }, [minRating, selectedBudgetLevel, useGpsSearch, radiusKm]);
 
   // Pagination & Data
   const [page, setPage] = useState(1);
@@ -480,12 +478,6 @@ function ExploreContent() {
     const nextCategory = parsedQuery.category || "all";
     if (selectedSuperCategoryId !== nextCategory) {
       setSelectedSuperCategoryId(nextCategory);
-      filterChanged = true;
-    }
-
-    const nextAudience = parsedQuery.suitableFor || "all";
-    if (selectedAudience !== nextAudience) {
-      setSelectedAudience(nextAudience);
       filterChanged = true;
     }
 
@@ -667,9 +659,6 @@ function ExploreContent() {
       setIsFallbackResult(Boolean(res.isFallback));
 
       let items = res.places;
-      if (selectedAudience !== "all") {
-        items = items.filter((p) => p.suitableFor.includes(selectedAudience));
-      }
 
       // If initialSelectedId is present and not yet in items, fetch it directly and prepend
       if (initialSelectedId && !items.some((p) => p.id === initialSelectedId || p.slug === initialSelectedId)) {
@@ -715,7 +704,6 @@ function ExploreContent() {
     keyword,
     selectedAreaId,
     activeSuperCategory.slugs,
-    selectedAudience,
     selectedSort,
     minRating,
     selectedBudgetLevel,
@@ -914,7 +902,6 @@ function ExploreContent() {
     setIsFallbackResult(false);
     setSelectedAreaId("all");
     setSelectedSuperCategoryId("all");
-    setSelectedAudience("all");
     setUseGpsSearch(false);
     setRadiusKm(5);
     setMinRating(null);
@@ -984,7 +971,6 @@ function ExploreContent() {
     geocodedLocation !== null ||
     selectedAreaId !== "all" ||
     selectedSuperCategoryId !== "all" ||
-    selectedAudience !== "all" ||
     useGpsSearch ||
     minRating !== null ||
     selectedBudgetLevel !== null ||
@@ -1362,13 +1348,11 @@ function ExploreContent() {
         onOpenChange={setIsFilterSheetOpen}
         minRating={minRating}
         selectedBudgetLevel={selectedBudgetLevel}
-        selectedAudience={selectedAudience}
         useGpsSearch={useGpsSearch}
         radiusKm={radiusKm}
-        onApplyFilters={({ minRating: r, budgetLevel: b, audience: a, radiusKm: rad }) => {
+        onApplyFilters={({ minRating: r, budgetLevel: b, radiusKm: rad }) => {
           setMinRating(r);
           setSelectedBudgetLevel(b);
-          setSelectedAudience(a);
           setRadiusKm(rad);
           setPage(1);
         }}

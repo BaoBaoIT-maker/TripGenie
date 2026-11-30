@@ -75,7 +75,6 @@ async function importApprovedPlaces() {
 
     if (isCleanMode) {
       console.log('🧹 Chế độ --clean: Đang dọn sạch dữ liệu địa điểm cũ trong DB...');
-      await pool.query('UPDATE crawl_jobs SET place_id = NULL WHERE place_id IS NOT NULL');
       await pool.query('DELETE FROM places');
       await pool.query('UPDATE itineraries SET total_places = 0');
       console.log('✅ Đã xóa sạch toàn bộ địa điểm cũ (Tài khoản, Tỉnh thành, Danh mục giữ nguyên 100%).\n');

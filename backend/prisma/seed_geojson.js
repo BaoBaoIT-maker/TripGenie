@@ -211,17 +211,9 @@ async function migrateLegacyAreas(client) {
     await client.query('UPDATE travel_areas SET parent_id = $1 WHERE parent_id = $2', [targetId, legacyId]);
     await client.query('UPDATE places SET area_id = $1 WHERE area_id = $2', [targetId, legacyId]);
     await client.query('UPDATE itineraries SET area_id = $1 WHERE area_id = $2', [targetId, legacyId]);
-    await client.query('UPDATE crawl_jobs SET area_id = $1 WHERE area_id = $2', [targetId, legacyId]);
     await client.query('UPDATE knowledge_documents SET area_id = $1 WHERE area_id = $2', [targetId, legacyId]);
     if (hasTransitHubs) {
       await client.query('UPDATE transit_hubs SET area_id = $1 WHERE area_id = $2', [targetId, legacyId]);
-    }
-
-    const covRes = await client.query('SELECT area_id FROM data_coverage WHERE area_id = $1', [targetId]);
-    if (covRes.rows.length > 0) {
-      await client.query('DELETE FROM data_coverage WHERE area_id = $1', [legacyId]);
-    } else {
-      await client.query('UPDATE data_coverage SET area_id = $1 WHERE area_id = $2', [targetId, legacyId]);
     }
 
     await client.query('DELETE FROM travel_areas WHERE id = $1', [legacyId]);

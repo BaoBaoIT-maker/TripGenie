@@ -1,5 +1,4 @@
 import { SUPER_CATEGORIES } from "@/config/categories";
-import type { SuitableAudience } from "@/types/place";
 
 export type ExploreSort = "rating" | "reviews" | "name";
 export type ExploreView = "grid" | "split";
@@ -9,7 +8,6 @@ export interface ExploreQuery {
   areaId?: number;
   areaSlug?: string;
   category?: string;
-  suitableFor?: SuitableAudience;
   sort?: ExploreSort;
   view?: ExploreView;
 }
@@ -25,14 +23,6 @@ const CATEGORY_ALIASES: Record<string, string> = {
   relaxation: "luu-tru",
   shopping: "mua-sam",
 };
-
-const VALID_AUDIENCES: readonly SuitableAudience[] = [
-  "couple",
-  "family",
-  "friends",
-  "solo",
-  "kids",
-];
 
 const VALID_SORTS: readonly ExploreSort[] = ["rating", "reviews", "name"];
 
@@ -92,19 +82,13 @@ export function parseExploreQuery(params: URLSearchParams): ExploreQuery {
     query.category = resolvedCat;
   }
 
-  // 4. Suitable Audience (supports suitableFor or fallback audience)
-  const rawAudience = (params.get("suitableFor") || params.get("audience"))?.trim().toLowerCase();
-  if (rawAudience && VALID_AUDIENCES.includes(rawAudience as SuitableAudience)) {
-    query.suitableFor = rawAudience as SuitableAudience;
-  }
-
-  // 5. Sort (supports sort or fallback sortBy)
+  // 4. Sort (supports sort or fallback sortBy)
   const rawSort = (params.get("sort") || params.get("sortBy"))?.trim().toLowerCase();
   if (rawSort && VALID_SORTS.includes(rawSort as ExploreSort)) {
     query.sort = rawSort as ExploreSort;
   }
 
-  // 6. View mode (defaults to grid)
+  // 5. View mode (defaults to grid)
   const rawView = params.get("view")?.trim().toLowerCase();
   if (rawView === "split") {
     query.view = "split";
@@ -134,10 +118,6 @@ export function buildExploreHref(filters: Partial<ExploreQuery>): string {
   const resolvedCategory = resolveExploreCategoryId(filters.category);
   if (resolvedCategory) {
     params.set("category", resolvedCategory);
-  }
-
-  if (filters.suitableFor && VALID_AUDIENCES.includes(filters.suitableFor)) {
-    params.set("suitableFor", filters.suitableFor);
   }
 
   if (filters.sort && VALID_SORTS.includes(filters.sort)) {

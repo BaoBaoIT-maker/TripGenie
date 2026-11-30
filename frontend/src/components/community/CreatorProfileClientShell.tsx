@@ -38,7 +38,6 @@ import { formatVnd } from "@/features/planner/model/itinerary-format";
 import {
   COMMUNITY_UI_CONSTANTS,
   deriveHandleFromFullName,
-  formatRelativeTime,
   formatTripDuration,
   getVideoThumbnailSrc,
   isVideoUrl,

@@ -472,6 +472,7 @@ describe('PlacesService', () => {
           name: 'Da Nang',
           nameVi: 'Đà Nẵng',
           slug: 'da-nang',
+          translations: null,
           type: 'PROVINCE',
           bboxMinLat: 15.97,
           bboxMaxLat: 16.16,

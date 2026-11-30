@@ -95,20 +95,6 @@ export function resolvePostAuthorSubtitle(
   };
 }
 
-export function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return isoDate;
-  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSec < 60) return "Vừa xong";
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} phút trước`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr} giờ trước`;
-  const diffDay = Math.floor(diffHr / 24);
-  if (diffDay < 30) return `${diffDay} ngày trước`;
-  return date.toLocaleDateString("vi-VN");
-}
-
 export function formatTripDuration(
   startDate?: string | null,
   endDate?: string | null,

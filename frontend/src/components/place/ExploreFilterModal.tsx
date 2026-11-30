@@ -2,20 +2,11 @@
 
 import * as React from "react";
 import { X } from "lucide-react";
-import { SuitableAudience } from "@/types/place";
 import { RadiusKm, MAP_RADIUS_OPTIONS } from "@/features/map/types";
 import { cn } from "@/lib/utils";
 import { CommunityModalPortal } from "@/components/community/CommunityModalPortal";
 import { useI18n } from "@/i18n";
 import type { TranslationKey } from "@/i18n";
-
-const AUDIENCES: { id: SuitableAudience | "all"; labelKey: TranslationKey }[] = [
-  { id: "all", labelKey: "explore.filterModal.audienceAll" },
-  { id: "couple", labelKey: "explore.filterModal.audienceCouple" },
-  { id: "family", labelKey: "explore.filterModal.audienceFamily" },
-  { id: "friends", labelKey: "explore.filterModal.audienceFriends" },
-  { id: "solo", labelKey: "explore.filterModal.audienceSolo" },
-];
 
 const RATING_FILTER_OPTIONS: { val: number | null; label?: string }[] = [
   { val: null },
@@ -56,7 +47,6 @@ const RADIUS_OPTIONS = MAP_RADIUS_OPTIONS;
 export interface ExploreFilterValues {
   minRating: number | null;
   budgetLevel: string | null;
-  audience: SuitableAudience | "all";
   radiusKm: RadiusKm;
 }
 
@@ -65,7 +55,6 @@ export interface ExploreFilterModalProps {
   onOpenChange: (open: boolean) => void;
   minRating: number | null;
   selectedBudgetLevel: string | null;
-  selectedAudience: SuitableAudience | "all";
   useGpsSearch: boolean;
   radiusKm: RadiusKm;
   onApplyFilters: (values: ExploreFilterValues) => void;
@@ -77,7 +66,6 @@ export function ExploreFilterModal({
   onOpenChange,
   minRating,
   selectedBudgetLevel,
-  selectedAudience,
   useGpsSearch,
   radiusKm,
   onApplyFilters,
@@ -88,7 +76,6 @@ export function ExploreFilterModal({
   // Staging / Draft state to isolate interactions from network queries & map re-renders
   const [draftMinRating, setDraftMinRating] = React.useState<number | null>(minRating);
   const [draftBudgetLevel, setDraftBudgetLevel] = React.useState<string | null>(selectedBudgetLevel);
-  const [draftAudience, setDraftAudience] = React.useState<SuitableAudience | "all">(selectedAudience);
   const [draftRadiusKm, setDraftRadiusKm] = React.useState<RadiusKm>(radiusKm);
   const [wasOpen, setWasOpen] = React.useState(open);
 
@@ -97,7 +84,6 @@ export function ExploreFilterModal({
     setWasOpen(true);
     setDraftMinRating(minRating);
     setDraftBudgetLevel(selectedBudgetLevel);
-    setDraftAudience(selectedAudience);
     setDraftRadiusKm(radiusKm);
   } else if (!open && wasOpen) {
     setWasOpen(false);
@@ -107,10 +93,9 @@ export function ExploreFilterModal({
     let count = 0;
     if (draftMinRating !== null) count++;
     if (draftBudgetLevel !== null) count++;
-    if (draftAudience !== "all") count++;
     if (useGpsSearch && draftRadiusKm !== 5) count++;
     return count;
-  }, [draftMinRating, draftBudgetLevel, draftAudience, useGpsSearch, draftRadiusKm]);
+  }, [draftMinRating, draftBudgetLevel, useGpsSearch, draftRadiusKm]);
 
   // Single select for budget level: clicking active unselects it, clicking inactive sets it
   const handleToggleBudget = (id: string) => {
@@ -121,7 +106,6 @@ export function ExploreFilterModal({
     onApplyFilters({
       minRating: draftMinRating,
       budgetLevel: draftBudgetLevel,
-      audience: draftAudience,
       radiusKm: draftRadiusKm,
     });
     onOpenChange(false);
@@ -130,7 +114,6 @@ export function ExploreFilterModal({
   const handleReset = () => {
     setDraftMinRating(null);
     setDraftBudgetLevel(null);
-    setDraftAudience("all");
     setDraftRadiusKm(5);
     onResetFilters();
     onOpenChange(false);
@@ -244,35 +227,7 @@ export function ExploreFilterModal({
           </div>
         </div>
 
-        {/* Section 3: Audience */}
-        <div className="space-y-2 pt-3 border-t border-[#E2E8F0]">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
-            <i className="fa-solid fa-users text-[#0194F3] text-xs shrink-0" />
-            <span>{fm.audienceHeading}</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {AUDIENCES.map((aud) => {
-              const isSelected = draftAudience === aud.id;
-              return (
-                <button
-                  key={aud.id}
-                  type="button"
-                  onClick={() => setDraftAudience(aud.id)}
-                  className={cn(
-                    "py-1.5 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border",
-                    isSelected
-                      ? "bg-[#0194F3] text-white border-[#0194F3] shadow-xs font-bold"
-                      : "bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9]"
-                  )}
-                >
-                  {t(aud.labelKey)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Section 4: GPS Radius (if GPS search active) */}
+        {/* Section 3: GPS Radius (if GPS search active) */}
         {useGpsSearch && (
           <div className="space-y-2 pt-3 border-t border-[#E2E8F0]">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#0194F3]">

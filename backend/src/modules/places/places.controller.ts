@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -22,7 +24,13 @@ import { RateLimitTier } from '@/config/rate-limit.config';
 import { RawUploadFile } from '../community/interfaces/media-storage.interface';
 import { PLACE_PHOTO_CONTRIBUTION_CONFIG } from './places.constants';
 import { ContributePlacePhotoDto } from './dto/contribute-place-photo.dto';
+import {
+  CreatePlaceReviewDto,
+  QueryPlaceReviewsDto,
+  UpdatePlaceReviewDto,
+} from './dto/place-reviews.dto';
 import { PlacesService } from './places.service';
+import { PlaceReviewsService } from './services/place-reviews.service';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
 import {
@@ -40,7 +48,10 @@ import {
 
 @Controller('places')
 export class PlacesController {
-  constructor(private readonly placesService: PlacesService) {}
+  constructor(
+    private readonly placesService: PlacesService,
+    private readonly placeReviewsService: PlaceReviewsService,
+  ) {}
 
   /**
    * Search and filter places based on multi-criteria filter form.
@@ -150,6 +161,64 @@ export class PlacesController {
       file,
       dto.caption,
     );
+  }
+
+  /**
+   * List community reviews & rating summary for a place.
+   * Public endpoint; when logged in, also returns viewer's `myReview`.
+   */
+  @Get(':id/reviews')
+  @UseGuards(OptionalJwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async getPlaceReviews(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Query() query: QueryPlaceReviewsDto,
+    @CurrentUser('id') viewerId?: string,
+  ) {
+    return this.placeReviewsService.getPlaceReviews(id, query, viewerId);
+  }
+
+  /**
+   * Create a review (1 review per user per place).
+   */
+  @Post(':id/reviews')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.CREATED)
+  async createPlaceReview(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreatePlaceReviewDto,
+  ) {
+    return this.placeReviewsService.createReview(userId, id, dto);
+  }
+
+  /**
+   * Update the current user's review on a place.
+   */
+  @Patch(':id/reviews/:reviewId')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async updatePlaceReview(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('reviewId', new ParseUUIDPipe({ version: '4' })) reviewId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdatePlaceReviewDto,
+  ) {
+    return this.placeReviewsService.updateReview(userId, id, reviewId, dto);
+  }
+
+  /**
+   * Delete a review (strictly owner-only).
+   */
+  @Delete(':id/reviews/:reviewId')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async deletePlaceReview(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Param('reviewId', new ParseUUIDPipe({ version: '4' })) reviewId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.placeReviewsService.deleteReview(userId, id, reviewId);
   }
 
   /**

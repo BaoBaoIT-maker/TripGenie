@@ -21,6 +21,7 @@ const USER_SCOPED_QUERY_PREFIXES = [
   ['community'],
   ['admin'],
   ['user-preferences'],
+  ['place-reviews'],
 ] as const;
 
 export function useAuth() {
@@ -56,6 +57,7 @@ export function useAuth() {
         } else if (event.newValue?.startsWith('login')) {
           queryClient.removeQueries({ queryKey: ['itineraries'] });
           queryClient.removeQueries({ queryKey: ['community'] });
+          queryClient.removeQueries({ queryKey: ['place-reviews'] });
           queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
         }
       }
@@ -82,6 +84,7 @@ export function useAuth() {
       queryClient.setQueryData(AUTH_QUERY_KEY, data.user);
       queryClient.removeQueries({ queryKey: ['itineraries'] });
       queryClient.removeQueries({ queryKey: ['community'] });
+      queryClient.removeQueries({ queryKey: ['place-reviews'] });
       broadcastAuthEvent('login');
     },
   });
@@ -94,6 +97,7 @@ export function useAuth() {
     mutationFn: authService.verifyEmail,
     onSuccess: (data) => {
       queryClient.setQueryData(AUTH_QUERY_KEY, data.user);
+      queryClient.removeQueries({ queryKey: ['place-reviews'] });
       broadcastAuthEvent('login');
     },
   });

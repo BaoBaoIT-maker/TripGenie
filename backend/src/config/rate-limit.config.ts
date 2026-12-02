@@ -3,6 +3,7 @@ import { registerAs } from '@nestjs/config';
 export enum RateLimitTier {
   GLOBAL = 'GLOBAL',
   AUTH_LOGIN = 'AUTH_LOGIN',
+  AUTH_REFRESH = 'AUTH_REFRESH',
   AI_GENERATE = 'AI_GENERATE',
   AI_CHAT = 'AI_CHAT',
   MEDIA_UPLOAD = 'MEDIA_UPLOAD',
@@ -30,6 +31,11 @@ export const RATE_LIMIT_DEFAULT_TIERS: Record<RateLimitTier, RateLimitTierConfig
   [RateLimitTier.AUTH_LOGIN]: {
     ttl: 60,
     limit: 5,
+    keyBy: 'ip',
+  },
+  [RateLimitTier.AUTH_REFRESH]: {
+    ttl: 60,
+    limit: 20,
     keyBy: 'ip',
   },
   [RateLimitTier.AI_GENERATE]: {
@@ -68,6 +74,15 @@ export const rateLimitConfig = registerAs<RateLimitConfig>('rateLimit', () => ({
       limit:
         Number(process.env.RATE_LIMIT_AUTH_LIMIT) ||
         RATE_LIMIT_DEFAULT_TIERS[RateLimitTier.AUTH_LOGIN].limit,
+      keyBy: 'ip',
+    },
+    [RateLimitTier.AUTH_REFRESH]: {
+      ttl:
+        Number(process.env.RATE_LIMIT_AUTH_REFRESH_TTL) ||
+        RATE_LIMIT_DEFAULT_TIERS[RateLimitTier.AUTH_REFRESH].ttl,
+      limit:
+        Number(process.env.RATE_LIMIT_AUTH_REFRESH_LIMIT) ||
+        RATE_LIMIT_DEFAULT_TIERS[RateLimitTier.AUTH_REFRESH].limit,
       keyBy: 'ip',
     },
     [RateLimitTier.AI_GENERATE]: {

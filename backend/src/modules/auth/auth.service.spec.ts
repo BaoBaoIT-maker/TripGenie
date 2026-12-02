@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
   ForbiddenException,
   BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import * as bcrypt from 'bcrypt';
@@ -16,6 +17,7 @@ import { PasswordResetService } from './services/password-reset.service';
 import { TokenBlacklistService } from './services/token-blacklist.service';
 import { INJECT_TOKENS } from '@/common/constants/inject-tokens';
 import { AUTH_CONSTANTS } from '@/common/constants/auth.constants';
+import { ERROR_CODES } from '@/common/constants/error-codes';
 
 describe('AuthService', () => {
   let authService: AuthService;
@@ -45,6 +47,7 @@ describe('AuthService', () => {
     mockJwtService = {
       signAsync: jest.fn().mockResolvedValue('mock_token'),
       verify: jest.fn(),
+      verifyAsync: jest.fn(),
       decode: jest.fn().mockReturnValue({
         jti: 'mock_jti',
         exp: Math.floor(Date.now() / 1000) + 3600,
@@ -140,6 +143,12 @@ describe('AuthService', () => {
       revokeAccessToken: jest.fn().mockResolvedValue(undefined),
       revokeByJti: jest.fn().mockResolvedValue(undefined),
       isBlacklisted: jest.fn().mockResolvedValue(false),
+      registerRefreshSession: jest.fn().mockResolvedValue(undefined),
+      rotateRefreshSession: jest
+        .fn()
+        .mockResolvedValue(AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.OK),
+      revokeRefreshSession: jest.fn().mockResolvedValue(undefined),
+      revokeRefreshSessionBySid: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -438,5 +447,184 @@ describe('AuthService', () => {
       );
       expect(res.tokens).toBeDefined();
     });
+  });
+
+  describe('token lifecycle: login, refresh rotation, logout', () => {
+    const activeUser = {
+      id: 'user-1',
+      username: 'traveler1',
+      email: 'user@example.com',
+      fullName: 'Traveler One',
+      role: 'USER',
+      isActive: true,
+      isVerified: true,
+      authVersion: 2,
+      passwordHash: '',
+    };
+
+    beforeEach(async () => {
+      activeUser.passwordHash = await bcrypt.hash('ValidPassword123!', 10);
+      mockUsersRepository.findByIdentifier.mockResolvedValue(activeUser);
+      mockUsersRepository.findById.mockResolvedValue(activeUser);
+      mockUsersRepository.findUserWithIdentities.mockResolvedValue({
+        ...activeUser,
+        identities: [],
+      });
+    });
+
+    it('login đăng ký refresh session với sid, jti, TTL 7d và ký access token 15m', async () => {
+      await authService.login({
+        identifier: 'user@example.com',
+        password: 'ValidPassword123!',
+      });
+
+      expect(mockJwtService.signAsync).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ sub: 'user-1', jti: expect.any(String) }),
+        expect.objectContaining({ secret: 'secret', expiresIn: '15m' }),
+      );
+      expect(mockJwtService.signAsync).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          sub: 'user-1',
+          jti: expect.any(String),
+          sid: expect.any(String),
+        }),
+        expect.objectContaining({ secret: 'refresh_secret', expiresIn: '7d' }),
+      );
+
+      const refreshSignedPayload = mockJwtService.signAsync.mock.calls[1][0];
+      expect(mockTokenBlacklistService.registerRefreshSession).toHaveBeenCalledWith(
+        refreshSignedPayload.sid,
+        refreshSignedPayload.jti,
+        604800,
+      );
+    });
+
+    it('refreshTokens xoay vòng session atomic và giữ nguyên sid với jti mới', async () => {
+      mockJwtService.verifyAsync.mockResolvedValueOnce({
+        sub: 'user-1',
+        sid: 'sid-1',
+        jti: 'old-refresh-jti',
+        authVersion: 2,
+      });
+      mockTokenBlacklistService.rotateRefreshSession.mockResolvedValueOnce(
+        AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.OK,
+      );
+
+      const tokens = await authService.refreshTokens('valid.refresh.token');
+
+      expect(tokens).toEqual({
+        accessToken: 'mock_token',
+        refreshToken: 'mock_token',
+      });
+      expect(mockTokenBlacklistService.rotateRefreshSession).toHaveBeenCalledWith(
+        'sid-1',
+        'old-refresh-jti',
+        expect.any(String),
+        604800,
+      );
+      const nextRefreshJti =
+        mockTokenBlacklistService.rotateRefreshSession.mock.calls[0][2];
+      expect(nextRefreshJti).not.toBe('old-refresh-jti');
+      expect(mockJwtService.signAsync).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          sid: 'sid-1',
+          jti: nextRefreshJti,
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it('refreshTokens trả UnauthorizedException TOKEN_REVOKED khi session MISSING hoặc REUSED', async () => {
+      for (const status of [
+        AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.MISSING,
+        AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.REUSED,
+      ]) {
+        mockJwtService.verifyAsync.mockResolvedValueOnce({
+          sub: 'user-1',
+          sid: 'sid-1',
+          jti: 'stale-jti',
+          authVersion: 2,
+        });
+        mockTokenBlacklistService.rotateRefreshSession.mockResolvedValueOnce(
+          status,
+        );
+
+        await expect(authService.refreshTokens('token')).rejects.toMatchObject({
+          response: expect.objectContaining({ code: ERROR_CODES.TOKEN_REVOKED }),
+        });
+      }
+    });
+
+    it('refreshTokens giữ nguyên ServiceUnavailableException khi Redis sập (fail-closed)', async () => {
+      mockJwtService.verifyAsync.mockResolvedValueOnce({
+        sub: 'user-1',
+        sid: 'sid-1',
+        jti: 'jti-1',
+        authVersion: 2,
+      });
+      mockTokenBlacklistService.rotateRefreshSession.mockRejectedValueOnce(
+        new ServiceUnavailableException('Redis down'),
+      );
+
+      await expect(authService.refreshTokens('token')).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('refreshTokens thu hồi sid khi user bị khóa hoặc lệch authVersion', async () => {
+      mockJwtService.verifyAsync.mockResolvedValueOnce({
+        sub: 'user-1',
+        sid: 'sid-banned',
+        jti: 'jti-1',
+        authVersion: 2,
+      });
+      mockUsersRepository.findById.mockResolvedValueOnce({
+        ...activeUser,
+        isActive: false,
+      });
+
+      await expect(authService.refreshTokens('token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(
+        mockTokenBlacklistService.revokeRefreshSessionBySid,
+      ).toHaveBeenCalledWith('sid-banned');
+
+      mockJwtService.verifyAsync.mockResolvedValueOnce({
+        sub: 'user-1',
+        sid: 'sid-stale-ver',
+        jti: 'jti-2',
+        authVersion: 1,
+      });
+      mockUsersRepository.findById.mockResolvedValueOnce({
+        ...activeUser,
+        authVersion: 2,
+      });
+
+      await expect(authService.refreshTokens('token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(
+        mockTokenBlacklistService.revokeRefreshSessionBySid,
+      ).toHaveBeenCalledWith('sid-stale-ver');
+    });
+
+    it('logout thu hồi cả accessToken và refreshSession', async () => {
+      await authService.logout({
+        accessToken: 'acc-token',
+        refreshToken: 'ref-token',
+      });
+
+      expect(mockTokenBlacklistService.revokeAccessToken).toHaveBeenCalledWith(
+        'acc-token',
+      );
+      expect(
+        mockTokenBlacklistService.revokeRefreshSession,
+      ).toHaveBeenCalledWith('ref-token');
+    });
+
   });
 });

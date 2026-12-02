@@ -18,7 +18,12 @@ import Redis from 'ioredis';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { INJECT_TOKENS } from '@/common/constants/inject-tokens';
-import { AUTH_CONSTANTS } from '@/common/constants/auth.constants';
+import {
+  AUTH_CONSTANTS,
+  parseDurationToMs,
+} from '@/common/constants/auth.constants';
+import { ERROR_CODES } from '@/common/constants/error-codes';
+import { JwtPayload } from '@/common/types';
 import { IUsersRepository } from '@/modules/users/interfaces/users-repository.interface';
 import {
   RegisterDto,
@@ -509,23 +514,43 @@ export class AuthService {
     );
   }
 
+  private getAccessTokenExpiresIn(): string {
+    return this.configService.get<string>(
+      'JWT_EXPIRES_IN',
+      AUTH_CONSTANTS.DEFAULT_ACCESS_TOKEN_EXPIRES_IN,
+    );
+  }
+
+  private getRefreshTokenExpiresIn(): string {
+    return this.configService.get<string>(
+      'JWT_REFRESH_EXPIRES_IN',
+      AUTH_CONSTANTS.DEFAULT_REFRESH_TOKEN_EXPIRES_IN,
+    );
+  }
+
+  private getRefreshTtlSeconds(): number {
+    return Math.ceil(parseDurationToMs(this.getRefreshTokenExpiresIn()) / 1_000);
+  }
+
   async refreshTokens(refreshToken: string): Promise<AuthTokens> {
     try {
-      const payload = this.jwtService.verify(refreshToken, {
-        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
-      });
+      const payload = await this.jwtService.verifyAsync<JwtPayload>(
+        refreshToken,
+        {
+          secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        },
+      );
 
-      if (payload.jti) {
-        const isRevoked = await this.tokenBlacklistService.isBlacklisted(
-          payload.jti,
-        );
-        if (isRevoked) {
-          throw new UnauthorizedException('Phiên đăng nhập đã bị thu hồi');
-        }
+      if (!payload.sub || !payload.sid || !payload.jti) {
+        throw new UnauthorizedException({
+          code: ERROR_CODES.TOKEN_REVOKED,
+          message: 'Refresh token không hợp lệ',
+        });
       }
 
       const user = await this.usersRepository.findById(payload.sub);
       if (!user || !user.isActive) {
+        await this.tokenBlacklistService.revokeRefreshSessionBySid(payload.sid);
         throw new UnauthorizedException(
           'Tài khoản không hợp lệ hoặc đã bị khóa',
         );
@@ -534,14 +559,52 @@ export class AuthService {
       const currentAuthVersion = user.authVersion ?? 0;
       const tokenAuthVersion = payload.authVersion ?? 0;
       if (tokenAuthVersion !== currentAuthVersion) {
-        throw new UnauthorizedException(
-          'Phiên làm việc đã hết hạn do thay đổi tài khoản',
-        );
+        await this.tokenBlacklistService.revokeRefreshSessionBySid(payload.sid);
+        throw new UnauthorizedException({
+          code: ERROR_CODES.TOKEN_REVOKED,
+          message: 'Phiên làm việc đã hết hạn do thay đổi tài khoản',
+        });
       }
 
-      return this.generateTokens(user);
-    } catch (err: any) {
-      if (err instanceof UnauthorizedException) {
+      const nextAccessJti = randomUUID();
+      const nextRefreshJti = randomUUID();
+
+      const rotateStatus =
+        await this.tokenBlacklistService.rotateRefreshSession(
+          payload.sid,
+          payload.jti,
+          nextRefreshJti,
+          this.getRefreshTtlSeconds(),
+        );
+
+      if (rotateStatus === AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.REUSED) {
+        this.logger.warn(
+          `Refresh token reuse detected for user=${user.id}, sid=${payload.sid} — session revoked`,
+        );
+        throw new UnauthorizedException({
+          code: ERROR_CODES.TOKEN_REVOKED,
+          message:
+            'Phát hiện sử dụng lại refresh token, phiên đăng nhập đã bị thu hồi',
+        });
+      }
+
+      if (rotateStatus !== AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.OK) {
+        throw new UnauthorizedException({
+          code: ERROR_CODES.TOKEN_REVOKED,
+          message: 'Phiên đăng nhập đã bị thu hồi hoặc hết hạn',
+        });
+      }
+
+      return this.signTokenPair(user, {
+        accessJti: nextAccessJti,
+        refreshJti: nextRefreshJti,
+        sid: payload.sid,
+      });
+    } catch (err: unknown) {
+      if (
+        err instanceof UnauthorizedException ||
+        err instanceof ServiceUnavailableException
+      ) {
         throw err;
       }
       throw new UnauthorizedException(
@@ -550,38 +613,24 @@ export class AuthService {
     }
   }
 
-  async verifyAccessToken(
-    token: string,
-  ): Promise<{ sub: string; email: string; role: string }> {
-    try {
-      return await this.jwtService.verifyAsync(token, {
-        secret: this.configService.getOrThrow<string>('JWT_SECRET'),
-      });
-    } catch {
-      throw new UnauthorizedException('Token không hợp lệ hoặc đã hết hạn');
-    }
-  }
-
   async logout(options: {
     accessToken?: string;
     refreshToken?: string;
   }): Promise<void> {
-    const tryRevoke = async (token?: string) => {
-      if (!token) return;
-      try {
-        await this.tokenBlacklistService.revokeAccessToken(token);
-      } catch {
-        // Non-blocking revocation failure
-      }
-    };
-
     await Promise.all([
-      tryRevoke(options.accessToken),
-      tryRevoke(options.refreshToken),
+      options.accessToken
+        ? this.tokenBlacklistService.revokeAccessToken(options.accessToken)
+        : Promise.resolve(),
+      options.refreshToken
+        ? this.tokenBlacklistService.revokeRefreshSession(options.refreshToken)
+        : Promise.resolve(),
     ]);
   }
 
-  private async generateTokens(user: User): Promise<AuthTokens> {
+  private async signTokenPair(
+    user: User,
+    ids: { accessJti: string; refreshJti: string; sid: string },
+  ): Promise<AuthTokens> {
     const basePayload = {
       sub: user.id,
       username: user.username,
@@ -592,28 +641,42 @@ export class AuthService {
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
-        { ...basePayload, jti: randomUUID() },
+        { ...basePayload, jti: ids.accessJti },
         {
           secret: this.configService.getOrThrow<string>('JWT_SECRET'),
-          expiresIn: this.configService.get<string>(
-            'JWT_EXPIRES_IN',
-            '1d',
-          ) as any,
+          expiresIn: this.getAccessTokenExpiresIn() as any,
         },
       ),
       this.jwtService.signAsync(
-        { ...basePayload, jti: randomUUID() },
+        { ...basePayload, jti: ids.refreshJti, sid: ids.sid },
         {
           secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
-          expiresIn: this.configService.get<string>(
-            'JWT_REFRESH_EXPIRES_IN',
-            '7d',
-          ) as any,
+          expiresIn: this.getRefreshTokenExpiresIn() as any,
         },
       ),
     ]);
 
     return { accessToken, refreshToken };
+  }
+
+  private async generateTokens(user: User): Promise<AuthTokens> {
+    const sid = randomUUID();
+    const accessJti = randomUUID();
+    const refreshJti = randomUUID();
+
+    const tokens = await this.signTokenPair(user, {
+      accessJti,
+      refreshJti,
+      sid,
+    });
+
+    await this.tokenBlacklistService.registerRefreshSession(
+      sid,
+      refreshJti,
+      this.getRefreshTtlSeconds(),
+    );
+
+    return tokens;
   }
 
   public async formatUserResponse(user: User): Promise<UserResponse> {

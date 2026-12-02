@@ -4,6 +4,8 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { JwtPayload } from '@/common/types';
+import { AUTH_CONSTANTS } from '@/common/constants/auth.constants';
+import { ERROR_CODES } from '@/common/constants/error-codes';
 import { INJECT_TOKENS } from '@/common/constants/inject-tokens';
 import { IUsersRepository } from '@/modules/users/interfaces/users-repository.interface';
 import { TokenBlacklistService } from '../services/token-blacklist.service';
@@ -19,7 +21,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req: Request) => {
-          if (req?.cookies?.accessToken) return req.cookies.accessToken;
+          if (req?.cookies?.[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME]) {
+            return req.cookies[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME];
+          }
           const fromHeader = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
           if (fromHeader) return fromHeader;
           if (req?.query?.token && typeof req.query.token === 'string') {
@@ -29,10 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         },
       ]),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>(
-        'JWT_SECRET',
-        'your_super_secret_jwt_key_min_32_characters',
-      ),
+      secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
       passReqToCallback: false,
     });
   }
@@ -48,9 +49,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         payload.jti,
       );
       if (revoked) {
-        throw new UnauthorizedException(
-          'Token đã bị thu hồi, vui lòng đăng nhập lại',
-        );
+        throw new UnauthorizedException({
+          code: ERROR_CODES.TOKEN_REVOKED,
+          message: 'Token đã bị thu hồi, vui lòng đăng nhập lại',
+        });
       }
     }
 

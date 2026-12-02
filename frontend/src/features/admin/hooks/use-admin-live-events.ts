@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { API_BASE_URL } from "@/lib/api-client";
+import { openAuthenticatedEventStream } from "@/lib/event-stream";
 import {
   ADMIN_LIVE_EVENT_MESSAGES,
   ADMIN_LIVE_EVENT_TYPES,
@@ -37,9 +38,8 @@ export function useAdminLiveEvents(enabled: boolean) {
     if (!enabled || typeof window === "undefined") return;
 
     const streamUrl = `${API_BASE_URL}/admin/live-events`;
-    const es = new EventSource(streamUrl, { withCredentials: true });
 
-    es.onmessage = (event) => {
+    return openAuthenticatedEventStream(streamUrl, (event) => {
       if (!event.data) return;
 
       try {
@@ -108,14 +108,6 @@ export function useAdminLiveEvents(enabled: boolean) {
       } catch {
         // Ignore heartbeat or malformed non-JSON messages
       }
-    };
-
-    es.onerror = () => {
-      // Browser EventSource handles automatic reconnect natively
-    };
-
-    return () => {
-      es.close();
-    };
+    });
   }, [enabled, queryClient, router]);
 }

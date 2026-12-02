@@ -45,24 +45,27 @@ async function bootstrap() {
     }),
   );
 
-  // CORS Configuration (credentials: true for HttpOnly cookies, supports loopback equivalence and Vercel domains)
-  const frontendUrl = configService.getOrThrow<string>('FRONTEND_BASE_URL');
+  // CORS Configuration (credentials: true for HttpOnly cookies, supports comma-separated origins & loopback equivalence)
+  const rawOrigins = configService
+    .getOrThrow<string>('FRONTEND_BASE_URL')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
   const allowedOrigins = Array.from(
-    new Set([
-      ...frontendUrl.split(',').map((o) => o.trim()),
-      frontendUrl.replace('localhost', '127.0.0.1'),
-      frontendUrl.replace('127.0.0.1', 'localhost'),
-    ]),
+    new Set(
+      rawOrigins.flatMap((o) => [
+        o,
+        o.replace('localhost', '127.0.0.1'),
+        o.replace('127.0.0.1', 'localhost'),
+      ]),
+    ),
   );
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (!origin) return callback(null, true);
-      const isExplicitlyAllowed = allowedOrigins.includes(origin);
-      const isVercelDomain = /^https:\/\/[a-zA-Z0-9_-]+\.vercel\.app$/.test(origin);
-      if (isExplicitlyAllowed || isVercelDomain) {
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
         logger.warn(`Blocked by CORS: ${origin}`);

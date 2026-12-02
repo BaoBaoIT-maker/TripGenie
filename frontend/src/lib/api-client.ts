@@ -38,14 +38,61 @@ const resolveApiBaseUrl = (): string => {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
+const AUTH_REFRESH_LOCK_NAME = 'tripgenie:auth_refresh_lock';
+const AUTH_REFRESH_TIMESTAMP_KEY = 'tripgenie:auth_refreshed_at';
+const RECENT_REFRESH_WINDOW_MS = 5_000;
+
 let refreshPromise: Promise<boolean> | null = null;
 
-async function attemptTokenRefresh(): Promise<boolean> {
+function readLastRefreshTimestamp(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = window.localStorage.getItem(AUTH_REFRESH_TIMESTAMP_KEY);
+    const parsed = raw ? Number(raw) : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function markRefreshSucceeded(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(AUTH_REFRESH_TIMESTAMP_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
+function hasRecentCrossTabRefresh(requestStartedAt: number): boolean {
+  const lastRefreshedAt = readLastRefreshTimestamp();
+  return (
+    lastRefreshedAt > requestStartedAt &&
+    Date.now() - lastRefreshedAt <= RECENT_REFRESH_WINDOW_MS
+  );
+}
+
+async function runWithRefreshLock(task: () => Promise<boolean>): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    try {
+      return await navigator.locks.request(AUTH_REFRESH_LOCK_NAME, task);
+    } catch {
+      // Fallback when Web Locks is blocked (e.g. opaque origin or restricted test env)
+    }
+  }
+  return task();
+}
+
+async function attemptTokenRefresh(requestStartedAt: number): Promise<boolean> {
   if (refreshPromise) {
     return refreshPromise;
   }
 
-  refreshPromise = (async () => {
+  refreshPromise = runWithRefreshLock(async () => {
+    if (hasRecentCrossTabRefresh(requestStartedAt)) {
+      return true;
+    }
+
     try {
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
@@ -56,13 +103,17 @@ async function attemptTokenRefresh(): Promise<boolean> {
         body: JSON.stringify({}),
       });
 
-      return response.ok;
+      if (response.ok) {
+        markRefreshSucceeded();
+        return true;
+      }
+      return false;
     } catch {
       return false;
-    } finally {
-      refreshPromise = null;
     }
-  })();
+  }).finally(() => {
+    refreshPromise = null;
+  });
 
   return refreshPromise;
 }
@@ -96,6 +147,7 @@ export async function apiClient<T = unknown>(
     credentials: 'include',
   };
 
+  const requestStartedAt = Date.now();
   let response: Response;
   try {
     response = await fetch(url, config);
@@ -111,10 +163,11 @@ export async function apiClient<T = unknown>(
     endpoint.includes('/auth/login') ||
     endpoint.includes('/auth/register') ||
     endpoint.includes('/auth/refresh') ||
+    endpoint.includes('/auth/logout') ||
     options.skipAuthRefresh;
 
   if (response.status === 401 && !isAuthEndpoint) {
-    const refreshed = await attemptTokenRefresh();
+    const refreshed = await attemptTokenRefresh(requestStartedAt);
     if (refreshed) {
       // Retry original request once
       try {

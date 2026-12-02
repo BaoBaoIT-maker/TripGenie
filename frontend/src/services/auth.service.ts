@@ -1,4 +1,4 @@
-import { apiClient, ApiClientError } from '@/lib/api-client';
+import { API_BASE_URL, apiClient, ApiClientError } from '@/lib/api-client';
 import {
   AuthUser,
   AuthResponse,
@@ -9,9 +9,6 @@ import {
   ResendVerificationEmailResult,
   LoginDto,
 } from '@/types/auth';
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
 
 export const authService = {
   async getMe(): Promise<AuthUser | null> {
@@ -103,6 +100,7 @@ export const authService = {
   async logout(): Promise<{ message: string }> {
     return apiClient<{ message: string }>('/auth/logout', {
       method: 'POST',
+      keepalive: true,
       skipAuthRefresh: true,
     });
   },

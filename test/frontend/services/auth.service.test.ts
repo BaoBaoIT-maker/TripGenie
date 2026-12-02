@@ -96,10 +96,6 @@ describe('authService', () => {
         role: 'USER' as const,
         isVerified: true,
       },
-      tokens: {
-        accessToken: 'mock_at',
-        refreshToken: 'mock_rt',
-      },
     };
 
     const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce({
@@ -198,8 +194,8 @@ describe('authService', () => {
     expect(result.user.email).toBe('traveler1@example.com');
   });
 
-  it('logout gửi request và trả về thông báo', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+  it('logout gửi request với keepalive và credentials rồi trả về thông báo', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
       headers: new Headers({ 'content-type': 'application/json' }),
@@ -207,6 +203,18 @@ describe('authService', () => {
     } as Response);
 
     const res = await authService.logout();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/logout'),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+      }),
+    );
     expect(res.message).toBeDefined();
+  });
+
+  it('getGoogleAuthUrl sử dụng chung API_BASE_URL từ api-client', () => {
+    expect(authService.getGoogleAuthUrl()).toBe('/api/v1/auth/google');
   });
 });

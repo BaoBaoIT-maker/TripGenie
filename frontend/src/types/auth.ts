@@ -19,14 +19,8 @@ export interface AuthUser {
   capabilities?: UserCapabilities;
 }
 
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
 export interface AuthResponse {
   user: AuthUser;
-  tokens?: AuthTokens;
 }
 
 export interface RegisterDto {

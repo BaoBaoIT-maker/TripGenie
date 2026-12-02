@@ -1,4 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -51,7 +55,10 @@ describe('AuthController', () => {
     };
 
     mockConfigService = {
-      get: jest.fn().mockReturnValue('http://localhost:3000'),
+      get: jest.fn().mockImplementation((key: string, defaultValue?: any) => {
+        if (key === 'FRONTEND_BASE_URL') return 'http://localhost:3000';
+        return defaultValue;
+      }),
       getOrThrow: jest.fn().mockReturnValue('http://localhost:3000'),
     };
 
@@ -84,13 +91,34 @@ describe('AuthController', () => {
   });
 
   describe('verifyEmail', () => {
-    it('nên gọi AuthService.verifyEmail và setAuthCookies', async () => {
+    it('nên gọi AuthService.verifyEmail, setAuthCookies và không trả tokens trong JSON', async () => {
       const dto = { token: 'valid-32-byte-hex-token' };
       const mockRes: any = { cookie: jest.fn() };
       const res = await controller.verifyEmail(dto, mockRes);
       expect(mockAuthService.verifyEmail).toHaveBeenCalledWith(dto.token);
-      expect(mockRes.cookie).toHaveBeenCalled();
+      expect(mockRes.cookie).toHaveBeenCalledTimes(2);
       expect(res.user.email).toBe('traveler1@example.com');
+      expect(res).not.toHaveProperty('tokens');
+    });
+  });
+
+  describe('checkRegistrationStatus', () => {
+    it('setAuthCookies khi đã xác thực và không trả tokens trong JSON', async () => {
+      mockAuthService.checkRegistrationStatus.mockResolvedValueOnce({
+        verified: true,
+        user: { id: '1', email: 'traveler1@example.com' },
+        tokens: { accessToken: 'a', refreshToken: 'r' },
+      });
+      const mockRes: any = { cookie: jest.fn() };
+
+      const res = await controller.checkRegistrationStatus('reg-1', mockRes);
+
+      expect(mockRes.cookie).toHaveBeenCalledTimes(2);
+      expect(res).toEqual({
+        verified: true,
+        user: { id: '1', email: 'traveler1@example.com' },
+      });
+      expect(res).not.toHaveProperty('tokens');
     });
   });
 
@@ -107,7 +135,7 @@ describe('AuthController', () => {
   });
 
   describe('login', () => {
-    it('nên gọi AuthService.login và setAuthCookies', async () => {
+    it('nên gọi AuthService.login, setAuthCookies đúng path và không trả tokens trong JSON', async () => {
       const dto = {
         identifier: 'traveler1@example.com',
         password: 'Password123!',
@@ -115,13 +143,84 @@ describe('AuthController', () => {
       const mockRes: any = { cookie: jest.fn() };
       const res = await controller.login(dto, mockRes);
       expect(mockAuthService.login).toHaveBeenCalledWith(dto);
-      expect(mockRes.cookie).toHaveBeenCalled();
+      expect(mockRes.cookie).toHaveBeenCalledWith('accessToken', 'a', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 900_000,
+      });
+      expect(mockRes.cookie).toHaveBeenCalledWith('refreshToken', 'r', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/api/v1/auth',
+        maxAge: 604_800_000,
+      });
       expect(res.user.email).toBe('traveler1@example.com');
+      expect(res).not.toHaveProperty('tokens');
+    });
+  });
+
+  describe('refresh', () => {
+    it('cấp cookie mới khi thành công và không trả tokens trong JSON', async () => {
+      const mockReq: any = { cookies: { refreshToken: 'ref-token' } };
+      const mockRes: any = { clearCookie: jest.fn(), cookie: jest.fn() };
+
+      const res = await controller.refresh(mockReq, mockRes);
+
+      expect(mockAuthService.refreshTokens).toHaveBeenCalledWith('ref-token');
+      expect(mockRes.cookie).toHaveBeenCalledWith('refreshToken', 'r', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/api/v1/auth',
+        maxAge: 604_800_000,
+      });
+      expect(res).not.toHaveProperty('tokens');
+      expect(res.message).toBeDefined();
+    });
+
+    it('xóa cookies đúng path khi refreshTokens ném UnauthorizedException', async () => {
+      mockAuthService.refreshTokens.mockRejectedValueOnce(
+        new UnauthorizedException('Token revoked'),
+      );
+      const mockReq: any = { cookies: { refreshToken: 'ref-token' } };
+      const mockRes: any = { clearCookie: jest.fn(), cookie: jest.fn() };
+
+      await expect(controller.refresh(mockReq, mockRes)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockRes.clearCookie).toHaveBeenCalledWith('accessToken', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/',
+      });
+      expect(mockRes.clearCookie).toHaveBeenCalledWith('refreshToken', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/api/v1/auth',
+      });
+    });
+
+    it('KHÔNG xóa cookies khi refreshTokens ném ServiceUnavailableException (503)', async () => {
+      mockAuthService.refreshTokens.mockRejectedValueOnce(
+        new ServiceUnavailableException('Redis down'),
+      );
+      const mockReq: any = { cookies: { refreshToken: 'ref-token' } };
+      const mockRes: any = { clearCookie: jest.fn(), cookie: jest.fn() };
+
+      await expect(controller.refresh(mockReq, mockRes)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(mockRes.clearCookie).not.toHaveBeenCalled();
     });
   });
 
   describe('logout', () => {
-    it('logout an toàn gọi authService.logout và luôn luôn xóa cookies', async () => {
+    it('logout an toàn gọi authService.logout và luôn luôn xóa cookies đúng path', async () => {
       const mockReq: any = {
         cookies: { accessToken: 'acc-token', refreshToken: 'ref-token' },
         headers: {},
@@ -135,14 +234,21 @@ describe('AuthController', () => {
         refreshToken: 'ref-token',
       });
       expect(mockRes.clearCookie).toHaveBeenCalledWith('accessToken', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
         path: '/',
       });
       expect(mockRes.clearCookie).toHaveBeenCalledWith('refreshToken', {
-        path: '/',
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/api/v1/auth',
       });
       expect(res.message).toBe('Đăng xuất thành công');
     });
   });
+
 
   describe('forgot-password & reset-password', () => {
     it('nên gọi AuthService.forgotPassword', async () => {

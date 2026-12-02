@@ -7,6 +7,8 @@ export interface JwtPayload {
   email?: string | null;
   role: UserRole;
   authVersion?: number;
+  /** Session ID — present on refresh tokens for Redis session allowlist & rotation */
+  sid?: string;
   jti?: string;
   iat?: number;
   exp?: number;

@@ -11,7 +11,7 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Response, Request } from 'express';
+import { CookieOptions, Response, Request } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
@@ -28,6 +28,10 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { RequestLocale } from '@/common/decorators/request-locale.decorator';
 import { AppLocale } from '@/common/i18n/locale.util';
+import {
+  AUTH_CONSTANTS,
+  parseDurationToMs,
+} from '@/common/constants/auth.constants';
 import { AuthenticatedUser } from '@/common/types';
 import { UserResponse } from './interfaces/auth.interface';
 import { RateLimit } from '../../common/decorators/rate-limit.decorator';
@@ -40,32 +44,54 @@ export class AuthController {
     private readonly configService: ConfigService,
   ) {}
 
+  private getCookieBaseOptions(): CookieOptions {
+    const isProd = this.configService.get<string>('NODE_ENV') === 'production';
+
+    return {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: AUTH_CONSTANTS.COOKIE_SAME_SITE,
+      path: AUTH_CONSTANTS.COOKIE_PATH,
+    };
+  }
+
   private setAuthCookies(
     res: Response,
     tokens: { accessToken: string; refreshToken: string },
   ) {
-    const isProd = process.env.NODE_ENV === 'production';
+    const baseOptions = this.getCookieBaseOptions();
+    const accessMaxAge = parseDurationToMs(
+      this.configService.get<string>(
+        'JWT_EXPIRES_IN',
+        AUTH_CONSTANTS.DEFAULT_ACCESS_TOKEN_EXPIRES_IN,
+      ),
+    );
+    const refreshMaxAge = parseDurationToMs(
+      this.configService.get<string>(
+        'JWT_REFRESH_EXPIRES_IN',
+        AUTH_CONSTANTS.DEFAULT_REFRESH_TOKEN_EXPIRES_IN,
+      ),
+    );
 
-    res.cookie('accessToken', tokens.accessToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000, // 1 day
-      path: '/',
+    res.cookie(AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME, tokens.accessToken, {
+      ...baseOptions,
+      maxAge: accessMaxAge,
     });
 
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      path: '/',
+    res.cookie(AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME, tokens.refreshToken, {
+      ...baseOptions,
+      path: AUTH_CONSTANTS.REFRESH_COOKIE_PATH,
+      maxAge: refreshMaxAge,
     });
   }
 
   private clearAuthCookies(res: Response) {
-    res.clearCookie('accessToken', { path: '/' });
-    res.clearCookie('refreshToken', { path: '/' });
+    const baseOptions = this.getCookieBaseOptions();
+    res.clearCookie(AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME, baseOptions);
+    res.clearCookie(AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME, {
+      ...baseOptions,
+      path: AUTH_CONSTANTS.REFRESH_COOKIE_PATH,
+    });
   }
 
   @Post('register')
@@ -83,9 +109,9 @@ export class AuthController {
     @Body() dto: VerifyEmailDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const authResult = await this.authService.verifyEmail(dto.token);
-    this.setAuthCookies(res, authResult.tokens);
-    return authResult;
+    const { user, tokens } = await this.authService.verifyEmail(dto.token);
+    this.setAuthCookies(res, tokens);
+    return { user };
   }
 
   @Post('resend-verification-email')
@@ -103,12 +129,12 @@ export class AuthController {
     @Param('registrationId') registrationId: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result =
+    const { verified, user, tokens } =
       await this.authService.checkRegistrationStatus(registrationId);
-    if (result.verified && result.tokens) {
-      this.setAuthCookies(res, result.tokens);
+    if (verified && tokens) {
+      this.setAuthCookies(res, tokens);
     }
-    return result;
+    return user ? { verified, user } : { verified };
   }
 
   @RateLimit({ tier: RateLimitTier.AUTH_LOGIN })
@@ -118,9 +144,9 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const authResult = await this.authService.login(dto);
-    this.setAuthCookies(res, authResult.tokens);
-    return authResult;
+    const { user, tokens } = await this.authService.login(dto);
+    this.setAuthCookies(res, tokens);
+    return { user };
   }
 
   @Post('forgot-password')
@@ -144,13 +170,14 @@ export class AuthController {
     return this.authService.resetPassword(dto);
   }
 
+  @RateLimit({ tier: RateLimitTier.AUTH_REFRESH })
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const refreshToken = req.cookies?.refreshToken;
+    const refreshToken = req.cookies?.[AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME];
     if (!refreshToken) {
       this.clearAuthCookies(res);
       throw new UnauthorizedException(
@@ -161,9 +188,11 @@ export class AuthController {
     try {
       const tokens = await this.authService.refreshTokens(refreshToken);
       this.setAuthCookies(res, tokens);
-      return { tokens };
-    } catch (err: any) {
-      this.clearAuthCookies(res);
+      return { message: 'Làm mới phiên đăng nhập thành công' };
+    } catch (err: unknown) {
+      if (err instanceof UnauthorizedException) {
+        this.clearAuthCookies(res);
+      }
       throw err;
     }
   }
@@ -171,8 +200,8 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const accessToken = req.cookies?.accessToken;
-    const refreshToken = req.cookies?.refreshToken;
+    const accessToken = req.cookies?.[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME];
+    const refreshToken = req.cookies?.[AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME];
 
     await this.authService.logout({ accessToken, refreshToken });
     this.clearAuthCookies(res);
@@ -203,29 +232,11 @@ export class AuthController {
     try {
       const result = await this.authService.handleOAuthCallback(req.user);
       this.setAuthCookies(res, result.authResponse.tokens);
-      const { accessToken, refreshToken } = result.authResponse.tokens;
-      return res.redirect(
-        `${frontendUrl}/auth/callback?success=true&accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}`,
-      );
+      return res.redirect(`${frontendUrl}/auth/callback?success=true`);
     } catch (err: any) {
       const errorCode =
         err?.status === 409 ? 'account_collision' : 'oauth_failed';
       return res.redirect(`${frontendUrl}/login?error=${errorCode}`);
     }
-  }
-
-  @Post('session')
-  @HttpCode(HttpStatus.OK)
-  async establishSession(
-    @Body() body: { accessToken: string; refreshToken: string },
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    if (!body?.accessToken || !body?.refreshToken) {
-      throw new UnauthorizedException('Thiếu token xác thực');
-    }
-    const payload = await this.authService.verifyAccessToken(body.accessToken);
-    this.setAuthCookies(res, body);
-    const user = await this.authService.getProfile(payload.sub);
-    return user;
   }
 }

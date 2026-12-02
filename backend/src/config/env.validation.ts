@@ -1,4 +1,21 @@
 import * as Joi from 'joi';
+import {
+  AUTH_CONSTANTS,
+  parseDurationToMs,
+} from '../common/constants/auth.constants';
+
+/** Fails fast at boot when a JWT lifetime is not parseable by parseDurationToMs (e.g. '15m', '7d'). */
+const jwtDuration = (defaultValue: string) =>
+  Joi.string()
+    .custom((value: string, helpers) => {
+      try {
+        parseDurationToMs(value);
+        return value;
+      } catch {
+        return helpers.error('any.invalid');
+      }
+    })
+    .default(defaultValue);
 
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -28,9 +45,11 @@ export const envValidationSchema = Joi.object({
 
   // Auth & JWT
   JWT_SECRET: Joi.string().min(16).required(),
-  JWT_EXPIRES_IN: Joi.string().default('1d'),
+  JWT_EXPIRES_IN: jwtDuration(AUTH_CONSTANTS.DEFAULT_ACCESS_TOKEN_EXPIRES_IN),
   JWT_REFRESH_SECRET: Joi.string().min(16).required(),
-  JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
+  JWT_REFRESH_EXPIRES_IN: jwtDuration(
+    AUTH_CONSTANTS.DEFAULT_REFRESH_TOKEN_EXPIRES_IN,
+  ),
 
   // OAuth
   GOOGLE_CLIENT_ID: Joi.string().optional().allow(''),
@@ -89,6 +108,8 @@ export const envValidationSchema = Joi.object({
   RATE_LIMIT_GLOBAL_LIMIT: Joi.number().optional(),
   RATE_LIMIT_AUTH_TTL: Joi.number().optional(),
   RATE_LIMIT_AUTH_LIMIT: Joi.number().optional(),
+  RATE_LIMIT_AUTH_REFRESH_TTL: Joi.number().optional(),
+  RATE_LIMIT_AUTH_REFRESH_LIMIT: Joi.number().optional(),
   RATE_LIMIT_AI_GENERATE_TTL: Joi.number().optional(),
   RATE_LIMIT_AI_GENERATE_LIMIT: Joi.number().optional(),
   RATE_LIMIT_AI_CHAT_TTL: Joi.number().optional(),

@@ -12,7 +12,6 @@ import {
   type OAuthCallbackSignal,
 } from '@/features/auth/components/AuthTransitionScreen';
 import { useAuth } from '@/features/auth/hooks/use-auth';
-import { apiClient } from '@/lib/api-client';
 import { consumeOAuthReturnUrl } from '@/lib/safe-redirect';
 
 function notifyOpenerAndClose(
@@ -50,8 +49,6 @@ function SafeCallbackHandler() {
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
   const rawNext = searchParams.get('next');
-  const accessToken = searchParams.get('accessToken');
-  const refreshToken = searchParams.get('refreshToken');
 
   const { refetchUser } = useAuth();
 
@@ -76,20 +73,6 @@ function SafeCallbackHandler() {
         return;
       }
 
-      if (accessToken && refreshToken) {
-        try {
-          await apiClient('/auth/session', {
-            method: 'POST',
-            body: JSON.stringify({ accessToken, refreshToken }),
-          });
-          if (typeof window !== 'undefined') {
-            window.history.replaceState({}, '', window.location.pathname);
-          }
-        } catch {
-          // fallback to cookies set by backend redirect
-        }
-      }
-
       if (
         notifyOpenerAndClose(isPopupContext, {
           type: OAUTH_POPUP_CONFIG.MESSAGE_TYPE,
@@ -110,7 +93,7 @@ function SafeCallbackHandler() {
     }
 
     void handleCallback();
-  }, [error, rawNext, accessToken, refreshToken, refetchUser, router]);
+  }, [error, rawNext, refetchUser, router]);
 
   return <AuthTransitionScreen title={AUTH_TRANSITION_MESSAGES.VERIFYING} />;
 }

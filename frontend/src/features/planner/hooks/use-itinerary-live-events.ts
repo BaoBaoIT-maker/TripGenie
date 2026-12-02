@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useI18n } from '@/i18n';
 import { API_BASE_URL } from '@/lib/api-client';
+import { openAuthenticatedEventStream } from '@/lib/event-stream';
 import type {
   GroupProposalItem,
   GroupProposalsListResponse,
@@ -71,19 +72,16 @@ export function useItineraryLiveEvents(
   useEffect(() => {
     tRef.current = t;
   }, [t]);
-  const eventSourceRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
     if (!enabled || !itineraryId || typeof window === 'undefined') return;
 
     const streamUrl = `${API_BASE_URL}/itineraries/${itineraryId}/live-events`;
-    const es = new EventSource(streamUrl, { withCredentials: true });
-    eventSourceRef.current = es;
 
     const listKey = PROPOSALS_QUERY_KEYS.list(itineraryId);
     const detailKey = itineraryKeys.detail(itineraryId);
 
-    es.onmessage = (event) => {
+    return openAuthenticatedEventStream(streamUrl, (event) => {
       if (!event.data) return;
 
       try {
@@ -230,15 +228,6 @@ export function useItineraryLiveEvents(
       } catch {
         // Ignore malformed heartbeat or transient non-JSON stream events
       }
-    };
-
-    es.onerror = () => {
-      // EventSource automatically retries connection; no custom backoff code needed
-    };
-
-    return () => {
-      es.close();
-      eventSourceRef.current = null;
-    };
+    });
   }, [enabled, itineraryId, currentUserId, queryClient]);
 }

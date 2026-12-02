@@ -226,17 +226,32 @@ export class AuthController {
   @Get('google/callback')
   @UseGuards(AuthGuard('google'))
   async googleAuthRedirect(@Req() req: any, @Res() res: Response) {
-    const frontendUrl =
-      this.configService.getOrThrow<string>('FRONTEND_BASE_URL');
+    const frontendUrl = this.authService.getPrimaryFrontendUrl();
 
     try {
-      const result = await this.authService.handleOAuthCallback(req.user);
-      this.setAuthCookies(res, result.authResponse.tokens);
-      return res.redirect(`${frontendUrl}/auth/callback?success=true`);
+      const { code } = await this.authService.handleOAuthCallback(req.user);
+      return res.redirect(
+        `${frontendUrl}/auth/callback?success=true&code=${code}`,
+      );
     } catch (err: any) {
       const errorCode =
         err?.status === 409 ? 'account_collision' : 'oauth_failed';
       return res.redirect(`${frontendUrl}/login?error=${errorCode}`);
     }
+  }
+
+  @RateLimit({ tier: RateLimitTier.AUTH_LOGIN })
+  @Post('oauth/exchange')
+  @HttpCode(HttpStatus.OK)
+  async exchangeOAuthCode(
+    @Body() body: { code?: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!body?.code) {
+      throw new UnauthorizedException('Thiếu mã xác thực OAuth');
+    }
+    const tokens = await this.authService.consumeOAuthExchangeCode(body.code);
+    this.setAuthCookies(res, tokens);
+    return { message: 'Thiết lập phiên đăng nhập thành công' };
   }
 }

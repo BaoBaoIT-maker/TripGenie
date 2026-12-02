@@ -217,4 +217,26 @@ describe('authService', () => {
   it('getGoogleAuthUrl sử dụng chung API_BASE_URL từ api-client', () => {
     expect(authService.getGoogleAuthUrl()).toBe('/api/v1/auth/google');
   });
+
+  it('exchangeOAuthCode gửi code qua POST /auth/oauth/exchange với credentials', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ message: 'Thiết lập phiên đăng nhập thành công' }),
+    } as Response);
+
+    const code = 'a'.repeat(64);
+    const res = await authService.exchangeOAuthCode(code);
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/oauth/exchange'),
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ code }),
+      }),
+    );
+    expect(res.message).toBeDefined();
+  });
 });

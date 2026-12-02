@@ -22,4 +22,23 @@ describe('envValidationSchema JWT durations', () => {
     expect(validate({ JWT_EXPIRES_IN: 'abc' }).error).toBeDefined();
     expect(validate({ JWT_REFRESH_EXPIRES_IN: '0d' }).error).toBeDefined();
   });
+
+  it('accepts single, trailing-slash, and comma-separated http(s) FRONTEND_BASE_URL values and rejects invalid URLs', () => {
+    expect(
+      validate({ FRONTEND_BASE_URL: 'https://tripgenie-vn.vercel.app/' }).error,
+    ).toBeUndefined();
+    expect(
+      validate({
+        FRONTEND_BASE_URL:
+          'https://tripgenie-vn.vercel.app, https://staging.tripgenie.vn/',
+      }).error,
+    ).toBeUndefined();
+    expect(
+      validate({ FRONTEND_BASE_URL: 'https://tripgenie-vn.vercel.app,not-a-url' })
+        .error,
+    ).toBeDefined();
+    expect(
+      validate({ FRONTEND_BASE_URL: 'javascript:alert(1)' }).error,
+    ).toBeDefined();
+  });
 });

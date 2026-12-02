@@ -105,6 +105,14 @@ export const authService = {
     });
   },
 
+  async exchangeOAuthCode(code: string): Promise<{ message: string }> {
+    return apiClient<{ message: string }>('/auth/oauth/exchange', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+      skipAuthRefresh: true,
+    });
+  },
+
   getGoogleAuthUrl(): string {
     return `${API_BASE_URL}/auth/google`;
   },

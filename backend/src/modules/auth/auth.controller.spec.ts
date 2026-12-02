@@ -35,6 +35,10 @@ describe('AuthController', () => {
         tokens: { accessToken: 'a', refreshToken: 'r' },
       }),
       handleOAuthCallback: jest.fn(),
+      getPrimaryFrontendUrl: jest.fn().mockReturnValue('http://localhost:3000'),
+      consumeOAuthExchangeCode: jest
+        .fn()
+        .mockResolvedValue({ accessToken: 'a', refreshToken: 'r' }),
       refreshTokens: jest
         .fn()
         .mockResolvedValue({ accessToken: 'a', refreshToken: 'r' }),
@@ -268,13 +272,9 @@ describe('AuthController', () => {
   });
 
   describe('googleAuthRedirect', () => {
-    it('chuyển hướng thành công khi login mode', async () => {
-      mockAuthService.handleOAuthCallback.mockResolvedValue({
-        authResponse: {
-          user: { id: 'user-1' },
-          tokens: { accessToken: 'a', refreshToken: 'r' },
-        },
-      });
+    it('chuyển hướng kèm mã code 1 lần và KHÔNG gắn cookie trên domain backend', async () => {
+      const code = 'a'.repeat(64);
+      mockAuthService.handleOAuthCallback.mockResolvedValue({ code });
 
       const mockReq: any = {
         user: { email: 'user@gmail.com' },
@@ -288,10 +288,11 @@ describe('AuthController', () => {
 
       await controller.googleAuthRedirect(mockReq, mockRes);
 
+      expect(mockAuthService.getPrimaryFrontendUrl).toHaveBeenCalled();
       expect(mockRes.redirect).toHaveBeenCalledWith(
-        'http://localhost:3000/auth/callback?success=true',
+        `http://localhost:3000/auth/callback?success=true&code=${code}`,
       );
-      expect(mockRes.cookie).toHaveBeenCalled();
+      expect(mockRes.cookie).not.toHaveBeenCalled();
     });
 
     it('chuyển hướng kèm error code khi login thất bại', async () => {
@@ -314,6 +315,43 @@ describe('AuthController', () => {
       expect(mockRes.redirect).toHaveBeenCalledWith(
         'http://localhost:3000/login?error=oauth_failed',
       );
+    });
+  });
+
+  describe('exchangeOAuthCode', () => {
+    it('đổi code lấy HttpOnly cookies đúng path và không trả tokens trong JSON', async () => {
+      const mockRes: any = { cookie: jest.fn() };
+      const code = 'a'.repeat(64);
+
+      const res = await controller.exchangeOAuthCode({ code }, mockRes);
+
+      expect(mockAuthService.consumeOAuthExchangeCode).toHaveBeenCalledWith(
+        code,
+      );
+      expect(mockRes.cookie).toHaveBeenCalledWith('accessToken', 'a', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 900_000,
+      });
+      expect(mockRes.cookie).toHaveBeenCalledWith('refreshToken', 'r', {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/api/v1/auth',
+        maxAge: 604_800_000,
+      });
+      expect(res).not.toHaveProperty('tokens');
+      expect(res.message).toBeDefined();
+    });
+
+    it('ném UnauthorizedException khi thiếu code', async () => {
+      const mockRes: any = { cookie: jest.fn() };
+      await expect(
+        controller.exchangeOAuthCode({}, mockRes),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockRes.cookie).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe, Logger } from '@nestjs/common';
+import { ForbiddenException, ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -46,10 +46,18 @@ async function bootstrap() {
   );
 
   // CORS Configuration (credentials: true for HttpOnly cookies, supports comma-separated origins & loopback equivalence)
+  const normalizeOrigin = (raw: string): string => {
+    const trimmed = raw.trim().replace(/\/+$/, '');
+    try {
+      return new URL(trimmed).origin;
+    } catch {
+      return trimmed;
+    }
+  };
   const rawOrigins = configService
     .getOrThrow<string>('FRONTEND_BASE_URL')
     .split(',')
-    .map((o) => o.trim())
+    .map(normalizeOrigin)
     .filter(Boolean);
   const allowedOrigins = Array.from(
     new Set(
@@ -60,6 +68,7 @@ async function bootstrap() {
       ]),
     ),
   );
+  logger.log(`Allowed CORS origins: ${allowedOrigins.join(', ')}`);
   app.enableCors({
     origin: (
       origin: string | undefined,
@@ -69,7 +78,7 @@ async function bootstrap() {
         callback(null, true);
       } else {
         logger.warn(`Blocked by CORS: ${origin}`);
-        callback(new Error(`Not allowed by CORS: ${origin}`));
+        callback(new ForbiddenException(`Not allowed by CORS: ${origin}`));
       }
     },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',

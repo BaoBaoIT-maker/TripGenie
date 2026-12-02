@@ -13,6 +13,7 @@ import {
 } from '@/features/auth/components/AuthTransitionScreen';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { consumeOAuthReturnUrl } from '@/lib/safe-redirect';
+import { authService } from '@/services/auth.service';
 
 function notifyOpenerAndClose(
   isPopupContext: boolean,
@@ -49,19 +50,24 @@ function SafeCallbackHandler() {
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
   const rawNext = searchParams.get('next');
+  const code = searchParams.get('code');
 
   const { refetchUser } = useAuth();
+  const handledRef = React.useRef(false);
 
   React.useEffect(() => {
+    if (handledRef.current) return;
+    handledRef.current = true;
+
     const isPopupContext = consumeOAuthPopupPendingFlag();
 
     async function handleCallback() {
-      if (error) {
+      const handleOAuthError = (errCode: string) => {
         if (
           notifyOpenerAndClose(isPopupContext, {
             type: OAUTH_POPUP_CONFIG.MESSAGE_TYPE,
             status: 'error',
-            error,
+            error: errCode,
             timestamp: Date.now(),
           })
         ) {
@@ -70,7 +76,24 @@ function SafeCallbackHandler() {
         consumeOAuthReturnUrl(rawNext);
         toast.error(AUTH_TRANSITION_MESSAGES.GOOGLE_OAUTH_FAILED);
         router.replace(OAUTH_POPUP_CONFIG.LOGIN_ERROR_REDIRECT);
+      };
+
+      if (error) {
+        handleOAuthError(error);
         return;
+      }
+
+      if (code) {
+        try {
+          await authService.exchangeOAuthCode(code);
+        } catch {
+          handleOAuthError('oauth_exchange_failed');
+          return;
+        } finally {
+          if (typeof window !== 'undefined') {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+        }
       }
 
       if (
@@ -93,7 +116,7 @@ function SafeCallbackHandler() {
     }
 
     void handleCallback();
-  }, [error, rawNext, refetchUser, router]);
+  }, [error, rawNext, code, refetchUser, router]);
 
   return <AuthTransitionScreen title={AUTH_TRANSITION_MESSAGES.VERIFYING} />;
 }

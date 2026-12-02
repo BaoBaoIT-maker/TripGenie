@@ -164,6 +164,7 @@ export async function apiClient<T = unknown>(
     endpoint.includes('/auth/register') ||
     endpoint.includes('/auth/refresh') ||
     endpoint.includes('/auth/logout') ||
+    endpoint.includes('/auth/oauth/exchange') ||
     options.skipAuthRefresh;
 
   if (response.status === 401 && !isAuthEndpoint) {

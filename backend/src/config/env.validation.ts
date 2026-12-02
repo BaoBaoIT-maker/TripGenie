@@ -17,16 +17,39 @@ const jwtDuration = (defaultValue: string) =>
     })
     .default(defaultValue);
 
+/** Validates one or more comma-separated http(s) origin URLs (e.g. 'https://a.vercel.app,https://b.com'). */
+const httpOriginsList = (defaultValue: string) =>
+  Joi.string()
+    .optional()
+    .custom((value: string, helpers) => {
+      const entries = value
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      if (entries.length === 0) {
+        return helpers.error('any.invalid');
+      }
+      for (const entry of entries) {
+        try {
+          const parsed = new URL(entry);
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return helpers.error('any.invalid');
+          }
+        } catch {
+          return helpers.error('any.invalid');
+        }
+      }
+      return value;
+    })
+    .default(defaultValue);
+
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test')
     .default('development'),
   PORT: Joi.number().default(3000),
   BACKEND_BASE_URL: Joi.string().uri().required(),
-  FRONTEND_BASE_URL: Joi.string()
-    .uri()
-    .optional()
-    .default('http://localhost:3000'),
+  FRONTEND_BASE_URL: httpOriginsList('http://localhost:3000'),
   OTP_SECRET: Joi.string().optional().allow(''),
 
   // Database

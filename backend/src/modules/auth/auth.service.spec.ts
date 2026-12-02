@@ -626,5 +626,52 @@ describe('AuthService', () => {
       ).toHaveBeenCalledWith('ref-token');
     });
 
+    it('createOAuthExchangeCode & consumeOAuthExchangeCode lưu HMAC hash + userId 60s và tiêu thụ đúng 1 lần', async () => {
+      const code = await authService.createOAuthExchangeCode(activeUser.id);
+
+      expect(code).toMatch(
+        new RegExp(`^[a-f0-9]{${AUTH_CONSTANTS.OAUTH_EXCHANGE_CODE_BYTES * 2}}$`),
+      );
+      const [storedKey, storedVal, exFlag, ttl] =
+        mockRedisClient.set.mock.calls.at(-1);
+      expect(storedKey).toMatch(
+        new RegExp(`^${AUTH_CONSTANTS.OAUTH_EXCHANGE_PREFIX}[a-f0-9]{64}$`),
+      );
+      expect(storedKey).not.toContain(code); // Stored under HMAC hash, never raw code
+      expect(storedVal).toBe(activeUser.id); // Only userId stored, never plaintext JWTs
+      expect(exFlag).toBe('EX');
+      expect(ttl).toBe(AUTH_CONSTANTS.OAUTH_EXCHANGE_TTL_SECONDS);
+
+      const first = await authService.consumeOAuthExchangeCode(code);
+      expect(first).toEqual({
+        accessToken: 'mock_token',
+        refreshToken: 'mock_token',
+      });
+      expect(
+        mockTokenBlacklistService.registerRefreshSession,
+      ).toHaveBeenCalledTimes(1);
+
+      // Second use fails (atomic one-time consumption)
+      await expect(authService.consumeOAuthExchangeCode(code)).rejects.toThrow(
+        UnauthorizedException,
+      );
+
+      // Inactive user is rejected even with valid fresh code
+      const codeForBanned = await authService.createOAuthExchangeCode(
+        activeUser.id,
+      );
+      mockUsersRepository.findById.mockResolvedValueOnce({
+        ...activeUser,
+        isActive: false,
+      });
+      await expect(
+        authService.consumeOAuthExchangeCode(codeForBanned),
+      ).rejects.toThrow(UnauthorizedException);
+
+      // Malformed code fails before touching Redis
+      await expect(
+        authService.consumeOAuthExchangeCode('not-a-valid-hex-code'),
+      ).rejects.toThrow(UnauthorizedException);
+    });
   });
 });

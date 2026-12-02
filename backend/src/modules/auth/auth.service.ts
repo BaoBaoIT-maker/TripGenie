@@ -44,6 +44,11 @@ import { PasswordResetService } from './services/password-reset.service';
 import { TokenBlacklistService } from './services/token-blacklist.service';
 import { User, AuthProvider, UserRole } from '@prisma/client';
 
+const OAUTH_EXCHANGE_CODE_PATTERN = new RegExp(
+  `^[a-f0-9]{${AUTH_CONSTANTS.OAUTH_EXCHANGE_CODE_BYTES * 2}}$`,
+  'i',
+);
+
 export interface RegisterResult {
   message: string;
   expiresIn: number;
@@ -69,6 +74,14 @@ export class AuthService {
     private readonly passwordResetService: PasswordResetService,
     private readonly tokenBlacklistService: TokenBlacklistService,
   ) {}
+
+  public getPrimaryFrontendUrl(): string {
+    return this.configService
+      .getOrThrow<string>('FRONTEND_BASE_URL')
+      .split(',')[0]
+      .trim()
+      .replace(/\/+$/, '');
+  }
 
   private hashVerificationToken(token: string): string {
     const secret = this.configService.getOrThrow<string>('JWT_SECRET');
@@ -153,8 +166,7 @@ export class AuthService {
       )
       .exec();
 
-    const frontendUrl =
-      this.configService.getOrThrow<string>('FRONTEND_BASE_URL');
+    const frontendUrl = this.getPrimaryFrontendUrl();
     const verificationUrl = `${frontendUrl}/verify-email?token=${rawToken}`;
 
     // Dispatch email job to BullMQ queue — returns in ~20ms, worker retries on failure
@@ -337,8 +349,7 @@ export class AuthService {
       )
       .exec();
 
-    const frontendUrl =
-      this.configService.getOrThrow<string>('FRONTEND_BASE_URL');
+    const frontendUrl = this.getPrimaryFrontendUrl();
     const verificationUrl = `${frontendUrl}/verify-email?token=${rawToken}`;
 
     // Dispatch email job to BullMQ queue
@@ -399,7 +410,8 @@ export class AuthService {
   }
 
   /**
-   * Xử lý OAuth callback cho Google (chỉ đăng nhập/đăng ký mới, không còn mode link).
+   * Xử lý OAuth callback cho Google: xác thực/tạo user và cấp mã đổi phiên 1 lần (60s).
+   * Không cấp JWT/cookie trực tiếp trên domain backend để tránh cookie lệch origin và session mồ côi.
    */
   async handleOAuthCallback(oauthProfile: {
     provider: string;
@@ -407,9 +419,57 @@ export class AuthService {
     email: string;
     fullName: string;
     avatarUrl?: string;
-  }): Promise<{ mode: 'login'; authResponse: AuthResponse }> {
-    const authResponse = await this.validateOAuthUser(oauthProfile);
-    return { mode: 'login', authResponse };
+  }): Promise<{ code: string }> {
+    const user = await this.resolveOAuthUser(oauthProfile);
+    const code = await this.createOAuthExchangeCode(user.id);
+    return { code };
+  }
+
+  /**
+   * Issues a short-lived (60s) single-use opaque code hashed with HMAC in Redis (storing only userId,
+   * never plaintext JWTs) so a cross-origin OAuth callback can mint HttpOnly cookies on the frontend origin.
+   */
+  async createOAuthExchangeCode(userId: string): Promise<string> {
+    const rawCode = crypto
+      .randomBytes(AUTH_CONSTANTS.OAUTH_EXCHANGE_CODE_BYTES)
+      .toString('hex');
+    const codeHash = this.hashVerificationToken(rawCode);
+    await this.redisClient.set(
+      `${AUTH_CONSTANTS.OAUTH_EXCHANGE_PREFIX}${codeHash}`,
+      userId,
+      'EX',
+      AUTH_CONSTANTS.OAUTH_EXCHANGE_TTL_SECONDS,
+    );
+    return rawCode;
+  }
+
+  /**
+   * Atomically exchanges a single-use OAuth code for a fresh token pair.
+   */
+  async consumeOAuthExchangeCode(code: string): Promise<AuthTokens> {
+    const trimmed = typeof code === 'string' ? code.trim() : '';
+    if (!OAUTH_EXCHANGE_CODE_PATTERN.test(trimmed)) {
+      throw new UnauthorizedException('Mã xác thực OAuth không hợp lệ');
+    }
+
+    const codeHash = this.hashVerificationToken(trimmed);
+    const userId = await this.atomicGetDel(
+      `${AUTH_CONSTANTS.OAUTH_EXCHANGE_PREFIX}${codeHash}`,
+    );
+    if (!userId) {
+      throw new UnauthorizedException(
+        'Mã xác thực OAuth không hợp lệ hoặc đã hết hạn',
+      );
+    }
+
+    const user = await this.usersRepository.findById(userId);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException(
+        'Tài khoản đã bị vô hiệu hóa hoặc không tồn tại',
+      );
+    }
+
+    return this.generateTokens(user);
   }
 
   async getProfile(userId: string): Promise<UserResponse> {
@@ -420,20 +480,13 @@ export class AuthService {
     return this.formatUserResponse(user);
   }
 
-  /**
-   * Xử lý đăng nhập/đăng ký qua Google OAuth.
-   * - Identity tồn tại → đăng nhập thẳng.
-   * - Email trùng tài khoản local đã verified → tự động link Google vào, đăng nhập.
-   * - Email trùng tài khoản local chưa verified → ConflictException (hoàn tất đăng ký email trước).
-   * - Email mới → tạo user + identity, isVerified = true ngay.
-   */
-  async validateOAuthUser(oauthProfile: {
+  private async resolveOAuthUser(oauthProfile: {
     provider: string;
     providerUserId: string;
     email: string;
     fullName: string;
     avatarUrl?: string;
-  }): Promise<AuthResponse> {
+  }): Promise<User> {
     const existingIdentity = await this.usersRepository.findIdentity(
       oauthProfile.provider,
       oauthProfile.providerUserId,
@@ -489,6 +542,24 @@ export class AuthService {
       );
     }
 
+    return user;
+  }
+
+  /**
+   * Xử lý đăng nhập/đăng ký qua Google OAuth.
+   * - Identity tồn tại → đăng nhập thẳng.
+   * - Email trùng tài khoản local đã verified → tự động link Google vào, đăng nhập.
+   * - Email trùng tài khoản local chưa verified → ConflictException (hoàn tất đăng ký email trước).
+   * - Email mới → tạo user + identity, isVerified = true ngay.
+   */
+  async validateOAuthUser(oauthProfile: {
+    provider: string;
+    providerUserId: string;
+    email: string;
+    fullName: string;
+    avatarUrl?: string;
+  }): Promise<AuthResponse> {
+    const user = await this.resolveOAuthUser(oauthProfile);
     const tokens = await this.generateTokens(user);
     const formattedUser = await this.formatUserResponse(user);
     return { user: formattedUser, tokens };

@@ -176,6 +176,8 @@ export interface AdminCommunityGroupItem {
   name: string;
   slug: string;
   subtitle: string | null;
+  translations?: Record<string, string> | null;
+  subtitleTranslations?: Record<string, string> | null;
   description: string | null;
   iconUrl: string | null;
   coverUrl: string | null;
@@ -328,10 +330,12 @@ export interface QueryAdminCommunityGroupsParams {
 
 export interface CreateOrUpdateAdminGroupPayload {
   name: string;
-  subtitle?: string;
-  description?: string;
-  iconUrl?: string;
-  coverUrl?: string;
+  subtitle?: string | null;
+  translations?: Record<string, string | null>;
+  subtitleTranslations?: Record<string, string | null>;
+  description?: string | null;
+  iconUrl?: string | null;
+  coverUrl?: string | null;
   sortOrder?: number;
   isActive?: boolean;
 }

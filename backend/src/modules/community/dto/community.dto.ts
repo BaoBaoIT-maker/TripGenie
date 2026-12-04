@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ReportType } from '@prisma/client';
+import { IsTranslationsMap } from '@/common/i18n/translations-map.validator';
 import { COMMUNITY_CONSTANTS, CommunitySortMode } from '../community.constants';
 
 export class QueryCommunityFeedDto {
@@ -153,6 +154,14 @@ export class CreateCommunityGroupDto {
   @IsString()
   @MaxLength(COMMUNITY_CONSTANTS.MAX_GROUP_SUBTITLE_LENGTH)
   subtitle?: string;
+
+  @IsOptional()
+  @IsTranslationsMap(COMMUNITY_CONSTANTS.MAX_GROUP_NAME_LENGTH)
+  translations?: Record<string, string | null>;
+
+  @IsOptional()
+  @IsTranslationsMap(COMMUNITY_CONSTANTS.MAX_GROUP_SUBTITLE_LENGTH)
+  subtitleTranslations?: Record<string, string | null>;
 
   @IsOptional()
   @IsString()

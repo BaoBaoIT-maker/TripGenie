@@ -10,6 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
+import { IsTranslationsMap } from '@/common/i18n/translations-map.validator';
 import { ADMIN_CONSTANTS } from '../admin.constants';
 
 export class QueryAdminCommunityGroupsDto {
@@ -67,6 +68,14 @@ export class AdminCreateCommunityGroupDto {
   subtitle?: string;
 
   @IsOptional()
+  @IsTranslationsMap(ADMIN_CONSTANTS.VALIDATION.MAX_GROUP_NAME_LENGTH)
+  translations?: Record<string, string | null>;
+
+  @IsOptional()
+  @IsTranslationsMap(ADMIN_CONSTANTS.VALIDATION.MAX_GROUP_SUBTITLE_LENGTH)
+  subtitleTranslations?: Record<string, string | null>;
+
+  @IsOptional()
   @IsString()
   @MaxLength(ADMIN_CONSTANTS.VALIDATION.MAX_GROUP_DESCRIPTION_LENGTH)
   description?: string;
@@ -106,6 +115,14 @@ export class AdminUpdateCommunityGroupDto {
   @IsString()
   @MaxLength(ADMIN_CONSTANTS.VALIDATION.MAX_GROUP_SUBTITLE_LENGTH)
   subtitle?: string | null;
+
+  @IsOptional()
+  @IsTranslationsMap(ADMIN_CONSTANTS.VALIDATION.MAX_GROUP_NAME_LENGTH)
+  translations?: Record<string, string | null> | null;
+
+  @IsOptional()
+  @IsTranslationsMap(ADMIN_CONSTANTS.VALIDATION.MAX_GROUP_SUBTITLE_LENGTH)
+  subtitleTranslations?: Record<string, string | null> | null;
 
   @IsOptional()
   @IsString()

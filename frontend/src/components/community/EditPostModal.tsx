@@ -16,6 +16,7 @@ import {
 } from "@/features/community/hooks/use-community";
 import {
   COMMUNITY_UI_CONSTANTS,
+  getCommunityGroupName,
   isVideoUrl,
 } from "@/services/community.service";
 import { CommunityModalPortal } from "./CommunityModalPortal";
@@ -38,7 +39,7 @@ export function EditPostModal({
   post,
   groups: providedGroups,
 }: EditPostModalProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [title, setTitle] = useState(post.title);
   const [caption, setCaption] = useState(post.caption || "");
   const [tagsInput, setTagsInput] = useState((post.tags || []).join(" "));
@@ -175,7 +176,7 @@ export function EditPostModal({
                 <option key={grp.id} value={grp.slug}>
                   {grp.isDefault
                     ? `${t("community.defaultGroupName")} ${t("community.editPost.defaultSuffix")}`
-                    : grp.name}
+                    : getCommunityGroupName(grp, locale)}
                 </option>
               ))
             ) : (

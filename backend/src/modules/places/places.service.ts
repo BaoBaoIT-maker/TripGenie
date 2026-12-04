@@ -15,7 +15,10 @@ import {
 } from '../community/interfaces/media-storage.interface';
 import { AdminEventsService } from '../admin/events/admin-events.service';
 import { AdminLiveEventType } from '../admin/events/admin-events.constants';
-import { PLACE_PHOTO_CONTRIBUTION_CONFIG } from './places.constants';
+import {
+  PLACE_PHOTO_CONTRIBUTION_CONFIG,
+  PLACE_SEARCH_CONFIG,
+} from './places.constants';
 import {
   IPlaceRepository,
   PlaceRow,
@@ -39,11 +42,17 @@ import {
   PlaceItemDto,
   CategoryItemDto,
   TravelAreaItemDto,
+  SearchQueryAnalysisDto,
 } from './dto/place-response.dto';
 import { BudgetLevel, PlaceImageStatus, PlaceStatus } from '@prisma/client';
 import { detectSearchIntent } from '../../common/utils/string.util';
 import { PlaceSortBy } from '../../common/enums/places.enum';
-import { parseSearchQuery } from './utils/search-query-parser.util';
+import {
+  analyzeSearchQuery,
+  buildSearchEntityGazetteer,
+  resolveAreaFromGazetteer,
+  type SearchEntityGazetteer,
+} from './utils/search-query-parser.util';
 import { checkIsOpenNow } from '../../common/utils/opening-hours.util';
 import { parseTranslationsMap } from '../../common/i18n/locale.util';
 
@@ -53,6 +62,13 @@ const OPEN_NOW_SCAN_LIMIT = 500;
 @Injectable()
 export class PlacesService {
   private readonly logger = new Logger(PlacesService.name);
+
+  // ponytail: in-memory Gazetteer cache (10m TTL) for ~12 categories & ~60 travel areas (~20KB RAM).
+  // Ceiling: admin category/area renames take up to 10m to reflect in query parser; upgrade to Redis pub/sub invalidation if instant master-data sync is needed.
+  private gazetteerCache: {
+    data: SearchEntityGazetteer;
+    expiresAt: number;
+  } | null = null;
 
   constructor(
     @Inject(INJECT_TOKENS.PLACE_REPOSITORY)
@@ -70,11 +86,36 @@ export class PlacesService {
     private readonly adminEvents?: AdminEventsService,
   ) {}
 
+  private async getSearchGazetteer(): Promise<SearchEntityGazetteer | undefined> {
+    if (this.gazetteerCache && Date.now() < this.gazetteerCache.expiresAt) {
+      return this.gazetteerCache.data;
+    }
+    try {
+      const [rawCategories, rawAreas] = await Promise.all([
+        this.placeRepo.findCategories(),
+        this.placeRepo.findTravelAreas(),
+      ]);
+      const categories = Array.isArray(rawCategories) ? rawCategories : [];
+      const areas = Array.isArray(rawAreas) ? rawAreas : [];
+      if (categories.length === 0 && areas.length === 0) {
+        return undefined;
+      }
+      const data = buildSearchEntityGazetteer(categories, areas);
+      this.gazetteerCache = {
+        data,
+        expiresAt: Date.now() + PLACE_SEARCH_CONFIG.GAZETTEER_TTL_MS,
+      };
+      return data;
+    } catch {
+      return undefined;
+    }
+  }
+
   /**
    * Unified search with 3-tier fallback:
    * 1. Coordinates → reverse-geocode → single PIN (items=[])
    * 2. Address     → Nominatim geocode → single PIN (items=[])
-   * 3. Keyword     → DB keyword search → NLP semantic fallback
+   * 3. Keyword     → DB multi-intent query analysis → DB search → NLP semantic fallback
    *
    * Matches Google Maps: coordinates/address show a single pin.
    * Frontend adds a "Tìm quanh đây" button for user-initiated nearby search.
@@ -102,37 +143,73 @@ export class PlacesService {
       }
     }
 
-    // ── Tier 2: 2-Stage Spatial Search if Landmark Anchor is present ("X gần Y") ──
-    const parsed = rawKeyword ? parseSearchQuery(rawKeyword) : null;
+    // ── Tier 2: Query Understanding ("Split-Then-Judge" + DB Gazetteer) ───────
+    const gazetteer =
+      rawKeyword || dto.areaSlug ? await this.getSearchGazetteer() : undefined;
+    const analyzed = rawKeyword
+      ? analyzeSearchQuery(rawKeyword, gazetteer)
+      : null;
+    const parsed = analyzed?.primary ?? null;
+
+    const queryAnalysis: SearchQueryAnalysisDto | undefined =
+      analyzed && analyzed.alternativeIntents.length > 0
+        ? {
+            activeQuery: parsed?.rawQuery || rawKeyword,
+            hasMultipleIntents: true,
+            alternativeIntents: analyzed.alternativeIntents,
+          }
+        : undefined;
 
     let effectiveAreaId = dto.areaId;
-    if (!effectiveAreaId && dto.areaSlug) {
-      const area = await this.placeRepo.findAreaByName(dto.areaSlug);
-      if (area) {
-        effectiveAreaId = area.id;
-      }
-    } else if (!effectiveAreaId && parsed?.areaName) {
+    if (parsed?.matchedAreaId !== undefined) {
+      // Explicit area resolved from the typed query overrides any stale dropdown/URL areaId.
+      effectiveAreaId = parsed.matchedAreaId;
+    } else if (parsed?.areaName) {
       const area = await this.placeRepo.findAreaByName(parsed.areaName);
       if (area) {
         effectiveAreaId = area.id;
       }
     }
 
-    if (parsed?.landmarkAnchor) {
-      // Resolve Landmark to coordinates (DB first, fallback to Nominatim)
-      let landmark = await this.placeRepo.findLandmarkCoords(
-        parsed.landmarkAnchor,
-      );
+    if (!effectiveAreaId && dto.areaSlug) {
+      const gazetteerArea = resolveAreaFromGazetteer(dto.areaSlug, gazetteer);
+      if (gazetteerArea) {
+        effectiveAreaId = gazetteerArea.id;
+      } else {
+        const area = await this.placeRepo.findAreaByName(dto.areaSlug);
+        if (area) {
+          effectiveAreaId = area.id;
+        }
+      }
+    }
+
+    const effectiveCategorySlugs =
+      dto.categorySlugs && dto.categorySlugs.length > 0
+        ? dto.categorySlugs
+        : parsed && parsed.categorySlugs.length > 0
+          ? parsed.categorySlugs
+          : undefined;
+
+    const areaLandmarkOnly = Boolean(
+      parsed?.matchedAreaFromAreaLandmark &&
+        parsed.matchedAreaId !== undefined &&
+        parsed.extractedRadiusMeters === undefined,
+    );
+
+    if (parsed?.landmarkAnchor && !areaLandmarkOnly) {
+      // Resolve Landmark to coordinates (DB area-scoped first, fallback to nationwide & Nominatim)
+      let landmark = await (effectiveAreaId !== undefined
+        ? this.placeRepo.findLandmarkCoords(parsed.landmarkAnchor, effectiveAreaId)
+        : this.placeRepo.findLandmarkCoords(parsed.landmarkAnchor));
       if (!landmark) {
         landmark = await this.nominatim.geocode(parsed.landmarkAnchor);
       }
 
       if (landmark) {
         const effectiveRadius =
-          parsed.extractedRadiusMeters || dto.radiusMeters || 3000;
-        const effectiveCategorySlugs = parsed.categorySlug
-          ? [parsed.categorySlug]
-          : dto.categorySlugs;
+          parsed.extractedRadiusMeters ||
+          dto.radiusMeters ||
+          PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS;
         const effectiveKeyword = parsed.cleanedKeyword || undefined;
 
         const spatialDto: SearchPlacesDto = {
@@ -161,19 +238,18 @@ export class PlacesService {
           },
           geocoded: landmark,
           categoryCounts,
+          ...(queryAnalysis ? { queryAnalysis } : {}),
         };
       }
     }
 
     // ── Tier 3: Standard Multi-Criteria Search ─────────────────────────────────
-    const effectiveCategorySlugs =
-      parsed?.categorySlug &&
-      (!dto.categorySlugs || dto.categorySlugs.length === 0)
-        ? [parsed.categorySlug]
-        : dto.categorySlugs;
-
     const hasParsedConstraint = Boolean(
-      parsed?.categorySlug || parsed?.areaName || parsed?.landmarkAnchor,
+      (parsed?.categorySlugs.length ?? 0) > 0 ||
+        parsed?.areaName ||
+        parsed?.matchedAreaId !== undefined ||
+        parsed?.landmarkAnchor ||
+        parsed?.isNearbyIntent,
     );
     const effectiveKeyword = parsed
       ? parsed.cleanedKeyword.trim()
@@ -210,6 +286,8 @@ export class PlacesService {
       items = items.slice((page - 1) * limit, page * limit);
     }
 
+    const areaGeocoded = parsed?.matchedAreaCoords;
+
     if (items.length > 0 || (openNowOnly && total > 0)) {
       const totalItems = total;
       return {
@@ -220,7 +298,9 @@ export class PlacesService {
           limit,
           totalPages: Math.ceil(totalItems / limit) || 1,
         },
+        ...(areaGeocoded ? { geocoded: areaGeocoded } : {}),
         categoryCounts,
+        ...(queryAnalysis ? { queryAnalysis } : {}),
       };
     }
 
@@ -231,6 +311,7 @@ export class PlacesService {
         items: [],
         meta: { totalItems: 0, page: 1, limit, totalPages: 0 },
         categoryCounts,
+        ...(queryAnalysis ? { queryAnalysis } : {}),
       };
     }
 
@@ -243,6 +324,7 @@ export class PlacesService {
           meta: { totalItems: 0, page: 1, limit, totalPages: 0 },
           geocoded,
           categoryCounts,
+          ...(queryAnalysis ? { queryAnalysis } : {}),
         };
       }
     }
@@ -265,10 +347,16 @@ export class PlacesService {
         meta: { totalItems: semantic.length, page: 1, limit, totalPages: 1 },
         isFallback: true,
         categoryCounts,
+        ...(queryAnalysis ? { queryAnalysis } : {}),
       };
     }
 
-    return { items: [], meta: { totalItems: 0, page, limit, totalPages: 0 }, categoryCounts };
+    return {
+      items: [],
+      meta: { totalItems: 0, page, limit, totalPages: 0 },
+      categoryCounts,
+      ...(queryAnalysis ? { queryAnalysis } : {}),
+    };
   }
 
   /**

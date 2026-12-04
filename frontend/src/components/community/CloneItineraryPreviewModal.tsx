@@ -7,6 +7,7 @@ import { ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
 import type { CommunityLinkedItinerarySummary } from "@/types/community";
 import { useItineraryQuery } from "@/features/planner/hooks/use-itinerary-planner";
 import { useCloneCommunityItinerary } from "@/features/community/hooks/use-community";
+import { getCommunityItineraryDestination } from "@/services/community.service";
 import { formatVnd } from "@/features/planner/model/itinerary-format";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { CommunityModalPortal } from "./CommunityModalPortal";
@@ -26,7 +27,7 @@ export function CloneItineraryPreviewModal({
   itinerarySummary,
   cloneCount,
 }: CloneItineraryPreviewModalProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
   const [selectedDay, setSelectedDay] = useState<number | "all">("all");
@@ -50,8 +51,7 @@ export function CloneItineraryPreviewModal({
   if (!open || !itinerarySummary) return null;
 
   const destinationLabel =
-    itinerarySummary.areaName ||
-    itinerarySummary.destination ||
+    getCommunityItineraryDestination(itinerarySummary, locale) ||
     detail?.destination ||
     t("common.country");
 

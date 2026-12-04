@@ -16,7 +16,9 @@ export interface CommunityLinkedItinerarySummary {
   destination: string | null;
   areaId: number | null;
   areaName: string | null;
+  areaNameVi?: string | null;
   areaSlug: string | null;
+  areaTranslations?: Record<string, string> | null;
   startDate: string | null;
   endDate: string | null;
   totalPlaces: number;
@@ -30,6 +32,8 @@ export interface CommunityGroupSummary {
   slug: string;
   name: string;
   subtitle: string | null;
+  translations?: Record<string, string> | null;
+  subtitleTranslations?: Record<string, string> | null;
   description?: string | null;
   iconUrl?: string | null;
   coverUrl?: string | null;
@@ -102,6 +106,8 @@ export interface CreateCommunityGroupPayload {
   name: string;
   slug?: string;
   subtitle?: string;
+  translations?: Record<string, string | null>;
+  subtitleTranslations?: Record<string, string | null>;
   description?: string;
   iconUrl?: string;
   coverUrl?: string;

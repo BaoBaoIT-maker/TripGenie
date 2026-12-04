@@ -1,8 +1,11 @@
 import { apiClient, API_BASE_URL } from "@/lib/api-client";
+import { DEFAULT_LOCALE } from "@/i18n/config";
+import { pickLocalizedName, translate, type Locale } from "@/i18n/core";
 import type {
   CommunityCommentItem,
   CommunityFeedResponse,
   CommunityGroupSummary,
+  CommunityLinkedItinerarySummary,
   CommunityPostItem,
   CommunitySortMode,
   CreateCommunityGroupPayload,
@@ -20,6 +23,8 @@ export const COMMUNITY_UI_CONSTANTS = {
   MAX_CAPTION_LENGTH: 5000,
   MAX_COMMENT_LENGTH: 1500,
   MAX_REPORT_DESCRIPTION_LENGTH: 1000,
+  MAX_GROUP_NAME_LENGTH: 120,
+  MAX_GROUP_SUBTITLE_LENGTH: 255,
   DEFAULT_FEED_PAGE_SIZE: 10,
   SEARCH_DEBOUNCE_MS: 300,
   STORY_DURATION_MS: 5000,
@@ -70,8 +75,61 @@ export function deriveHandleFromFullName(fullName: string): string {
   return normalized ? `@${normalized}` : "@member";
 }
 
+export function getCommunityGroupName(
+  group:
+    | Pick<CommunityGroupSummary, "name" | "translations">
+    | null
+    | undefined,
+  locale: Locale,
+  fallback = "",
+): string {
+  return pickLocalizedName(group, locale, fallback);
+}
+
+export function getCommunityGroupSubtitle(
+  group:
+    | Pick<CommunityGroupSummary, "subtitle" | "subtitleTranslations">
+    | null
+    | undefined,
+  locale: Locale,
+  fallback = "",
+): string {
+  if (!group) return fallback;
+  return pickLocalizedName(
+    { name: group.subtitle, translations: group.subtitleTranslations },
+    locale,
+    fallback,
+  );
+}
+
+export function getCommunityItineraryDestination(
+  itinerary:
+    | Partial<
+        Pick<
+          CommunityLinkedItinerarySummary,
+          "areaName" | "areaNameVi" | "areaTranslations" | "destination"
+        >
+      >
+    | null
+    | undefined,
+  locale: Locale,
+  fallback = "",
+): string {
+  if (!itinerary) return fallback;
+  return pickLocalizedName(
+    {
+      name: itinerary.areaName,
+      nameVi: itinerary.areaNameVi,
+      translations: itinerary.areaTranslations,
+    },
+    locale,
+    itinerary.destination || fallback,
+  );
+}
+
 export function resolvePostAuthorSubtitle(
-  post: Pick<CommunityPostItem, "author" | "group" | "itinerary">
+  post: Pick<CommunityPostItem, "author" | "group" | "itinerary">,
+  locale: Locale = DEFAULT_LOCALE,
 ): PostAuthorSubtitleInfo {
   const handle = post.author.username
     ? `@${post.author.username}`
@@ -79,14 +137,14 @@ export function resolvePostAuthorSubtitle(
 
   const groupBadge = post.group
     ? {
-        name: post.group.name,
+        name: getCommunityGroupName(post.group, locale),
         slug: post.group.slug,
         isDefault: Boolean(post.group.isDefault),
       }
     : null;
 
   const contextLabel =
-    groupBadge?.name || COMMUNITY_UI_CONSTANTS.DEFAULT_GROUP_DISPLAY_NAME;
+    groupBadge?.name || translate(locale, "community.defaultGroupName");
 
   return {
     handle,
@@ -99,7 +157,7 @@ export function formatTripDuration(
   startDate?: string | null,
   endDate?: string | null,
   compact = false,
-  locale: "vi" | "en" = "vi"
+  locale: Locale = DEFAULT_LOCALE
 ): string | null {
   if (!startDate || !endDate) return null;
   const start = new Date(startDate);
@@ -110,7 +168,7 @@ export function formatTripDuration(
     Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1
   );
   const nights = Math.max(0, diffDays - 1);
-  if (locale === "en") {
+  if (locale !== DEFAULT_LOCALE) {
     if (compact) {
       return nights > 0 ? `${diffDays}D${nights}N` : `${diffDays}D`;
     }

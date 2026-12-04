@@ -1,32 +1,59 @@
 "use client";
 
+import { useEffect } from "react";
 import {
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   InfiniteData,
+  QueryClient,
 } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import { COMMUNITY_QUERY_KEYS } from "@/features/community/hooks/use-community";
 import { notificationService } from "@/services/notification.service";
 import { NOTIFICATION_CONFIG } from "../config/notification.config";
 import type {
   NotificationFilter,
+  NotificationItem,
   NotificationListResponse,
   UnreadCountResponse,
 } from "@/types/notification";
 
 export const NOTIFICATION_QUERY_KEYS = {
   all: (userId?: string) => ["notifications", userId] as const,
+  lists: (userId?: string) => ["notifications", userId, "list"] as const,
   list: (userId?: string, filter?: NotificationFilter) =>
     ["notifications", userId, "list", filter] as const,
   unreadCount: (userId?: string) =>
     ["notifications", userId, "unread-count"] as const,
 };
 
+const lastObservedUnreadCountByUser = new Map<string, number>();
+
+export function resetUnreadCountBaseline(userId?: string) {
+  if (userId) {
+    lastObservedUnreadCountByUser.delete(userId);
+    return;
+  }
+  lastObservedUnreadCountByUser.clear();
+}
+
+export function syncCommunityCacheForNotification(
+  queryClient: QueryClient,
+  item: NotificationItem,
+) {
+  if (item.post?.id) {
+    void queryClient.invalidateQueries({
+      queryKey: COMMUNITY_QUERY_KEYS.all,
+    });
+  }
+}
+
 export function useNotifications(
   filter: NotificationFilter = "ALL",
   limit: number = NOTIFICATION_CONFIG.PAGE_LIMIT,
+  options?: { enabled?: boolean },
 ) {
   const { user } = useAuth();
   const userId = user?.id;
@@ -41,16 +68,17 @@ export function useNotifications(
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && (options?.enabled ?? true),
     staleTime: 10_000,
   });
 }
 
 export function useUnreadNotificationCount() {
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id;
 
-  return useQuery({
+  const query = useQuery({
     queryKey: NOTIFICATION_QUERY_KEYS.unreadCount(userId),
     queryFn: () => notificationService.getUnreadCount(),
     enabled: Boolean(userId),
@@ -58,6 +86,29 @@ export function useUnreadNotificationCount() {
     refetchIntervalInBackground: false,
     staleTime: 15_000,
   });
+
+  // ponytail: detects new notifications via strict unread-count increase (currentCount > prevCount).
+  // Ceiling: a simultaneous read + new-notification cycle that leaves the count unchanged in one poll window waits until bell open,
+  // and any unread increase invalidates active ["community"] queries.
+  // Upgrade path: return latestNotificationAt from GET /notifications/unread-count or add a shared post-commit SSE hub.
+  useEffect(() => {
+    const currentCount = query.data?.count;
+    if (!userId || typeof currentCount !== "number") return;
+
+    const prevCount = lastObservedUnreadCountByUser.get(userId);
+    lastObservedUnreadCountByUser.set(userId, currentCount);
+
+    if (prevCount !== undefined && currentCount > prevCount) {
+      void queryClient.invalidateQueries({
+        queryKey: NOTIFICATION_QUERY_KEYS.lists(userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: COMMUNITY_QUERY_KEYS.all,
+      });
+    }
+  }, [userId, query.data?.count, queryClient]);
+
+  return query;
 }
 
 function markAllReadInPages(
@@ -96,6 +147,34 @@ function markSingleReadInPages(
   };
 }
 
+function removeSingleFromPages(
+  oldData: InfiniteData<NotificationListResponse> | undefined,
+  notificationId: string,
+): InfiniteData<NotificationListResponse> | undefined {
+  if (!oldData) return oldData;
+  return {
+    ...oldData,
+    pages: oldData.pages.map((page) => ({
+      ...page,
+      items: page.items.filter((item) => item.id !== notificationId),
+    })),
+  };
+}
+
+function clearAllInPages(
+  oldData: InfiniteData<NotificationListResponse> | undefined,
+): InfiniteData<NotificationListResponse> | undefined {
+  if (!oldData) return oldData;
+  return {
+    ...oldData,
+    pages: oldData.pages.map((page) => ({
+      ...page,
+      items: [],
+      nextCursor: null,
+    })),
+  };
+}
+
 export function useMarkNotificationRead() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -116,6 +195,9 @@ export function useMarkNotificationRead() {
       const previousAllList = queryClient.getQueryData<
         InfiniteData<NotificationListResponse>
       >(NOTIFICATION_QUERY_KEYS.list(userId, "ALL"));
+      const previousUnreadList = queryClient.getQueryData<
+        InfiniteData<NotificationListResponse>
+      >(NOTIFICATION_QUERY_KEYS.list(userId, "UNREAD"));
 
       const nowIso = new Date().toISOString();
 
@@ -129,7 +211,12 @@ export function useMarkNotificationRead() {
         (old) => markSingleReadInPages(old, id, nowIso),
       );
 
-      return { previousUnread, previousAllList };
+      queryClient.setQueryData<InfiniteData<NotificationListResponse>>(
+        NOTIFICATION_QUERY_KEYS.list(userId, "UNREAD"),
+        (old) => removeSingleFromPages(old, id),
+      );
+
+      return { previousUnread, previousAllList, previousUnreadList };
     },
     onError: (_err, _id, context) => {
       if (!userId || !context) return;
@@ -140,6 +227,10 @@ export function useMarkNotificationRead() {
       queryClient.setQueryData(
         NOTIFICATION_QUERY_KEYS.list(userId, "ALL"),
         context.previousAllList,
+      );
+      queryClient.setQueryData(
+        NOTIFICATION_QUERY_KEYS.list(userId, "UNREAD"),
+        context.previousUnreadList,
       );
     },
     onSettled: () => {
@@ -188,6 +279,12 @@ export function useMarkAllNotificationsRead() {
       queryClient.setQueryData<InfiniteData<NotificationListResponse>>(
         NOTIFICATION_QUERY_KEYS.list(userId, "ALL"),
         (old) => markAllReadInPages(old, nowIso),
+      );
+
+      // 3. Optimistically clear "UNREAD" list so switching tabs reflects the cleared state immediately
+      queryClient.setQueryData<InfiniteData<NotificationListResponse>>(
+        NOTIFICATION_QUERY_KEYS.list(userId, "UNREAD"),
+        (old) => clearAllInPages(old),
       );
 
       return { previousUnread, previousAllList, previousUnreadList };

@@ -2,6 +2,11 @@ export const SUPPORTED_LOCALES = ['vi', 'en'] as const;
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_LOCALE: AppLocale = 'vi';
 export type TranslationsMap = Record<string, string>;
+export type TranslationsPatch = Record<string, string | null | undefined>;
+
+export function isSupportedLocale(value: string): value is AppLocale {
+  return (SUPPORTED_LOCALES as readonly string[]).includes(value);
+}
 
 /**
  * Parses an HTTP `Accept-Language` header (or raw locale code) into a supported AppLocale.
@@ -20,16 +25,61 @@ export function parseLocale(
   return DEFAULT_LOCALE;
 }
 
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 /** Extracts a clean string-only translations map from a Prisma JSONB field. */
 export function parseTranslationsMap(raw: unknown): TranslationsMap | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!isPlainRecord(raw)) return null;
   const result: TranslationsMap = {};
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [k, v] of Object.entries(raw)) {
     if (typeof v === 'string' && v.trim()) {
       result[k] = v.trim();
     }
   }
   return Object.keys(result).length > 0 ? result : null;
+}
+
+/**
+ * Merges a partial locale patch into an existing JSONB translations map while keeping
+ * `DEFAULT_LOCALE` synchronized with the canonical column when provided.
+ */
+export function mergeTranslationsMap(
+  existing: unknown,
+  patch: TranslationsPatch | null | undefined,
+  defaultLocaleValue?: string | null,
+): TranslationsMap | null {
+  const next: TranslationsMap = { ...(parseTranslationsMap(existing) ?? {}) };
+
+  if (isPlainRecord(patch)) {
+    for (const loc of SUPPORTED_LOCALES) {
+      if (!Object.prototype.hasOwnProperty.call(patch, loc)) continue;
+      const val = patch[loc];
+      if (val === undefined) continue;
+      const trimmed = typeof val === 'string' ? val.trim() : '';
+      if (!trimmed) {
+        delete next[loc];
+      } else {
+        next[loc] = trimmed;
+      }
+    }
+  }
+
+  if (defaultLocaleValue !== undefined) {
+    const trimmedDefault = defaultLocaleValue?.trim() ?? '';
+    if (trimmedDefault) {
+      next[DEFAULT_LOCALE] = trimmedDefault;
+    } else {
+      delete next[DEFAULT_LOCALE];
+    }
+  }
+
+  return Object.keys(next).length > 0 ? next : null;
 }
 
 /**

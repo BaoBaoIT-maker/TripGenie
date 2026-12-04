@@ -282,6 +282,207 @@ describe('PlacesService', () => {
       expect(repository.searchPlaces).toHaveBeenCalledTimes(1);
       expect(result.items.every((p) => p.isOpenNow === true)).toBe(true);
     });
+
+    it('supports composable multi-category search with Gazetteer area resolution ("cafe và quán ăn ở Đà Nẵng")', async () => {
+      repository.findCategories.mockResolvedValue([
+        {
+          id: 4,
+          name: 'Restaurant',
+          nameVi: 'Nhà hàng',
+          translations: { en: 'Restaurant', vi: 'Nhà hàng' },
+          slug: 'nha-hang',
+          iconUrl: null,
+          sortOrder: 4,
+          _count: { places: 10 },
+        },
+        {
+          id: 5,
+          name: 'Cafe',
+          nameVi: 'Cà phê',
+          translations: { en: 'Cafe', vi: 'Cà phê' },
+          slug: 'ca-phe',
+          iconUrl: null,
+          sortOrder: 5,
+          _count: { places: 10 },
+        },
+      ] as any);
+      repository.findTravelAreas.mockResolvedValue([
+        {
+          id: 5,
+          name: 'Da Nang City',
+          nameVi: 'Thành phố Đà Nẵng',
+          translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+          slug: 'da-nang',
+          type: 'CITY',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.9,
+          bboxMaxLat: 16.2,
+          bboxMinLng: 107.9,
+          bboxMaxLng: 108.4,
+          transitHubs: [],
+        },
+      ] as any);
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const result = await service.searchPlaces({
+        keyword: 'cafe và quán ăn ở Đà Nẵng',
+      });
+
+      expect(repository.findAreaByName).not.toHaveBeenCalled();
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          areaId: 5,
+          categorySlugs: expect.arrayContaining(['ca-phe', 'nha-hang']),
+          keyword: undefined,
+        }),
+      );
+      expect(result.queryAnalysis).toBeUndefined();
+      expect(result.items).toHaveLength(1);
+    });
+
+    it('maps "quán ăn gần hội an" directly to Hoi An travel area instead of pinning a random restaurant', async () => {
+      repository.findTravelAreas.mockResolvedValue([
+        {
+          id: 11,
+          name: 'Hoi An',
+          nameVi: 'Hội An',
+          translations: { en: 'Hoi An', vi: 'Hội An' },
+          slug: 'hoi-an',
+          type: 'ZONE',
+          parentId: 10,
+          oldNames: [],
+          bboxMinLat: 15.85,
+          bboxMaxLat: 15.92,
+          bboxMinLng: 108.3,
+          bboxMaxLng: 108.38,
+          transitHubs: [],
+        },
+      ] as any);
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const result = await service.searchPlaces({
+        keyword: 'quán ăn gần hội an',
+      });
+
+      expect(repository.findLandmarkCoords).not.toHaveBeenCalled();
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          areaId: 11,
+          categorySlugs: ['nha-hang'],
+          keyword: undefined,
+        }),
+      );
+      expect(result.geocoded).toEqual({
+        lat: 15.885,
+        lng: 108.34,
+        displayName: 'Hội An',
+      });
+    });
+
+    it('returns clean primary search + queryAnalysis chips for conflicting spatial intents ("quán ăn gần tôi và quán ăn gần hội an")', async () => {
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const result = await service.searchPlaces({
+        keyword: 'quán ăn gần tôi và quán ăn gần hội an',
+        lat: 16.054,
+        lng: 108.202,
+        radiusMeters: 5000,
+      });
+
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lat: 16.054,
+          lng: 108.202,
+          categorySlugs: ['nha-hang'],
+          keyword: undefined,
+        }),
+      );
+      expect(result.queryAnalysis).toEqual({
+        activeQuery: 'quán ăn gần tôi',
+        hasMultipleIntents: true,
+        alternativeIntents: [
+          {
+            query: 'quán ăn gần hội an',
+            label: 'quán ăn gần hội an',
+            isNearbyIntent: false,
+          },
+        ],
+      });
+    });
+
+    it('overrides stale dropdown areaId when preposition-less query names a different area ("cafe Hội An")', async () => {
+      repository.findCategories.mockResolvedValue([
+        {
+          id: 5,
+          name: 'Cafe',
+          nameVi: 'Cà phê',
+          translations: { en: 'Cafe', vi: 'Cà phê' },
+          slug: 'ca-phe',
+          iconUrl: null,
+          sortOrder: 5,
+          _count: { places: 10 },
+        },
+      ] as any);
+      repository.findTravelAreas.mockResolvedValue([
+        {
+          id: 1,
+          name: 'Da Nang',
+          nameVi: 'Thành phố Đà Nẵng',
+          translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+          slug: 'da-nang',
+          type: 'CITY',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.9,
+          bboxMaxLat: 16.2,
+          bboxMinLng: 107.9,
+          bboxMaxLng: 108.4,
+          transitHubs: [],
+        },
+        {
+          id: 2,
+          name: 'Hoi An',
+          nameVi: 'Hội An',
+          translations: { en: 'Hoi An', vi: 'Hội An' },
+          slug: 'hoi-an',
+          type: 'ZONE',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.85,
+          bboxMaxLat: 15.92,
+          bboxMinLng: 108.3,
+          bboxMaxLng: 108.38,
+          transitHubs: [],
+        },
+      ] as any);
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      await service.searchPlaces({
+        keyword: 'cafe Hội An',
+        areaId: 1,
+      });
+
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          areaId: 2,
+          categorySlugs: ['ca-phe'],
+          keyword: undefined,
+        }),
+      );
+    });
   });
 
   describe('searchSemantic', () => {
@@ -448,6 +649,7 @@ describe('PlacesService', () => {
           id: 1,
           name: 'Ca phe',
           nameVi: 'Cà phê',
+          translations: null,
           slug: 'ca-phe',
           iconUrl: 'https://icons/cafe.svg',
           sortOrder: 1,
@@ -474,6 +676,8 @@ describe('PlacesService', () => {
           slug: 'da-nang',
           translations: null,
           type: 'PROVINCE',
+          parentId: null,
+          oldNames: [],
           bboxMinLat: 15.97,
           bboxMaxLat: 16.16,
           bboxMinLng: 107.98,

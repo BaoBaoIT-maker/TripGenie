@@ -2,11 +2,13 @@
 
 import { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import type { NotificationFilter, NotificationItem } from "@/types/notification";
 import { NOTIFICATION_CONFIG } from "@/features/notifications/config/notification.config";
 import {
+  syncCommunityCacheForNotification,
   useNotifications,
   useUnreadNotificationCount,
   useMarkAllNotificationsRead,
@@ -17,6 +19,7 @@ import { useI18n } from "@/i18n";
 function NotificationsPageContent() {
   const { t } = useI18n();
   const { user, isLoading: isAuthLoading } = useAuth();
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<NotificationFilter>("ALL");
 
   const { data: unreadData } = useUnreadNotificationCount();
@@ -153,6 +156,7 @@ function NotificationsPageContent() {
           hasNextPage={hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
           onLoadMore={() => fetchNextPage()}
+          onItemClick={(item) => syncCommunityCacheForNotification(queryClient, item)}
           showDateGroups={true}
         />
       </div>

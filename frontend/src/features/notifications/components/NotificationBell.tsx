@@ -2,11 +2,14 @@
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import type { NotificationFilter, NotificationItem } from "@/types/notification";
 import { NOTIFICATION_CONFIG } from "../config/notification.config";
 import { useI18n } from "@/i18n";
 import {
+  NOTIFICATION_QUERY_KEYS,
+  syncCommunityCacheForNotification,
   useNotifications,
   useUnreadNotificationCount,
   useMarkAllNotificationsRead,
@@ -16,6 +19,7 @@ import { NotificationList } from "./NotificationList";
 export function NotificationBell() {
   const { t } = useI18n();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<NotificationFilter>("ALL");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -28,7 +32,9 @@ export function NotificationBell() {
     isLoading,
     isError,
     refetch,
-  } = useNotifications(filter, NOTIFICATION_CONFIG.DROPDOWN_LIMIT);
+  } = useNotifications(filter, NOTIFICATION_CONFIG.DROPDOWN_LIMIT, {
+    enabled: isOpen,
+  });
 
   const markAllMutation = useMarkAllNotificationsRead();
 
@@ -74,6 +80,21 @@ export function NotificationBell() {
 
   if (!user) return null;
 
+  const handleToggleOpen = () => {
+    const nextOpen = !isOpen;
+    setIsOpen(nextOpen);
+    if (nextOpen) {
+      void queryClient.invalidateQueries({
+        queryKey: NOTIFICATION_QUERY_KEYS.lists(user.id),
+      });
+    }
+  };
+
+  const handleItemClick = (item: NotificationItem) => {
+    setIsOpen(false);
+    syncCommunityCacheForNotification(queryClient, item);
+  };
+
   const handleMarkAll = () => {
     if (unreadCount > 0 && !markAllMutation.isPending) {
       setFilter("ALL");
@@ -92,7 +113,7 @@ export function NotificationBell() {
     <div ref={containerRef} className="relative inline-block text-left">
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={handleToggleOpen}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         aria-label={
@@ -195,7 +216,7 @@ export function NotificationBell() {
                 isLoading={isLoading}
                 isError={isError}
                 onRetry={refetch}
-                onItemClick={() => setIsOpen(false)}
+                onItemClick={handleItemClick}
               />
             </div>
 

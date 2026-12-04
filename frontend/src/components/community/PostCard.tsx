@@ -21,6 +21,7 @@ import {
 import { formatVnd } from "@/features/planner/model/itinerary-format";
 import {
   formatTripDuration,
+  getCommunityItineraryDestination,
   getVideoThumbnailSrc,
   isVideoUrl,
   resolvePostAuthorSubtitle,
@@ -253,7 +254,7 @@ function PostCardComponent({
     profileIdentifier
   )}`;
   const destinationLabel =
-    post.itinerary?.areaName || post.itinerary?.destination || null;
+    getCommunityItineraryDestination(post.itinerary, locale) || null;
 
   const canEditPost =
     Boolean(user) && (user?.id === post.userId || user?.role === "ADMIN");
@@ -354,7 +355,7 @@ function PostCardComponent({
     locale
   );
 
-  const authorSubtitle = resolvePostAuthorSubtitle(post);
+  const authorSubtitle = resolvePostAuthorSubtitle(post, locale);
   const authorContextLabel =
     authorSubtitle.groupBadge && !authorSubtitle.groupBadge.isDefault
       ? authorSubtitle.groupBadge.name

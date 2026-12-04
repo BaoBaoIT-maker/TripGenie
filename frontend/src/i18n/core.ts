@@ -115,7 +115,7 @@ export function pickLocalizedName(
   if (!entity) return fallback;
   const translated = entity.translations?.[locale]?.trim();
   if (translated) return translated;
-  if (locale === 'en') {
+  if (locale !== DEFAULT_LOCALE) {
     return entity.translations?.en?.trim() || entity.name?.trim() || entity.nameVi?.trim() || fallback;
   }
   return entity.nameVi?.trim() || entity.name?.trim() || fallback;

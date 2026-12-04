@@ -19,7 +19,12 @@ import {
   useCreateCommunityPost,
 } from "@/features/community/hooks/use-community";
 import { useItinerariesListQuery } from "@/features/planner/hooks/use-itinerary-planner";
-import { communityService, COMMUNITY_UI_CONSTANTS } from "@/services/community.service";
+import {
+  communityService,
+  COMMUNITY_UI_CONSTANTS,
+  getCommunityGroupName,
+  getCommunityItineraryDestination,
+} from "@/services/community.service";
 import {
   POPULAR_COMMUNITY_TAGS,
   normalizeKeyword,
@@ -48,7 +53,7 @@ export function CreatePostModal({
   defaultGroupId,
   groups: providedGroups,
 }: CreatePostModalProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const itinerarySelectRef = useRef<HTMLSelectElement | null>(null);
   const hasProcessedInitialFilesRef = useRef(false);
@@ -376,7 +381,7 @@ export function CreatePostModal({
                 <option key={grp.id} value={grp.slug}>
                   {grp.isDefault
                     ? `${t("community.defaultGroupName")} ${t("community.createPost.defaultAllSuffix")}`
-                    : grp.name}
+                    : getCommunityGroupName(grp, locale)}
                 </option>
               ))
             ) : (
@@ -593,7 +598,7 @@ export function CreatePostModal({
               {myItineraries.map((itin) => (
                 <option key={itin.id} value={itin.id}>
                   {itin.title} (
-                  {itin.destination ||
+                  {getCommunityItineraryDestination(itin, locale) ||
                     t("community.createPost.daysCount", { count: itin.totalDays })}
                   )
                 </option>

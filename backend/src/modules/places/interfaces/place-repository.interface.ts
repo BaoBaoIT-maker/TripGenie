@@ -63,6 +63,7 @@ export type CategoryWithCount = Prisma.CategoryGetPayload<{
     id: true;
     name: true;
     nameVi: true;
+    translations: true;
     slug: true;
     iconUrl: true;
     sortOrder: true;
@@ -78,6 +79,8 @@ export type TravelAreaRow = Prisma.TravelAreaGetPayload<{
     translations: true;
     slug: true;
     type: true;
+    parentId: true;
+    oldNames: true;
     bboxMinLat: true;
     bboxMaxLat: true;
     bboxMinLng: true;
@@ -107,9 +110,11 @@ export interface IPlaceRepository {
 
   /**
    * Resolves a landmark name to its geographic coordinates from places or travel areas.
+   * When areaId is provided, scopes place lookup to that area before falling back nationwide.
    */
   findLandmarkCoords(
     name: string,
+    areaId?: number,
   ): Promise<{ lat: number; lng: number; displayName: string } | null>;
 
   /**

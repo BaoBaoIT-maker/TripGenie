@@ -143,6 +143,10 @@ export class CommunityRepository implements ICommunityRepository {
         name: data.name,
         slug: data.slug,
         subtitle: data.subtitle ?? null,
+        ...(data.translations ? { translations: data.translations } : {}),
+        ...(data.subtitleTranslations
+          ? { subtitleTranslations: data.subtitleTranslations }
+          : {}),
         description: data.description ?? null,
         iconUrl: data.iconUrl ?? null,
         coverUrl: data.coverUrl ?? null,

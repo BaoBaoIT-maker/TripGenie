@@ -3,8 +3,18 @@
 import { useState, useEffect, useCallback } from "react";
 import { X, Loader2, Upload } from "lucide-react";
 import { AppModalPortal } from "@/components/common/AppModalPortal";
+import {
+  LocalizedGroupFields,
+  buildInitialLocaleMap,
+  buildTranslationsPatch,
+} from "@/components/community/LocalizedGroupFields";
 import { useUploadCommunityMedia } from "@/features/community/hooks/use-community";
-import type { AdminCommunityGroupItem } from "@/types/admin";
+import { useI18n } from "@/i18n";
+import { DEFAULT_LOCALE } from "@/i18n/config";
+import type {
+  AdminCommunityGroupItem,
+  CreateOrUpdateAdminGroupPayload,
+} from "@/types/admin";
 import { ADMIN_UI_CONSTANTS } from "../admin.constants";
 import {
   useCreateAdminCommunityGroup,
@@ -22,10 +32,15 @@ export function GroupFormDialog({
   group,
   onClose,
 }: GroupFormDialogProps) {
+  const { t } = useI18n();
   const isEditing = Boolean(group);
 
-  const [name, setName] = useState("");
-  const [subtitle, setSubtitle] = useState("");
+  const [nameTranslations, setNameTranslations] = useState<
+    Record<string, string>
+  >(() => buildInitialLocaleMap(""));
+  const [subtitleTranslations, setSubtitleTranslations] = useState<
+    Record<string, string>
+  >(() => buildInitialLocaleMap(""));
   const [coverUrl, setCoverUrl] = useState("");
 
   const createMutation = useCreateAdminCommunityGroup();
@@ -40,12 +55,16 @@ export function GroupFormDialog({
   useEffect(() => {
     if (!open) return;
     if (group) {
-      setName(group.name);
-      setSubtitle(group.subtitle || "");
+      setNameTranslations(
+        buildInitialLocaleMap(group.name, group.translations),
+      );
+      setSubtitleTranslations(
+        buildInitialLocaleMap(group.subtitle, group.subtitleTranslations),
+      );
       setCoverUrl(group.coverUrl || group.iconUrl || "");
     } else {
-      setName("");
-      setSubtitle("");
+      setNameTranslations(buildInitialLocaleMap(""));
+      setSubtitleTranslations(buildInitialLocaleMap(""));
       setCoverUrl("");
     }
   }, [open, group]);
@@ -58,6 +77,8 @@ export function GroupFormDialog({
 
   if (!open) return null;
 
+  const defaultName = (nameTranslations[DEFAULT_LOCALE] ?? "").trim();
+
   const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -69,13 +90,19 @@ export function GroupFormDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = name.trim();
-    if (!trimmedName) return;
+    if (!defaultName) return;
 
+    const defaultSubtitle = (
+      subtitleTranslations[DEFAULT_LOCALE] ?? ""
+    ).trim();
     const trimmedCover = coverUrl.trim() || undefined;
-    const payload = {
-      name: trimmedName,
-      subtitle: subtitle.trim() || undefined,
+    const payload: CreateOrUpdateAdminGroupPayload = {
+      name: defaultName,
+      subtitle: isEditing
+        ? defaultSubtitle || null
+        : defaultSubtitle || undefined,
+      translations: buildTranslationsPatch(nameTranslations),
+      subtitleTranslations: buildTranslationsPatch(subtitleTranslations),
       iconUrl: trimmedCover,
       coverUrl: trimmedCover,
     };
@@ -171,42 +198,22 @@ export function GroupFormDialog({
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="admin-group-name-input"
-            className="block text-xs font-extrabold text-[#0F172A]"
-          >
-            Tên chủ đề cộng đồng <span className="text-rose-500">*</span>
-          </label>
-          <input
-            id="admin-group-name-input"
-            type="text"
-            required
-            maxLength={120}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="VD: Săn Mây & Núi Rừng"
-            className="w-full h-10 px-3.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0194F3] focus:bg-white transition-colors"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="admin-group-subtitle-input"
-            className="block text-xs font-extrabold text-[#0F172A]"
-          >
-            Điểm đến tiêu biểu / Mô tả ngắn
-          </label>
-          <input
-            id="admin-group-subtitle-input"
-            type="text"
-            maxLength={255}
-            value={subtitle}
-            onChange={(e) => setSubtitle(e.target.value)}
-            placeholder="VD: Đà Lạt, Tà Xùa, Hà Giang"
-            className="w-full h-10 px-3.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#0F172A] focus:outline-none focus:border-[#0194F3] focus:bg-white transition-colors"
-          />
-        </div>
+        <LocalizedGroupFields
+          idPrefix="admin-group"
+          resetKey={`${open}-${group?.id ?? "new"}`}
+          nameTranslations={nameTranslations}
+          subtitleTranslations={subtitleTranslations}
+          onChangeNameTranslations={setNameTranslations}
+          onChangeSubtitleTranslations={setSubtitleTranslations}
+          labels={{
+            languageLabel: t("community.createGroup.languageLabel"),
+            optionalTag: t("community.createGroup.optionalTag"),
+            nameLabel: t("community.createGroup.nameLabel"),
+            namePlaceholder: t("community.createGroup.namePlaceholder"),
+            subtitleLabel: t("community.createGroup.subtitleLabel"),
+            subtitlePlaceholder: t("community.createGroup.subtitlePlaceholder"),
+          }}
+        />
 
         <div className="pt-2 border-t border-[#F1F5F9] flex items-center justify-end gap-2.5">
           <button
@@ -219,7 +226,7 @@ export function GroupFormDialog({
           </button>
           <button
             type="submit"
-            disabled={!name.trim() || isPending}
+            disabled={!defaultName || isPending}
             className="h-9 px-4 rounded-[10px] bg-[#0194F3] hover:bg-[#007FE3] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
             {isPending && <Loader2 className="size-3.5 animate-spin" />}

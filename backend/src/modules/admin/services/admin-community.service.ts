@@ -7,6 +7,7 @@ import {
 import { Prisma, AuditAction } from '@prisma/client';
 import { PrismaService } from '@/database/prisma.service';
 import { AuthenticatedUser } from '@/common/types';
+import { mergeTranslationsMap } from '@/common/i18n/locale.util';
 import { normalizeVietnamese } from '@/common/utils/string.util';
 import { AdminRequestMeta } from '../dto/admin-users.dto';
 import {
@@ -45,6 +46,7 @@ export class AdminCommunityService {
       where.isActive = query.isActive;
     }
 
+    // ponytail: search matches canonical name/slug/subtitle columns; upgrade to JSONB/GIN localization search if active topic groups grow beyond ~100.
     if (query.search) {
       const term = query.search.trim();
       if (term.length > 0) {
@@ -101,11 +103,25 @@ export class AdminCommunityService {
         throw new ConflictException(ADMIN_ERRORS.GROUP_SLUG_EXISTS);
       }
 
+      const trimmedSubtitle = dto.subtitle?.trim() ?? null;
+      const translations = mergeTranslationsMap(
+        null,
+        dto.translations,
+        trimmedName,
+      );
+      const subtitleTranslations = mergeTranslationsMap(
+        null,
+        dto.subtitleTranslations,
+        trimmedSubtitle,
+      );
+
       const group = await tx.communityGroup.create({
         data: {
           name: trimmedName,
           slug,
-          subtitle: dto.subtitle?.trim() ?? null,
+          subtitle: trimmedSubtitle,
+          ...(translations ? { translations } : {}),
+          ...(subtitleTranslations ? { subtitleTranslations } : {}),
           description: dto.description?.trim() ?? null,
           iconUrl: dto.iconUrl?.trim() ?? null,
           coverUrl: dto.coverUrl?.trim() ?? null,
@@ -143,6 +159,7 @@ export class AdminCommunityService {
     };
   }
 
+  // ponytail: anonymous 60s in-memory CommunityService.sidebarCache expires naturally without cross-module Admin<->Community coupling; upgrade to shared Redis pub/sub invalidation if sub-second anonymous cache eviction is needed.
   async updateCommunityGroup(
     admin: AuthenticatedUser,
     groupId: string,
@@ -186,7 +203,28 @@ export class AdminCommunityService {
       }
 
       if (dto.subtitle !== undefined) {
-        updateData.subtitle = dto.subtitle?.trim() ?? null;
+        updateData.subtitle = dto.subtitle?.trim() || null;
+      }
+
+      if (dto.name !== undefined || dto.translations !== undefined) {
+        const nextTranslations = mergeTranslationsMap(
+          existing.translations,
+          dto.translations,
+          dto.name !== undefined ? dto.name.trim() : undefined,
+        );
+        updateData.translations = nextTranslations ?? Prisma.DbNull;
+      }
+
+      if (dto.subtitle !== undefined || dto.subtitleTranslations !== undefined) {
+        const nextSubtitleTranslations = mergeTranslationsMap(
+          existing.subtitleTranslations,
+          dto.subtitleTranslations,
+          dto.subtitle !== undefined
+            ? dto.subtitle?.trim() || null
+            : undefined,
+        );
+        updateData.subtitleTranslations =
+          nextSubtitleTranslations ?? Prisma.DbNull;
       }
       if (dto.description !== undefined) {
         updateData.description = dto.description?.trim() ?? null;

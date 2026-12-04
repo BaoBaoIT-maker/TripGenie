@@ -23,7 +23,14 @@ import {
 import { LocaleProvider, useI18n } from '@/i18n';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { createLoginSchema } from '@/features/auth/schemas/auth.schema';
-import { formatTripDuration } from '@/services/community.service';
+import {
+  formatTripDuration,
+  getCommunityGroupName,
+  getCommunityGroupSubtitle,
+  getCommunityItineraryDestination,
+  resolvePostAuthorSubtitle,
+} from '@/services/community.service';
+import type { Locale } from '@/i18n';
 import { formatDuration, formatTripDates } from '@/features/planner/model/itinerary-format';
 import { getItineraryWeather } from '@/features/planner/services/weather.service';
 import { getDayWeatherAdvice } from '@/features/planner/constants/climate.constants';
@@ -221,6 +228,84 @@ describe('i18n dictionaries & helpers', () => {
     }, 'vi');
     expect(rainyAdviceEn.advice.toLowerCase()).toContain('rain');
     expect(rainyAdviceVi.advice.toLowerCase()).toContain('mưa');
+  });
+
+  it('resolves localized community topic groups, subtitles, author context, and hot itinerary pins', () => {
+    const group = {
+      name: 'Săn Mây & Núi Rừng',
+      subtitle: 'Đà Lạt, Sa Pa, Tà Xùa, Hà Giang',
+      translations: { vi: 'Săn Mây & Núi Rừng', en: 'Cloud Hunting & Highlands' },
+      subtitleTranslations: {
+        vi: 'Đà Lạt, Sa Pa, Tà Xùa, Hà Giang',
+        en: 'Da Lat, Sa Pa, Ta Xua, Ha Giang',
+      },
+    };
+
+    expect(getCommunityGroupName(group, 'vi')).toBe('Săn Mây & Núi Rừng');
+    expect(getCommunityGroupName(group, 'en')).toBe('Cloud Hunting & Highlands');
+    expect(getCommunityGroupSubtitle(group, 'vi')).toBe('Đà Lạt, Sa Pa, Tà Xùa, Hà Giang');
+    expect(getCommunityGroupSubtitle(group, 'en')).toBe('Da Lat, Sa Pa, Ta Xua, Ha Giang');
+
+    // Non-default international locale falls back to English before Vietnamese
+    expect(pickLocalizedName(group, 'ja' as Locale)).toBe('Cloud Hunting & Highlands');
+
+    const itinerary = {
+      areaName: 'Da Lat',
+      areaNameVi: 'Đà Lạt',
+      areaTranslations: { en: 'Da Lat', vi: 'Đà Lạt' },
+      destination: 'Đà Lạt',
+    };
+    expect(getCommunityItineraryDestination(itinerary, 'vi')).toBe('Đà Lạt');
+    expect(getCommunityItineraryDestination(itinerary, 'en')).toBe('Da Lat');
+    expect(
+      getCommunityItineraryDestination(
+        { areaName: null, areaNameVi: null, areaTranslations: null, destination: 'Phú Quốc' },
+        'en',
+      ),
+    ).toBe('Phú Quốc');
+
+    const subtitleInfo = resolvePostAuthorSubtitle(
+      {
+        author: {
+          id: 'u1',
+          username: 'minhtuan',
+          fullName: 'Minh Tuan',
+          avatarUrl: null,
+          bio: null,
+          isVerified: false,
+        },
+        group: {
+          id: 'g1',
+          slug: 'san-may-nui-rung',
+          name: 'Săn Mây & Núi Rừng',
+          subtitle: null,
+          translations: { vi: 'Săn Mây & Núi Rừng', en: 'Cloud Hunting & Highlands' },
+          isDefault: false,
+          postCount: 1,
+          sortOrder: 1,
+        },
+        itinerary: null,
+      },
+      'en',
+    );
+    expect(subtitleInfo.groupBadge?.name).toBe('Cloud Hunting & Highlands');
+
+    const fallbackContext = resolvePostAuthorSubtitle(
+      {
+        author: {
+          id: 'u1',
+          username: 'minhtuan',
+          fullName: 'Minh Tuan',
+          avatarUrl: null,
+          bio: null,
+          isVerified: false,
+        },
+        group: null,
+        itinerary: null,
+      },
+      'en',
+    );
+    expect(fallbackContext.contextLabel).toBe(MESSAGES.en.community.defaultGroupName);
   });
 });
 

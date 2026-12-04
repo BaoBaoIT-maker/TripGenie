@@ -1,6 +1,11 @@
 "use client";
 
 import type { CommunityGroupSummary } from "@/types/community";
+import {
+  COMMUNITY_UI_CONSTANTS,
+  getCommunityGroupName,
+  getCommunityGroupSubtitle,
+} from "@/services/community.service";
 import { useI18n } from "@/i18n";
 
 interface CommunityLeftSidebarProps {
@@ -25,14 +30,15 @@ export function MobileTopicGroupsStrip({
 }: Omit<CommunityLeftSidebarProps, "onOpenCreatePostWithItinerary"> & {
   className?: string;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const topicGroups = groups.filter((g) => !g.isDefault);
   const displayGroups = topicGroups.length > 0 ? topicGroups : groups;
 
   if (displayGroups.length === 0) return null;
 
   const isAllSelected =
-    !selectedGroupId || selectedGroupId === "cong-dong-chung";
+    !selectedGroupId ||
+    selectedGroupId === COMMUNITY_UI_CONSTANTS.DEFAULT_GROUP_SLUG;
 
   return (
     <div
@@ -54,6 +60,7 @@ export function MobileTopicGroupsStrip({
       {displayGroups.map((group) => {
         const isSelected =
           selectedGroupId === group.slug || selectedGroupId === group.id;
+        const localizedName = getCommunityGroupName(group, locale);
         return (
           <button
             key={group.id}
@@ -73,12 +80,12 @@ export function MobileTopicGroupsStrip({
                 group.coverImageUrl ||
                 FALLBACK_GROUP_AVATAR
               }
-              alt={group.name}
+              alt={localizedName}
               loading="lazy"
               decoding="async"
               className="size-5 rounded-[6px] object-cover shrink-0 border border-[#E2E8F0]"
             />
-            <span className="truncate max-w-[150px]">{group.name}</span>
+            <span className="truncate max-w-[150px]">{localizedName}</span>
             <span
               className={`text-[10px] font-bold ${
                 isSelected ? "text-[#0194F3]" : "text-[#94A3B8]"
@@ -111,7 +118,7 @@ export function CommunityLeftSidebar({
   isAdmin = false,
   onOpenCreateGroup,
 }: CommunityLeftSidebarProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const topicGroups = groups.filter((g) => !g.isDefault);
   const displayGroups = topicGroups.length > 0 ? topicGroups : groups;
 
@@ -143,7 +150,8 @@ export function CommunityLeftSidebar({
               type="button"
               onClick={() => onSelectGroup("")}
               className={`text-[11px] font-bold cursor-pointer bg-transparent border-none transition-colors ${
-                !selectedGroupId || selectedGroupId === "cong-dong-chung"
+                !selectedGroupId ||
+                selectedGroupId === COMMUNITY_UI_CONSTANTS.DEFAULT_GROUP_SLUG
                   ? "text-[#0194F3] underline underline-offset-4"
                   : "text-[#0194F3] hover:text-[#007FE3]"
               }`}
@@ -157,6 +165,8 @@ export function CommunityLeftSidebar({
           {displayGroups.map((group) => {
             const isSelected =
               selectedGroupId === group.slug || selectedGroupId === group.id;
+            const localizedName = getCommunityGroupName(group, locale);
+            const localizedSubtitle = getCommunityGroupSubtitle(group, locale);
             return (
               <button
                 key={group.id}
@@ -164,7 +174,9 @@ export function CommunityLeftSidebar({
                 onClick={() =>
                   onSelectGroup(isSelected ? "" : group.slug)
                 }
-                title={t("community.sidebar.exploreGroupTitle", { name: group.name })}
+                title={t("community.sidebar.exploreGroupTitle", {
+                  name: localizedName,
+                })}
                 className={`w-full flex items-center justify-between py-2 px-2.5 rounded-[14px] border transition-all cursor-pointer text-left group/cat ${
                   isSelected
                     ? "bg-[#F0F7FF] border-[#BAE0FD]"
@@ -180,7 +192,7 @@ export function CommunityLeftSidebar({
                       group.coverImageUrl ||
                       FALLBACK_GROUP_AVATAR
                     }
-                    alt={group.name}
+                    alt={localizedName}
                     className="w-[42px] h-[42px] rounded-[12px] object-cover shrink-0 border border-[#E2E8F0] transition-all duration-200 group-hover/cat:scale-[1.06] group-hover/cat:shadow-[0_4px_10px_rgba(0,0,0,0.08)]"
                   />
                   <div className="min-w-0">
@@ -189,11 +201,11 @@ export function CommunityLeftSidebar({
                         isSelected ? "text-[#007FE3]" : "text-slate-800"
                       }`}
                     >
-                      {group.name}
+                      {localizedName}
                     </div>
-                    {group.subtitle && (
+                    {localizedSubtitle && (
                       <div className="text-[10px] text-[#64748B] font-medium truncate">
-                        {group.subtitle}
+                        {localizedSubtitle}
                       </div>
                     )}
                   </div>

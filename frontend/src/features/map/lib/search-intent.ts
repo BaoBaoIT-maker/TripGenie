@@ -1,111 +1,428 @@
+import {
+  DEFAULT_MAX_RADIUS_KM,
+  KM_PER_MILE,
+  MAX_COMMA_LOCATION_WORDS,
+  MIN_AREA_MATCH_LEN,
+  RADIUS_SNAP_THRESHOLDS,
+  SEARCH_PREFLIGHT_GRAMMAR,
+} from "../map-config";
 import type { RadiusKm } from "../types";
 
 export interface ParsedSearchIntent {
   rawQuery: string;
   cleanedKeyword: string;
   isNearbyIntent: boolean;
+  hasMultipleSpatialClauses: boolean;
   extractedRadiusKm?: RadiusKm;
   anchorLandmark?: string;
   areaName?: string;
+}
+
+export interface MatchableTravelArea {
+  name: string;
+  nameVi?: string | null;
+  slug: string;
+  translations?: Record<string, string> | null;
 }
 
 /**
  * Snaps any numeric distance (in km) to the closest supported system RadiusKm.
  */
 export function snapToRadiusKm(val: number): RadiusKm {
-  if (val <= 1.5) return 1;
-  if (val <= 3.5) return 3;
-  if (val <= 7) return 5;
-  if (val <= 15) return 10;
-  return 20;
+  for (const { maxKm, radius } of RADIUS_SNAP_THRESHOLDS) {
+    if (val <= maxKm) return radius;
+  }
+  return DEFAULT_MAX_RADIUS_KM;
 }
 
-// Distance pattern matching Vietnamese & English
-const DISTANCE_PATTERN =
-  /(?:trong\s+(?:khoảng|vòng)|bán\s+kính|cách(?:\s+đây)?|khoảng|dưới|within(?:\s+a\s+radius\s+of)?|around|under|less\s+than)\s+(\d+(?:\.\d+)?)\s*(km|cây|m|miles?)\b/i;
+function dedupeLongestFirst(items: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const item of items) {
+    const clean = item.trim();
+    if (clean) seen.add(clean);
+  }
+  return Array.from(seen).sort((a, b) => b.length - a.length);
+}
 
-// Relative nearby intent (current user geolocation)
-const NEARBY_INTENT_PATTERN =
-  /\b(quanh\s+đây|gần\s+tôi|gần\s+đây|ở\s+đây|xung\s+quanh\s+đây|quanh\s+mình|near\s+me|nearby|around\s+here|around\s+me|close\s+by)\b/i;
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-// Landmark anchor pattern ("quán ăn gần chùa Cầu", "hotels near beach")
-const LANDMARK_ANCHOR_PATTERN =
-  /^(.*?)\s+(?:gần|quanh|sát|cạnh|kế\s+bên|near|around|close\s+to|by|next\s+to)\s+([^,]+)$/i;
+function normalizeFullWidthPunct(text: string): string {
+  return text
+    .replace(/[，、]/g, ",")
+    .replace(/；/g, ";")
+    .replace(/｜/g, "|");
+}
 
-// Administrative area pattern ("quán cafe ở Đà Nẵng", "khách sạn tại Hà Nội")
-const AREA_PATTERN = /^(?:(.*?)\s+)?(?:ở|tại|in|at)\s+([^,]+)$/i;
+export function normalizeIntentText(text: string): string {
+  return normalizeFullWidthPunct(text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
-/**
- * Parses user search query for spatial intent, distance/radius, and anchor landmark.
- * Pure function: Fast, zero-dependency, 0ms execution time, completely testable.
- */
-export function parseSearchIntent(rawQuery: string): ParsedSearchIntent {
-  let workingQuery = (rawQuery || "").trim();
-  let extractedRadiusKm: RadiusKm | undefined = undefined;
-  let isNearbyIntent = false;
-  let anchorLandmark: string | undefined = undefined;
-  let areaName: string | undefined = undefined;
+const GRAMMAR_VALUES = Object.values(SEARCH_PREFLIGHT_GRAMMAR);
+const NEARBY_PHRASES = dedupeLongestFirst(
+  GRAMMAR_VALUES.flatMap((g) => g.nearbyPhrases),
+);
+const LANDMARK_CONNECTORS = dedupeLongestFirst(
+  GRAMMAR_VALUES.flatMap((g) => g.landmarkConnectors),
+);
+const AREA_CONNECTORS = dedupeLongestFirst(
+  GRAMMAR_VALUES.flatMap((g) => g.areaConnectors),
+);
+const CONJUNCTIONS = dedupeLongestFirst(
+  GRAMMAR_VALUES.flatMap((g) => g.conjunctions),
+);
+const DISTANCE_PREFIXES = dedupeLongestFirst(
+  GRAMMAR_VALUES.flatMap((g) => g.distancePrefixes),
+);
+const DISTANCE_UNITS = GRAMMAR_VALUES.reduce<Record<string, "km" | "m" | "mile">>(
+  (acc, g) => ({ ...acc, ...g.distanceUnits }),
+  {},
+);
+const SORTED_DISTANCE_UNITS = dedupeLongestFirst(Object.keys(DISTANCE_UNITS));
 
-  // 1. Extract Distance / Radius if present
-  const distMatch = workingQuery.match(DISTANCE_PATTERN);
-  if (distMatch) {
-    const rawVal = parseFloat(distMatch[1]);
-    const unit = (distMatch[2] || "km").toLowerCase();
+const DISTANCE_PATTERN = new RegExp(
+  `(?<=^|[\\s,.;:!?()])(?:${DISTANCE_PREFIXES.map((p) => escapeRegex(p).replace(/\s+/g, "\\s+")).join("|")})\\s+(\\d+(?:\\.\\d+)?)\\s*(${SORTED_DISTANCE_UNITS.map(escapeRegex).join("|")})(?=$|[\\s,.;:!?()])`,
+  "i",
+);
 
-    let kmVal = rawVal;
-    if (unit === "m") {
-      kmVal = rawVal / 1000;
-    } else if (unit.startsWith("mile")) {
-      kmVal = rawVal * 1.60934;
+const CLAUSE_SPLIT_REGEX = new RegExp(
+  `(?:\\s*[;|\\n]+\\s*|\\s*,\\s*|\\s+\\/\\s+|\\s+(?:${CONJUNCTIONS.map((c) => escapeRegex(c).replace(/\s+/g, "\\s+")).join("|")})\\s+)`,
+  "gi",
+);
+
+function buildNormalizedSpanIndex(originalText: string): {
+  norm: string;
+  origStart: number[];
+  origEnd: number[];
+} {
+  const normChars: string[] = [];
+  const origStart: number[] = [];
+  const origEnd: number[] = [];
+
+  for (let i = 0; i < originalText.length; ) {
+    const cp = originalText.codePointAt(i)!;
+    const step = cp > 0xffff ? 2 : 1;
+    const rawChar = originalText.slice(i, i + step);
+    const mapped = normalizeFullWidthPunct(rawChar)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/gi, "d")
+      .toLowerCase();
+
+    for (let j = 0; j < mapped.length; j++) {
+      normChars.push(mapped[j]);
+      origStart.push(i);
+      origEnd.push(i + step);
     }
-
-    if (!isNaN(kmVal) && kmVal > 0) {
-      extractedRadiusKm = snapToRadiusKm(kmVal);
-    }
-
-    // Strip the distance substring
-    workingQuery = workingQuery.replace(distMatch[0], " ").trim();
+    i += step;
   }
 
-  // 2. Detect Nearby (current device location) intent
-  if (NEARBY_INTENT_PATTERN.test(workingQuery)) {
-    isNearbyIntent = true;
-    workingQuery = workingQuery.replace(NEARBY_INTENT_PATTERN, " ").trim();
+  return { norm: normChars.join(""), origStart, origEnd };
+}
+
+function stripRanges(text: string, ranges: Array<[number, number]>): string {
+  if (ranges.length === 0) return text;
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+  let cursor = 0;
+  const parts: string[] = [];
+  for (const [start, end] of sorted) {
+    if (start > cursor) parts.push(text.slice(cursor, start));
+    parts.push(" ");
+    cursor = Math.max(cursor, end);
   }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts.join("").replace(/\s+/g, " ").trim();
+}
 
-  // 3. Extract Landmark Anchor if query has format: [target] near [landmark]
-  // Only extract if there is an actual target prefix before the separator
-  const anchorMatch = workingQuery.match(LANDMARK_ANCHOR_PATTERN);
-  if (anchorMatch && anchorMatch[1].trim() && anchorMatch[2].trim()) {
-    const potentialTarget = anchorMatch[1].trim();
-    const potentialLandmark = anchorMatch[2].trim();
+function stripPhrase(
+  originalText: string,
+  phrase: string,
+): { matched: boolean; remaining: string } {
+  const idx = buildNormalizedSpanIndex(originalText);
+  const escaped = escapeRegex(phrase).replace(/\s+/g, "\\s+");
+  const regex = new RegExp(
+    `(?:^|[\\s,.;:!?()|+\\-]+)${escaped}(?=$|[\\s,.;:!?()|+\\-]+)`,
+    "gi",
+  );
+  const ranges: Array<[number, number]> = [];
 
-    // Ensure landmark is not just another nearby phrase
-    if (!NEARBY_INTENT_PATTERN.test(potentialLandmark)) {
-      anchorLandmark = potentialLandmark;
-      workingQuery = potentialTarget;
+  for (const m of idx.norm.matchAll(regex)) {
+    const matchIndex = m.index ?? 0;
+    const leadingDelim = m[0].match(/^[\s,.;:!?()|+\-]+/);
+    const offset = leadingDelim ? leadingDelim[0].length : 0;
+    const normStart = matchIndex + offset;
+    const normEnd = matchIndex + m[0].length;
+    if (normEnd > normStart && normStart < idx.origStart.length) {
+      ranges.push([idx.origStart[normStart], idx.origEnd[normEnd - 1]]);
     }
   }
 
-  // 4. Extract Administrative Area if query matches: [target] ở/tại [area]
-  const areaMatch = workingQuery.match(AREA_PATTERN);
-  if (areaMatch && areaMatch[2]?.trim()) {
-    const potentialArea = areaMatch[2].trim();
-    if (!NEARBY_INTENT_PATTERN.test(potentialArea)) {
-      areaName = potentialArea;
-      workingQuery = (areaMatch[1] || "").trim();
-    }
-  }
+  if (ranges.length === 0) return { matched: false, remaining: originalText };
+  return { matched: true, remaining: stripRanges(originalText, ranges) };
+}
 
-  // Normalize spaces
-  const cleanedKeyword = workingQuery.replace(/\s+/g, " ").trim();
+function splitAtLastConnector(
+  originalText: string,
+  connectors: readonly string[],
+): { before: string; after: string } | null {
+  const idx = buildNormalizedSpanIndex(originalText);
+  const alt = connectors
+    .map((c) => escapeRegex(c).replace(/\s+/g, "\\s+"))
+    .join("|");
+  const match = idx.norm.match(new RegExp(`(?:^|\\s)(${alt})\\s+([^,;]+)$`, "i"));
+  if (!match || match.index === undefined) return null;
+
+  const connectorText = match[1];
+  const afterGroup = match[2];
+  const normConnectorStart =
+    match.index + match[0].toLowerCase().indexOf(connectorText.toLowerCase());
+  const normAfterStart = idx.norm.length - afterGroup.length;
 
   return {
-    rawQuery,
-    cleanedKeyword,
+    before: originalText
+      .slice(0, normConnectorStart > 0 ? idx.origStart[normConnectorStart] : 0)
+      .trim(),
+    after: originalText
+      .slice(
+        normAfterStart < idx.origStart.length
+          ? idx.origStart[normAfterStart]
+          : originalText.length,
+      )
+      .trim(),
+  };
+}
+
+function isNearbyOnly(text: string): boolean {
+  const norm = normalizeIntentText(text);
+  return NEARBY_PHRASES.some((p) => {
+    const escaped = escapeRegex(p).replace(/\s+/g, "\\s+");
+    return new RegExp(`(?:^|[\\s,.;:!?()])${escaped}(?=$|[\\s,.;:!?()])`, "i").test(
+      norm,
+    );
+  });
+}
+
+function parseSingleIntentClause(
+  clause: string,
+  allowPrefixlessLandmark = false,
+): Omit<ParsedSearchIntent, "hasMultipleSpatialClauses"> {
+  let working = normalizeFullWidthPunct(clause || "").trim();
+  let extractedRadiusKm: RadiusKm | undefined;
+  let isNearbyIntent = false;
+  let anchorLandmark: string | undefined;
+  let areaName: string | undefined;
+
+  // 1. Distance / Radius
+  const distSpanIdx = buildNormalizedSpanIndex(working);
+  const distMatch = distSpanIdx.norm.match(DISTANCE_PATTERN);
+  if (distMatch && distMatch.index !== undefined) {
+    const rawVal = parseFloat(distMatch[1]);
+    const unitKind = DISTANCE_UNITS[(distMatch[2] || "").toLowerCase()] ?? "km";
+    let kmVal = rawVal;
+    if (unitKind === "m") kmVal = rawVal / 1000;
+    else if (unitKind === "mile") kmVal = rawVal * KM_PER_MILE;
+
+    if (!Number.isNaN(kmVal) && kmVal > 0) {
+      extractedRadiusKm = snapToRadiusKm(kmVal);
+    }
+    const endNorm = distMatch.index + distMatch[0].length;
+    if (endNorm > distMatch.index && distMatch.index < distSpanIdx.origStart.length) {
+      working = stripRanges(working, [
+        [distSpanIdx.origStart[distMatch.index], distSpanIdx.origEnd[endNorm - 1]],
+      ]);
+    }
+  }
+
+  // 2. Nearby device intent BEFORE Area/Landmark
+  for (const phrase of NEARBY_PHRASES) {
+    const stripped = stripPhrase(working, phrase);
+    if (stripped.matched) {
+      isNearbyIntent = true;
+      working = stripped.remaining;
+    }
+  }
+
+  // 3. Administrative Area ("ở/tại/in/at")
+  const areaSplit = splitAtLastConnector(working, AREA_CONNECTORS);
+  if (areaSplit && areaSplit.after && !isNearbyOnly(areaSplit.after)) {
+    const nestedLandmark = splitAtLastConnector(
+      areaSplit.after,
+      LANDMARK_CONNECTORS,
+    );
+    if (
+      nestedLandmark &&
+      nestedLandmark.before &&
+      nestedLandmark.after &&
+      !isNearbyOnly(nestedLandmark.after)
+    ) {
+      areaName = nestedLandmark.before;
+      anchorLandmark = nestedLandmark.after;
+    } else {
+      areaName = areaSplit.after;
+    }
+    working = areaSplit.before;
+  }
+
+  // 4. Landmark Anchor ("gần/quanh/near ...")
+  if (!anchorLandmark) {
+    const anchorSplit = splitAtLastConnector(working, LANDMARK_CONNECTORS);
+    if (
+      anchorSplit &&
+      anchorSplit.after &&
+      (anchorSplit.before || allowPrefixlessLandmark) &&
+      !isNearbyOnly(anchorSplit.after)
+    ) {
+      anchorLandmark = anchorSplit.after;
+      working = anchorSplit.before;
+    }
+  }
+
+  return {
+    rawQuery: clause,
+    cleanedKeyword: working.replace(/\s+/g, " ").trim(),
     isNearbyIntent,
     extractedRadiusKm,
     anchorLandmark,
     areaName,
+  };
+}
+
+function splitPreFlightClauses(rawQuery: string): Array<{
+  text: string;
+  isComma: boolean;
+}> {
+  const normalizedPunct = normalizeFullWidthPunct(rawQuery).trim();
+  if (!normalizedPunct) return [];
+  const idx = buildNormalizedSpanIndex(normalizedPunct);
+  const segments: Array<{ text: string; isComma: boolean }> = [];
+  let lastOrigPos = 0;
+
+  for (const m of idx.norm.matchAll(CLAUSE_SPLIT_REGEX)) {
+    const normStart = m.index ?? 0;
+    const normEnd = normStart + m[0].length;
+    if (normStart >= idx.origStart.length || normEnd <= normStart) continue;
+    const origStart = idx.origStart[normStart];
+    const origEnd = idx.origEnd[normEnd - 1];
+    const slice = normalizedPunct.slice(lastOrigPos, origStart).trim();
+    if (slice) segments.push({ text: slice, isComma: m[0].includes(",") });
+    lastOrigPos = origEnd;
+  }
+  const tail = normalizedPunct.slice(lastOrigPos).trim();
+  if (tail) segments.push({ text: tail, isComma: false });
+  return segments;
+}
+
+/**
+ * Matches a travel area mentioned inside a query (longest alias first, word-boundary safe)
+ * so preposition-less searches like "cafe Hội An" synchronize the Frontend area dropdown cleanly.
+ */
+export function findMatchingTravelArea<T extends MatchableTravelArea>(
+  queryText: string,
+  areas: readonly T[],
+  options: { firstClauseOnly?: boolean } = {},
+): T | undefined {
+  if (!queryText || areas.length === 0) return undefined;
+  const targetText = options.firstClauseOnly
+    ? (splitPreFlightClauses(queryText)[0]?.text ?? queryText)
+    : queryText;
+  const normQuery = normalizeIntentText(targetText);
+  if (!normQuery) return undefined;
+
+  const candidates: Array<{ alias: string; area: T }> = [];
+  for (const area of areas) {
+    if (area.slug === "viet-nam") continue;
+    const rawNames = [
+      area.nameVi || "",
+      area.name,
+      area.slug.replace(/-/g, " "),
+      ...(area.translations ? Object.values(area.translations) : []),
+    ];
+    for (const raw of rawNames) {
+      const alias = normalizeIntentText(raw);
+      if (alias.length >= MIN_AREA_MATCH_LEN) {
+        candidates.push({ alias, area });
+      }
+    }
+  }
+
+  candidates.sort((a, b) => b.alias.length - a.alias.length);
+  for (const { alias, area } of candidates) {
+    const escaped = escapeRegex(alias).replace(/\s+/g, "\\s+");
+    const regex = new RegExp(
+      `(?:^|[\\s,.;:!?()|+\\-])${escaped}(?=$|[\\s,.;:!?()|+\\-])`,
+      "i",
+    );
+    if (regex.test(normQuery)) {
+      return area;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Parses user search query for pre-flight Frontend UX (GPS permission trigger, radius sync,
+ * and detecting conflicting spatial clauses using First-Clause Wins).
+ */
+export function parseSearchIntent(rawQuery: string): ParsedSearchIntent {
+  const trimmed = (rawQuery || "").trim();
+  const segments = splitPreFlightClauses(trimmed);
+  if (segments.length <= 1) {
+    return {
+      ...parseSingleIntentClause(trimmed),
+      hasMultipleSpatialClauses: false,
+    };
+  }
+
+  const parsedSegments = segments.map((s, i) =>
+    parseSingleIntentClause(s.text, i > 0),
+  );
+
+  // Hierarchical refinement ("quán ăn gần Cầu Rồng, Đà Nẵng") -> single query
+  if (
+    segments.length === 2 &&
+    segments[0].isComma &&
+    parsedSegments[0].anchorLandmark &&
+    !parsedSegments[0].areaName &&
+    !parsedSegments[1].isNearbyIntent &&
+    !parsedSegments[1].anchorLandmark &&
+    !parsedSegments[1].areaName &&
+    parsedSegments[1].cleanedKeyword.split(/\s+/).filter(Boolean).length <=
+      MAX_COMMA_LOCATION_WORDS
+  ) {
+    return {
+      ...parsedSegments[0],
+      rawQuery: trimmed,
+      areaName: parsedSegments[1].cleanedKeyword || undefined,
+      hasMultipleSpatialClauses: false,
+    };
+  }
+
+  const spatialSignatures = new Set<string>();
+  for (const seg of parsedSegments) {
+    if (seg.isNearbyIntent) spatialSignatures.add("nearby");
+    else if (seg.anchorLandmark)
+      spatialSignatures.add(`landmark:${normalizeIntentText(seg.anchorLandmark)}`);
+    else if (seg.areaName)
+      spatialSignatures.add(`area:${normalizeIntentText(seg.areaName)}`);
+  }
+
+  if (spatialSignatures.size >= 2) {
+    return {
+      ...parsedSegments[0],
+      rawQuery: trimmed,
+      hasMultipleSpatialClauses: true,
+    };
+  }
+
+  return {
+    ...parseSingleIntentClause(trimmed),
+    hasMultipleSpatialClauses: false,
   };
 }

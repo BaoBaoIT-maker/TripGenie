@@ -706,11 +706,13 @@ model AiChatMessage {
 }
 
 model CommunityGroup {
-  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  name        String    @db.VarChar(120)
-  slug        String    @unique @db.VarChar(120)
-  subtitle    String?   @db.VarChar(255)
-  description String?
+  id                   String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name                 String    @db.VarChar(120)
+  slug                 String    @unique @db.VarChar(120)
+  subtitle             String?   @db.VarChar(255)
+  translations         Json?     @db.JsonB
+  subtitleTranslations Json?     @map("subtitle_translations") @db.JsonB
+  description          String?
   iconUrl     String?   @map("icon_url")
   coverUrl    String?   @map("cover_url")
   isDefault   Boolean   @default(false) @map("is_default")

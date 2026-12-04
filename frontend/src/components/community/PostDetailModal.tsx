@@ -29,6 +29,7 @@ import { formatVnd } from "@/features/planner/model/itinerary-format";
 import {
   COMMUNITY_UI_CONSTANTS,
   formatTripDuration,
+  getCommunityItineraryDestination,
   getVideoThumbnailSrc,
   isVideoUrl,
   resolvePostAuthorSubtitle,
@@ -363,7 +364,7 @@ export function PostDetailModal({
     profileIdentifier
   )}`;
   const destinationLabel =
-    post.itinerary?.areaName || post.itinerary?.destination || null;
+    getCommunityItineraryDestination(post.itinerary, locale) || null;
 
   const formattedEstimatedCost =
     post.itinerary?.estimatedCost && post.itinerary.estimatedCost > 0
@@ -377,7 +378,7 @@ export function PostDetailModal({
     locale
   );
 
-  const authorSubtitle = resolvePostAuthorSubtitle(post);
+  const authorSubtitle = resolvePostAuthorSubtitle(post, locale);
   const authorContextLabel =
     authorSubtitle.groupBadge && !authorSubtitle.groupBadge.isDefault
       ? authorSubtitle.groupBadge.name

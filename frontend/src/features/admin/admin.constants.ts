@@ -12,6 +12,7 @@ export const ADMIN_QUERY_CONFIG = {
 } as const;
 
 export const ADMIN_LIVE_EVENT_TYPES = {
+  CRAWLER_JOB_UPDATED: "CRAWLER_JOB_UPDATED",
   PLACE_PHOTO_SUBMITTED: "PLACE_PHOTO_SUBMITTED",
   POST_NEEDS_MODERATION: "POST_NEEDS_MODERATION",
   REPORT_SUBMITTED: "REPORT_SUBMITTED",
@@ -31,6 +32,7 @@ export const ADMIN_ROUTES = {
   MODERATION_REPORTS: `/admin/moderation?${ADMIN_TAB_QUERY_PARAMS.KEY}=${ADMIN_TAB_QUERY_PARAMS.MODERATION_REPORTS}`,
   PLACES: "/admin/places",
   PLACES_PHOTOS: `/admin/places?${ADMIN_TAB_QUERY_PARAMS.KEY}=${ADMIN_TAB_QUERY_PARAMS.PLACES_PHOTOS}`,
+  CRAWLER: "/admin/crawler",
   USERS: "/admin/users",
   COMMUNITY: "/admin/community",
   AUDIT_LOGS: "/admin/audit-logs",
@@ -143,6 +145,11 @@ export const ADMIN_SIDEBAR_NAV: AdminSidebarNavGroup[] = [
         label: "Địa điểm du lịch",
         iconClass: "fa-solid fa-map-location-dot",
         badgeKey: "places",
+      },
+      {
+        href: "/admin/crawler",
+        label: "Thu thập dữ liệu",
+        iconClass: "fa-solid fa-cloud-arrow-down",
       },
       {
         href: "/admin/community",

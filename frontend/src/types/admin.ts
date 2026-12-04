@@ -449,3 +449,112 @@ export interface QueryAdminBannedWordsParams {
   search?: string;
 }
 
+// ==========================================
+// CRAWLER & SCRAPER TYPES
+// ==========================================
+
+export type CrawlerWorkerStatus = 'IDLE' | 'BUSY' | 'OFFLINE';
+
+export interface CrawlerWorkerInfo {
+  state: CrawlerWorkerStatus;
+  isOnline: boolean;
+  workerId: string | null;
+  activeJobId: string | null;
+  activeAttemptId: string | null;
+  lastSeenAt: string | null;
+  hostname?: string;
+  platform?: string;
+}
+
+export interface CrawlerOptions {
+  provinces: { key: string; name: string; slug: string }[];
+  topics: string[];
+  limits: { defaultTotal: number; maxTotal: number; minTotal: number; batchSize: number; recentLogsLimit: number };
+}
+
+export type CrawlJobStatus =
+  | 'PENDING'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export type CandidateReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type CandidateImportStatus =
+  | 'NOT_IMPORTED'
+  | 'IMPORTED'
+  | 'DUPLICATE'
+  | 'ERROR';
+
+export interface CrawlJobItem {
+  id: string;
+  jobType: string;
+  status: CrawlJobStatus;
+  provider: string;
+  province: string;
+  areaId: number;
+  areaName: string | null;
+  targetTotal: number;
+  collectedCount: number;
+  pendingReviewCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+  importedCount: number;
+  lastError: string | null;
+  activeAttemptId: string | null;
+  cancelRequestedAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  creator: {
+    id: string;
+    fullName: string;
+    email: string | null;
+  } | null;
+}
+
+export interface CrawlCandidateItem {
+  id: string;
+  jobId: string;
+  provider: string;
+  sourceKey: string;
+  rawData: {
+    name?: string;
+    title?: string;
+    address?: string;
+    latitude?: number;
+    longitude?: number;
+    rating?: number;
+    ratingAvg?: number;
+    reviewCount?: number;
+    photos?: string[];
+    images?: string[];
+    categorySlug?: string;
+    categoryName?: string;
+    phone?: string;
+    website?: string;
+    googleMapsUrl?: string;
+    tagline?: string;
+    whyGo?: string[];
+    tips?: string[];
+    priceRangeText?: string;
+    openingHoursText?: string;
+    [key: string]: unknown;
+  };
+  reviewStatus: CandidateReviewStatus;
+  importStatus: CandidateImportStatus;
+  importError: string | null;
+  placeId: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreateCrawlJobPayload {
+  province: string;
+  topic?: string;
+  targetTotal?: number;
+  customQuery?: string;
+  headless?: boolean;
+  idempotencyKey?: string;
+}

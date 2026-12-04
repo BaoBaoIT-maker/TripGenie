@@ -14,6 +14,11 @@ import type {
   CreateBannedWordPayload,
   CreateOrUpdateAdminGroupPayload,
   CreateOrUpdateAdminPlacePayload,
+  CrawlerOptions,
+  CrawlerWorkerInfo,
+  CrawlJobItem,
+  CrawlCandidateItem,
+  CreateCrawlJobPayload,
   QueryAdminAuditLogsParams,
   QueryAdminBannedWordsParams,
   QueryAdminCommunityGroupsParams,
@@ -293,5 +298,103 @@ export const adminService = {
   ): Promise<{ success: boolean; message: string; id: string }> =>
     apiClient(`/admin/banned-words/${id}`, {
       method: "DELETE",
+    }),
+
+  // ==========================================
+  // CRAWLER API METHODS
+  // ==========================================
+
+  getCrawlerOptions: (): Promise<CrawlerOptions> =>
+    apiClient<CrawlerOptions>("/admin/crawler/options"),
+
+  getCrawlerWorkerStatus: (): Promise<CrawlerWorkerInfo> =>
+    apiClient<CrawlerWorkerInfo>("/admin/crawler/worker-status"),
+
+  startCrawlerWorker: (): Promise<{
+    success: boolean;
+    alreadyRunning?: boolean;
+    message: string;
+  }> =>
+    apiClient("/admin/crawler/worker/start", {
+      method: "POST",
+    }),
+
+  createCrawlJob: (payload: CreateCrawlJobPayload): Promise<CrawlJobItem> =>
+    apiClient<CrawlJobItem>("/admin/crawler/jobs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getCrawlJobs: (params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    province?: string;
+  }): Promise<AdminPaginatedResponse<CrawlJobItem>> =>
+    apiClient<AdminPaginatedResponse<CrawlJobItem>>(
+      `/admin/crawler/jobs${buildQueryString(params as Record<string, unknown>)}`
+    ),
+
+  getCrawlJobById: (id: string): Promise<CrawlJobItem> =>
+    apiClient<CrawlJobItem>(`/admin/crawler/jobs/${id}`),
+
+  cancelCrawlJob: (
+    id: string
+  ): Promise<{ success: boolean; message: string }> =>
+    apiClient(`/admin/crawler/jobs/${id}/cancel`, {
+      method: "POST",
+    }),
+
+  retryCrawlJob: (id: string): Promise<CrawlJobItem> =>
+    apiClient<CrawlJobItem>(`/admin/crawler/jobs/${id}/retry`, {
+      method: "POST",
+    }),
+
+  getCrawlJobLogs: (id: string): Promise<string[]> =>
+    apiClient<string[]>(`/admin/crawler/jobs/${id}/logs`),
+
+  getCrawlJobCandidates: (
+    id: string,
+    params?: {
+      page?: number;
+      limit?: number;
+      reviewStatus?: string;
+      importStatus?: string;
+      search?: string;
+    }
+  ): Promise<AdminPaginatedResponse<CrawlCandidateItem>> =>
+    apiClient<AdminPaginatedResponse<CrawlCandidateItem>>(
+      `/admin/crawler/jobs/${id}/candidates${buildQueryString(
+        params as Record<string, unknown>
+      )}`
+    ),
+
+  reviewCrawlCandidates: (
+    id: string,
+    payload: {
+      candidateIds?: string[];
+      reviewStatus: string;
+      applyToAllPending?: boolean;
+    }
+  ): Promise<{ success: boolean; updatedCount: number; message: string }> =>
+    apiClient(`/admin/crawler/jobs/${id}/candidates/review`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  importCrawlCandidates: (
+    id: string,
+    payload?: { candidateIds?: string[] }
+  ): Promise<{
+    success: boolean;
+    totalProcessed: number;
+    imported: number;
+    duplicate: number;
+    error: number;
+    message: string;
+  }> =>
+    apiClient(`/admin/crawler/jobs/${id}/import`, {
+      method: "POST",
+      body: JSON.stringify(payload || {}),
     }),
 };

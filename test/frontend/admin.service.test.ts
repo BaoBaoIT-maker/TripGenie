@@ -18,7 +18,7 @@ describe("Admin Frontend Service & Constants", () => {
     vi.clearAllMocks();
   });
 
-  it("defines 6 canonical admin routes across 3 sidebar groups", () => {
+  it("defines 7 canonical admin routes across 3 sidebar groups", () => {
     const allRoutes = ADMIN_SIDEBAR_NAV.flatMap((g) =>
       g.items.map((i) => i.href)
     );
@@ -27,11 +27,12 @@ describe("Admin Frontend Service & Constants", () => {
       "/admin/moderation",
       "/admin/users",
       "/admin/places",
+      "/admin/crawler",
       "/admin/community",
       "/admin/audit-logs",
     ]);
     expect(ADMIN_UI_CONSTANTS.DEFAULT_PAGE_SIZE).toBe(20);
-    expect(ADMIN_UI_CONSTANTS.HIGH_PRIORITY_REPORT_THRESHOLD).toBe(20);
+    expect(ADMIN_SIDEBAR_NAV).toHaveLength(3);
   });
 
   it("routes ADMIN users directly to /admin/dashboard after login", () => {

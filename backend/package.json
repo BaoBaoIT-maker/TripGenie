@@ -24,6 +24,7 @@
     "seed:knowledge": "ts-node -r tsconfig-paths/register scripts/seed-knowledge.ts",
     "postinstall": "prisma generate",
     "crawl": "node src/modules/crawler/google-maps-crawler.js",
+    "crawl:worker": "ts-node -r tsconfig-paths/register src/modules/crawler/worker.ts",
     "crawl:preview": "node src/modules/crawler/serve-preview.js",
     "crawl:setup-db": "node src/modules/crawler/setup-render-db.js",
     "crawl:import": "node src/modules/crawler/import-approved.js",

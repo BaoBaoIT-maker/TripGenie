@@ -175,7 +175,7 @@ npm run crawl:setup-db
 node --env-file=.env.render.local src/modules/crawler/setup-render-db.js
 ```
 
-Migration `20261111130000_group_place_proposal_status` bổ sung `status` và `destination_id` trước khi migration v2 tạo chỉ mục. Setup có thể chạy lại trên database đã khởi tạo và tiếp tục từ lần setup từng dừng ở lỗi thiếu `status`. Script vẫn chạy các SQL tương thích trực tiếp, chưa ghi lịch sử vào Prisma Migrate. Đọc lỗi SQL trước khi thử lại trên database có dữ liệu đang sử dụng.
+Migration `20261111130000_group_place_proposal_status` bổ sung `status` và `destination_id` trước khi migration v2 tạo chỉ mục. Setup có thể chạy lại trên database đã khởi tạo và tiếp tục từ lần setup từng dừng ở lỗi thiếu `status`. Script chạy SQL trực tiếp và lưu lịch sử riêng trong bảng `crawler_setup_migrations` để không chạy lại migration đã hoàn tất; đây không phải lịch sử của Prisma Migrate. Đọc lỗi SQL trước khi thử lại trên database có dữ liệu đang sử dụng.
 
 Script dùng `init.sql` và các migration tương thích để tạo schema, sau đó gọi lại `prisma/seed_geojson.js` của backend để seed danh mục, quốc gia, 34 tỉnh/thành và vùng du lịch. Các điểm trung chuyển được nạp bằng `transit-hubs.seed.sql`.
 
@@ -243,3 +243,46 @@ Bài kiểm tra tự tạo database riêng, thử setup lần đầu và lần h
 | `serve-preview.js`, `preview-places.html` | Xem và duyệt dữ liệu |
 | `setup-render-db.js` | Kiểm tra hoặc khởi tạo database |
 | `import-approved.js` | Import địa điểm vào PostgreSQL |
+
+## 9. Chạy Worker Crawler trên Windows kết nối Admin Portal
+
+Hệ thống cho phép Quản trị viên (Admin) tạo yêu cầu cào dữ liệu từ trang quản trị web (`/admin/crawler`), trong khi trình cào thực tế chạy trên máy trạm Windows của quản trị viên (sử dụng trình duyệt Brave):
+
+### Bước 1: Chuẩn bị môi trường máy trạm Windows
+- Trình duyệt Brave đã cài đặt trên máy.
+- File `backend/.env` có biến kết nối chung với Backend:
+  ```env
+  DATABASE_URL="postgresql://user:password@host:5432/travel_db?schema=public"
+  REDIS_URL="redis://default:password@host:6379"
+  ```
+
+### Bước 2: Khởi động Crawler Worker
+Từ thư mục `backend`, chạy lệnh:
+```powershell
+npm run crawl:worker
+```
+- Worker sẽ tự động kết nối Redis Queue (`crawl-queue`), phát tín hiệu Heartbeat (`IDLE`) mỗi 10 giây.
+- Khi quản trị viên tạo job trên Web Admin, worker tự động nhận job, mở phiên cào (chạy ngầm hoặc hiển thị cửa sổ), cập nhật checkpoint và lưu kết quả (`CrawlCandidate`) vào PostgreSQL theo từng batch an toàn.
+
+### Bước 3: Duyệt và Nạp dữ liệu trên Web Admin
+1. Mở trang quản trị: `http://localhost:3000/admin/crawler` (hoặc domain web đã deploy).
+2. Xác nhận thẻ **Worker Máy trạm Windows (Brave)** hiển thị trạng thái **Trực tuyến (Sẵn sàng)**.
+3. Bấm **Tạo yêu cầu cào mới**, chọn tỉnh thành, danh mục và số lượng mục tiêu (10 - 1.000).
+4. Mở chi tiết job để xem thanh tiến trình và console logs thời gian thực.
+5. Khi job hoàn tất, vào bảng ứng viên duyệt (`Duyệt` / `Từ chối`) và bấm nút **Nạp các quán ĐÃ DUYỆT vào hệ thống** để lưu chính thức vào kho địa điểm `Place`.
+
+### Kết nối khi backend đã deploy
+
+- Backend và worker Windows cần dùng **cùng database và Redis**. Worker ngoài Render phải dùng địa chỉ PostgreSQL truy cập được từ Internet và Redis **public TCP/TLS** (thường bắt đầu bằng `rediss://`). Internal URL của Render và URL REST của Redis không dùng thay cho kết nối TCP của BullMQ.
+- Cài đầy đủ dependency trên máy Windows bằng `npm ci --include=dev`, tạo Prisma Client bằng `npx prisma generate`, rồi chạy `npm run crawl:worker`. Giữ cửa sổ terminal này hoạt động khi sử dụng trang quản trị.
+- Nút khởi động chỉ khởi chạy worker khi backend đang chạy trực tiếp trên Windows ở môi trường phát triển. Backend đã deploy không thể bật máy cá nhân từ xa; thông báo trên web sẽ hướng dẫn chạy lệnh tại máy Windows.
+- Với database mới, chạy `npm run crawl:setup-db` một lần sau khi cấu hình kết nối. Với database đã quản lý bằng Prisma Migrate, dùng quy trình migrate hiện có và áp dụng migration `20261204100000_admin_local_crawler`; không trộn hai loại lịch sử migration mà chưa đối chiếu trạng thái database.
+- Migration mới tạo lại các bảng job cần cho admin sau migration cleanup ngày 30/11 đã xóa crawler cũ. Migration nền `20261127111000_banned_words_baseline` bổ sung bảng bị thiếu khi bootstrap database mới, không sửa checksum migration cũ.
+
+### Hủy, mất kết nối và thử lại
+
+- Chỉ một worker được giữ heartbeat; queue giới hạn toàn hệ thống một job chạy đồng thời. Job có `attempts: 1` và `maxStalledCount: 0`, không tự cào lại khi thất bại.
+- Heartbeat phát mỗi 10 giây, hết hạn sau 30 giây. Backend kiểm tra định kỳ; job đang chạy không còn heartbeat phù hợp sẽ được đánh dấu lỗi sau ngưỡng 60 giây và thời gian kiểm tra kế tiếp. Job chưa có worker nhận vẫn nằm ở trạng thái chờ.
+- Thử lại giữ dữ liệu ứng viên đã lưu và quyết định duyệt trước đó, bỏ qua nguồn đã thu thập. Worker sẽ tìm lại các truy vấn; không khôi phục nguyên phiên trình duyệt hay vị trí cuộn trước khi ngắt.
+- Lỗi lưu ứng viên làm job thất bại thay vì bị bỏ qua. Chỉ ứng viên đã duyệt được import, từng lần import xử lý tối đa 500 mục; nếu còn ứng viên có thể tiếp tục nạp ở lần sau. Bấm import đồng thời không tạo thêm địa điểm cho cùng nguồn.
+- Nhật ký Redis chỉ giữ 200 dòng gần nhất và hết hạn sau 7 ngày. Dữ liệu job và ứng viên vẫn được lưu trong PostgreSQL.

@@ -76,6 +76,24 @@ enum ChatSender {
   @@map("chat_sender_enum")
 }
 
+enum CrawlJobType {
+  REGION_CRAWL
+  PLACE_SYNC
+  EMBEDDING_GEN
+
+  @@map("crawl_job_type_enum")
+}
+
+enum CrawlJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+
+  @@map("crawl_job_status_enum")
+}
+
 enum SyncStatus {
   OK
   STALE
@@ -197,6 +215,23 @@ enum BannedWordAction {
   @@map("banned_word_action_enum")
 }
 
+enum CandidateReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("candidate_review_status_enum")
+}
+
+enum CandidateImportStatus {
+  NOT_IMPORTED
+  IMPORTED
+  DUPLICATE
+  ERROR
+
+  @@map("candidate_import_status_enum")
+}
+
 // =============================================================================
 // MODELS
 // =============================================================================
@@ -244,6 +279,8 @@ model User {
   createdBannedWords      BannedWord[]         @relation("AdminCreatedBannedWords")
   contributedPlaceImages  PlaceImage[]         @relation("UserContributedPlaceImages")
   reviewedPlaceImages     PlaceImage[]         @relation("AdminReviewedPlaceImages")
+  crawlJobs               CrawlJob[]           @relation("UserCrawlJobs")
+  reviewedCandidates      CrawlCandidate[]     @relation("AdminReviewedCandidates")
 
   @@map("users")
 }
@@ -279,6 +316,7 @@ model UserPreference {
 }
 
 model TravelArea {
+  crawlJobs    CrawlJob[]
   id           Int                                           @id @default(autoincrement())
   name         String                                        @db.VarChar(100)
   nameVi       String?                                       @map("name_vi") @db.VarChar(100)
@@ -381,6 +419,8 @@ model Place {
   destinations     ItineraryDestination[]
   lodgings         ItineraryLodging[]
   proposals        GroupPlaceProposal[]
+  crawlJobs        CrawlJob[]
+  crawlCandidates  CrawlCandidate[]
 
   @@index([areaId])
   @@index([categoryId])
@@ -840,6 +880,73 @@ model BannedWord {
   @@index([category])
   @@index([action])
   @@map("banned_words")
+}
+
+model CrawlJob {
+  id                String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  jobType           CrawlJobType   @map("job_type")
+  status            CrawlJobStatus @default(PENDING)
+  areaId            Int?           @map("area_id")
+  placeId           String?        @map("place_id") @db.Uuid
+  provider          String?        @db.VarChar(50)
+  params            Json           @default("{}")
+  priority          Int            @default(5)
+  totalItems        Int?           @map("total_items")
+  processedItems    Int            @default(0) @map("processed_items")
+  insertedCount     Int            @default(0) @map("inserted_count")
+  updatedCount      Int            @default(0) @map("updated_count")
+  duplicateCount    Int            @default(0) @map("duplicate_count")
+  errorCount        Int            @default(0) @map("error_count")
+  checkpoint        Json           @default("{}")
+  scheduledAt       DateTime       @default(now()) @map("scheduled_at") @db.Timestamptz
+  startedAt         DateTime?      @map("started_at") @db.Timestamptz
+  completedAt       DateTime?      @map("completed_at") @db.Timestamptz
+  lastError         String?        @map("last_error")
+  retryCount        Int            @default(0) @map("retry_count")
+  maxRetries        Int            @default(3) @map("max_retries")
+  bullmqJobId       String?        @map("bullmq_job_id") @db.VarChar(255)
+  createdBy         String?        @map("created_by") @db.Uuid
+  cancelRequestedAt DateTime?      @map("cancel_requested_at") @db.Timestamptz
+  activeAttemptId   String?        @map("active_attempt_id") @db.VarChar(100)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  area       TravelArea?      @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  place      Place?           @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  creator    User?            @relation("UserCrawlJobs", fields: [createdBy], references: [id], onDelete: SetNull)
+  candidates CrawlCandidate[]
+
+  @@index([status])
+  @@index([jobType])
+  @@index([status, priority, scheduledAt])
+  @@index([areaId])
+  @@map("crawl_jobs")
+}
+
+model CrawlCandidate {
+  id           String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  jobId        String                @map("job_id") @db.Uuid
+  provider     String                @default("google_maps") @db.VarChar(50)
+  sourceKey    String                @map("source_key") @db.VarChar(255)
+  rawData      Json                  @map("raw_data")
+  reviewStatus CandidateReviewStatus @default(PENDING) @map("review_status")
+  importStatus CandidateImportStatus @default(NOT_IMPORTED) @map("import_status")
+  importError  String?               @map("import_error")
+  reviewedBy   String?               @map("reviewed_by") @db.Uuid
+  reviewedAt   DateTime?             @map("reviewed_at") @db.Timestamptz
+  placeId      String?               @map("place_id") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  job      CrawlJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation("AdminReviewedCandidates", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  place    Place?   @relation(fields: [placeId], references: [id], onDelete: SetNull)
+
+  @@unique([jobId, sourceKey])
+  @@index([jobId, reviewStatus])
+  @@index([jobId, importStatus])
+  @@index([jobId, createdAt])
+  @@map("crawl_candidates")
 }
 
 model KnowledgeDocument {

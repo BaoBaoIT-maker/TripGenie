@@ -1,4 +1,5 @@
 import { PostModerationStatus, Prisma, UserRole } from '@prisma/client';
+import { parseTranslationsMap } from '@/common/i18n/locale.util';
 import { COMMUNITY_CONSTANTS } from '../community.constants';
 import {
   CommunityAuthorSummary,
@@ -22,6 +23,7 @@ export const GROUP_MINI_SELECT = {
   id: true,
   name: true,
   slug: true,
+  translations: true,
   iconUrl: true,
   isDefault: true,
 } as const;
@@ -31,6 +33,8 @@ export const GROUP_SUMMARY_SELECT = {
   name: true,
   slug: true,
   subtitle: true,
+  translations: true,
+  subtitleTranslations: true,
   description: true,
   iconUrl: true,
   coverUrl: true,
@@ -55,6 +59,7 @@ export const ITINERARY_SUMMARY_SELECT = {
       name: true,
       nameVi: true,
       slug: true,
+      translations: true,
     },
   },
 } as const;
@@ -135,6 +140,8 @@ export function mapGroupSummary(
     name: raw.name,
     slug: raw.slug,
     subtitle: raw.subtitle ?? null,
+    translations: parseTranslationsMap(raw.translations),
+    subtitleTranslations: parseTranslationsMap(raw.subtitleTranslations),
     description: raw.description ?? null,
     iconUrl: raw.iconUrl ?? null,
     coverUrl: raw.coverUrl ?? null,
@@ -164,8 +171,10 @@ export function mapItinerarySummary(
     title: raw.title,
     destination: raw.destination ?? null,
     areaId: raw.areaId ?? null,
-    areaName: raw.area?.nameVi || raw.area?.name || raw.destination || null,
+    areaName: raw.area?.name ?? null,
+    areaNameVi: raw.area?.nameVi ?? null,
     areaSlug: raw.area?.slug ?? null,
+    areaTranslations: parseTranslationsMap(raw.area?.translations),
     startDate: raw.startDate ?? null,
     endDate: raw.endDate ?? null,
     totalPlaces: raw.totalPlaces ?? 0,
@@ -200,6 +209,7 @@ export function mapPostView(row: RawCommunityPostRow): CommunityPostView {
           id: row.group.id,
           name: row.group.name,
           slug: row.group.slug,
+          translations: parseTranslationsMap(row.group.translations),
           iconUrl: row.group.iconUrl ?? null,
           isDefault: Boolean(row.group.isDefault),
         }

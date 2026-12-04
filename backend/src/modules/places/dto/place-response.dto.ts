@@ -76,6 +76,18 @@ export class GeocodedLocationDto {
   displayName: string;
 }
 
+export class AlternativeSearchIntentDto {
+  query: string;
+  label: string;
+  isNearbyIntent: boolean;
+}
+
+export class SearchQueryAnalysisDto {
+  activeQuery: string;
+  hasMultipleIntents: boolean;
+  alternativeIntents: AlternativeSearchIntentDto[];
+}
+
 export class PaginatedPlacesResponseDto {
   items: PlaceItemDto[];
   meta: PaginationMetaDto;
@@ -85,6 +97,8 @@ export class PaginatedPlacesResponseDto {
   isFallback?: boolean;
   /** Facet aggregation counts by category slug for the selected area. */
   categoryCounts?: Record<string, number>;
+  /** Multi-intent analysis metadata when user query includes conflicting spatial intents. */
+  queryAnalysis?: SearchQueryAnalysisDto;
 }
 
 export class CategoryItemDto {

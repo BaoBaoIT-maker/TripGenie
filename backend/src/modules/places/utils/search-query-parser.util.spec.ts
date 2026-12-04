@@ -1,4 +1,14 @@
-import { parseSearchQuery } from './search-query-parser.util';
+import { detectSearchIntent } from '../../../common/utils/string.util';
+import type {
+  CategoryWithCount,
+  TravelAreaRow,
+} from '../interfaces/place-repository.interface';
+import {
+  analyzeSearchQuery,
+  buildSearchEntityGazetteer,
+  compileLocaleGrammar,
+  parseSearchQuery,
+} from './search-query-parser.util';
 
 describe('search-query-parser.util', () => {
   it('parses category + landmark anchor ("khách sạn view biển gần Mỹ Khê")', () => {
@@ -67,5 +77,229 @@ describe('search-query-parser.util', () => {
     expect(res3.categorySlug).toBe('khach-san');
     expect(res3.areaName).toBe('Da Nang');
     expect(res3.cleanedKeyword).toBe('');
+  });
+
+  it('fixes JS regex boundary failures on Vietnamese diacritics ("ăn vặt ở đây", "chợ hàn")', () => {
+    const res1 = parseSearchQuery('ăn vặt ở đây');
+    expect(res1.categorySlugs).toEqual(['an-vat-via-he']);
+    expect(res1.isNearbyIntent).toBe(true);
+    expect(res1.cleanedKeyword).toBe('');
+
+    const res2 = parseSearchQuery('chợ hàn');
+    expect(res2.categorySlugs).toEqual(['cho-sieu-thi']);
+    expect(res2.cleanedKeyword).toBe('hàn');
+  });
+
+  it('merges composable multi-category queries into categorySlugs[] cleanly without leftover conjunctions', () => {
+    const res1 = analyzeSearchQuery('cafe và quán ăn ở Đà Nẵng');
+    expect(res1.alternativeIntents).toEqual([]);
+    expect(res1.primary.categorySlugs).toEqual(
+      expect.arrayContaining(['ca-phe', 'nha-hang']),
+    );
+    expect(res1.primary.areaName).toBe('Đà Nẵng');
+    expect(res1.primary.cleanedKeyword).toBe('');
+
+    const res2 = analyzeSearchQuery('quán ăn, cafe, bar ở Hội An');
+    expect(res2.alternativeIntents).toEqual([]);
+    expect(res2.primary.categorySlugs).toEqual(
+      expect.arrayContaining(['nha-hang', 'ca-phe', 'bar-pub']),
+    );
+    expect(res2.primary.areaName).toBe('Hội An');
+    expect(res2.primary.cleanedKeyword).toBe('');
+  });
+
+  it('uses First-Clause Wins & ellipsis inheritance for conflicting spatial intents', () => {
+    const res1 = analyzeSearchQuery('quán ăn gần tôi và quán ăn gần hội an');
+    expect(res1.primary.categorySlugs).toEqual(['nha-hang']);
+    expect(res1.primary.isNearbyIntent).toBe(true);
+    expect(res1.primary.cleanedKeyword).toBe('');
+    expect(res1.alternativeIntents).toEqual([
+      {
+        query: 'quán ăn gần hội an',
+        label: 'quán ăn gần hội an',
+        isNearbyIntent: false,
+      },
+    ]);
+
+    const resReversed = analyzeSearchQuery('quán ăn gần hội an và quán ăn gần tôi');
+    expect(resReversed.primary.isNearbyIntent).toBe(false);
+    expect(resReversed.primary.landmarkAnchor).toBe('hội an');
+    expect(resReversed.alternativeIntents).toEqual([
+      {
+        query: 'quán ăn gần tôi',
+        label: 'quán ăn gần tôi',
+        isNearbyIntent: true,
+      },
+    ]);
+
+    const resEllipsis = analyzeSearchQuery('quán ăn gần tôi hoặc gần hội an');
+    expect(resEllipsis.primary.isNearbyIntent).toBe(true);
+    expect(resEllipsis.alternativeIntents[0]?.query).toBe('quán ăn gần hội an');
+
+    const resSemicolon = analyzeSearchQuery('cafe Đà Nẵng; khách sạn Hội An');
+    expect(resSemicolon.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(resSemicolon.primary.cleanedKeyword).toBe('Đà Nẵng');
+  });
+
+  it('handles hierarchical spatial queries without splitting into conflicting intents', () => {
+    const areas = [
+      {
+        id: 10,
+        name: 'Quang Nam Province',
+        nameVi: 'Tỉnh Quảng Nam',
+        translations: { en: 'Quang Nam', vi: 'Quảng Nam' },
+        slug: 'quang-nam',
+        type: 'PROVINCE',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 15.2,
+        bboxMaxLat: 16.0,
+        bboxMinLng: 107.2,
+        bboxMaxLng: 108.7,
+        transitHubs: [],
+      },
+      {
+        id: 11,
+        name: 'Hoi An',
+        nameVi: 'Hội An',
+        translations: { en: 'Hoi An', vi: 'Hội An' },
+        slug: 'hoi-an',
+        type: 'ZONE',
+        parentId: 10,
+        oldNames: [],
+        bboxMinLat: 15.85,
+        bboxMaxLat: 15.92,
+        bboxMinLng: 108.3,
+        bboxMaxLng: 108.38,
+        transitHubs: [],
+      },
+    ] as unknown as TravelAreaRow[];
+
+    const gazetteer = buildSearchEntityGazetteer([], areas);
+
+    const res1 = analyzeSearchQuery('quán ăn gần Cầu Rồng, Đà Nẵng');
+    expect(res1.alternativeIntents).toEqual([]);
+    expect(res1.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(res1.primary.areaName).toBe('Đà Nẵng');
+    expect(res1.primary.categorySlugs).toEqual(['nha-hang']);
+
+    const res2 = analyzeSearchQuery('cafe ở Hội An, Quảng Nam', gazetteer);
+    expect(res2.alternativeIntents).toEqual([]);
+    expect(res2.primary.matchedAreaId).toBe(11);
+    expect(res2.primary.categorySlugs).toEqual(['ca-phe']);
+  });
+
+  it('resolves preposition-less & multilingual queries via DB Gazetteer and guards punctuation safely', () => {
+    const categories = [
+      {
+        id: 1,
+        name: 'Cafe & Dessert',
+        nameVi: 'Cà phê',
+        translations: { en: 'Cafe', vi: 'Cà phê', ja: 'カフェ' },
+        slug: 'ca-phe',
+        iconUrl: null,
+        sortOrder: 1,
+        _count: { places: 10 },
+      },
+      {
+        id: 2,
+        name: 'Restaurant',
+        nameVi: 'Nhà hàng',
+        translations: { en: 'Restaurant', vi: 'Nhà hàng', ja: 'レストラン' },
+        slug: 'nha-hang',
+        iconUrl: null,
+        sortOrder: 2,
+        _count: { places: 10 },
+      },
+    ] as unknown as CategoryWithCount[];
+
+    const areas = [
+      {
+        id: 5,
+        name: 'Da Nang City',
+        nameVi: 'Thành phố Đà Nẵng',
+        translations: { en: 'Da Nang', vi: 'Đà Nẵng', ja: 'ダナン' },
+        slug: 'da-nang',
+        type: 'CITY',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 15.9,
+        bboxMaxLat: 16.2,
+        bboxMinLng: 107.9,
+        bboxMaxLng: 108.4,
+        transitHubs: [],
+      },
+      {
+        id: 11,
+        name: 'Hoi An',
+        nameVi: 'Hội An',
+        translations: { en: 'Hoi An', vi: 'Hội An', ja: 'ホイアン' },
+        slug: 'hoi-an',
+        type: 'ZONE',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 15.85,
+        bboxMaxLat: 15.92,
+        bboxMinLng: 108.3,
+        bboxMaxLng: 108.38,
+        transitHubs: [],
+      },
+    ] as unknown as TravelAreaRow[];
+
+    const gazetteer = buildSearchEntityGazetteer(categories, areas);
+
+    const noPrep = analyzeSearchQuery('cafe đà nẵng', gazetteer);
+    expect(noPrep.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(noPrep.primary.matchedAreaId).toBe(5);
+    expect(noPrep.primary.cleanedKeyword).toBe('');
+
+    const japanese = analyzeSearchQuery('ホイアン カフェ、レストラン', gazetteer);
+    expect(japanese.primary.categorySlugs).toEqual(
+      expect.arrayContaining(['ca-phe', 'nha-hang']),
+    );
+    expect(japanese.primary.matchedAreaId).toBe(11);
+
+    // Ensure "quán ăn gần Hội An" recognizes Hoi An area while "gần Chùa Cầu Hội An" keeps POI lookup
+    const areaLandmark = analyzeSearchQuery('quán ăn gần Hội An', gazetteer);
+    expect(areaLandmark.primary.matchedAreaId).toBe(11);
+    expect(areaLandmark.primary.matchedAreaFromAreaLandmark).toBe(true);
+
+    const poiLandmark = analyzeSearchQuery('quán ăn gần Chùa Cầu Hội An', gazetteer);
+    expect(poiLandmark.primary.landmarkAnchor).toBe('Chùa Cầu Hội An');
+    expect(poiLandmark.primary.matchedAreaFromAreaLandmark).toBe(false);
+    expect(poiLandmark.primary.matchedAreaId).toBe(11);
+
+    // Hyphenated place name must never split on '-'
+    const hyphenated = analyzeSearchQuery('Bà Nà - Núi Chúa', gazetteer);
+    expect(hyphenated.alternativeIntents).toEqual([]);
+    expect(hyphenated.primary.cleanedKeyword).toBe('Bà Nà - Núi Chúa');
+
+    // detectSearchIntent must treat comma-separated categories as keyword, not address
+    expect(detectSearchIntent('16.047, 108.206')).toBe('coordinates');
+    expect(detectSearchIntent('123 Bạch Đằng, Hải Châu, Đà Nẵng')).toBe('address');
+    expect(detectSearchIntent('quán ăn, cafe, bar')).toBe('keyword');
+  });
+
+  it('compiles locale-scoped grammar cleanly without cross-language leakage', () => {
+    const enGrammar = compileLocaleGrammar(['en']);
+    expect(enGrammar.areaConnectors).toEqual(['in', 'at']);
+    expect(enGrammar.areaConnectors).not.toContain('tai');
+
+    const enOnly = analyzeSearchQuery(
+      'hotels near beach within 5km',
+      undefined,
+      { locales: ['en'] },
+    );
+    expect(enOnly.primary.categorySlugs).toEqual(['khach-san']);
+    expect(enOnly.primary.landmarkAnchor).toBe('beach');
+    expect(enOnly.primary.extractedRadiusMeters).toBe(5000);
+
+    // Ensure Vietnamese connector words are ignored when strictly scoped to 'en'
+    const enScopedOnVi = analyzeSearchQuery(
+      'hotels tai Da Nang',
+      undefined,
+      { locales: ['en'] },
+    );
+    expect(enScopedOnVi.primary.areaName).toBeUndefined();
   });
 });

@@ -1,9 +1,12 @@
+import { validate } from 'class-validator';
 import {
   DEFAULT_LOCALE,
+  mergeTranslationsMap,
   parseLocale,
   parseTranslationsMap,
   resolveLocalizedText,
 } from './locale.util';
+import { IsTranslationsMap } from './translations-map.validator';
 import { BACKEND_MESSAGES, t } from './t.util';
 import {
   formatDuration,
@@ -212,5 +215,56 @@ describe('Backend i18n (parseLocale, t(), dictionaries, prompts & weather)', () 
     expect(formatDuration(120, true, 'vi')).toBe('2h');
     expect(formatDuration(120, false, 'en')).toBe('2 hr');
     expect(formatDuration(120, true, 'en')).toBe('2h');
+  });
+
+  it('merges partial locale patches cleanly via mergeTranslationsMap without losing other locales', () => {
+    expect(
+      mergeTranslationsMap(null, { en: '  Cloud Hunting  ', xx: 'Ignored' }, '  Săn Mây  '),
+    ).toEqual({
+      en: 'Cloud Hunting',
+      vi: 'Săn Mây',
+    });
+
+    expect(
+      mergeTranslationsMap(
+        { vi: 'Tên cũ', en: 'Old Name' },
+        { en: '' },
+        'Tên mới',
+      ),
+    ).toEqual({
+      vi: 'Tên mới',
+    });
+
+    expect(
+      mergeTranslationsMap(
+        { vi: 'Đà Lạt', en: 'Da Lat' },
+        { vi: null, en: null },
+        null,
+      ),
+    ).toBeNull();
+  });
+
+  it('validates dynamic SUPPORTED_LOCALES maps via @IsTranslationsMap', async () => {
+    class SampleGroupDto {
+      @IsTranslationsMap(10)
+      translations?: Record<string, string | null>;
+    }
+
+    const valid = new SampleGroupDto();
+    valid.translations = { vi: 'Săn Mây', en: null };
+    expect(await validate(valid)).toHaveLength(0);
+
+    const invalidLocale = new SampleGroupDto();
+    invalidLocale.translations = { fr: 'Montagne' };
+    expect((await validate(invalidLocale)).length).toBeGreaterThan(0);
+
+    const tooLong = new SampleGroupDto();
+    tooLong.translations = { en: '12345678901' };
+    expect((await validate(tooLong)).length).toBeGreaterThan(0);
+
+    const nonPlain = new SampleGroupDto();
+    nonPlain.translations = new Date() as unknown as Record<string, string | null>;
+    expect((await validate(nonPlain)).length).toBeGreaterThan(0);
+    expect(parseTranslationsMap(new Date())).toBeNull();
   });
 });

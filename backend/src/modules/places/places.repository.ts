@@ -232,6 +232,7 @@ export class PlacesRepository implements IPlaceRepository {
 
   async findLandmarkCoords(
     name: string,
+    areaId?: number,
   ): Promise<{ lat: number; lng: number; displayName: string } | null> {
     const trimmed = name.trim();
     if (!trimmed) return null;
@@ -242,7 +243,44 @@ export class PlacesRepository implements IPlaceRepository {
       .replace(/đ/gi, 'd')
       .toLowerCase()}%`;
 
-    // 1. Look up in places table (Attractions, Beaches, Bridges, Famous POIs)
+    // 1. When areaId is specified, look up within that area hierarchy first to avoid cross-province collisions.
+    if (areaId !== undefined) {
+      const scopedSql = `
+        SELECT p.name,
+               ST_Y(p.location::geometry) as lat,
+               ST_X(p.location::geometry) as lng
+        FROM places p
+        LEFT JOIN travel_areas a ON p.area_id = a.id
+        LEFT JOIN travel_areas pa ON a.parent_id = pa.id
+        WHERE p.deleted_at IS NULL
+          AND p.status = 'ACTIVE'
+          AND p.location IS NOT NULL
+          AND (p.area_id = $3 OR a.parent_id = $3 OR pa.parent_id = $3)
+          AND (p.name ILIKE $1 OR p.name_normalized ILIKE $2)
+        ORDER BY
+          CASE
+            WHEN p.name ILIKE $1 THEN 0
+            ELSE 1
+          END,
+          p.rating_avg DESC
+        LIMIT 1;
+      `;
+      const scopedRes = await this.prisma.$queryRawUnsafe<any[]>(
+        scopedSql,
+        raw,
+        norm,
+        areaId,
+      );
+      if (scopedRes && scopedRes.length > 0 && scopedRes[0].lat && scopedRes[0].lng) {
+        return {
+          lat: Number(scopedRes[0].lat),
+          lng: Number(scopedRes[0].lng),
+          displayName: scopedRes[0].name,
+        };
+      }
+    }
+
+    // 2. Nationwide fallback in places table (Attractions, Beaches, Bridges, Famous POIs)
     const placeSql = `
       SELECT name,
              ST_Y(location::geometry) as lat,
@@ -273,7 +311,7 @@ export class PlacesRepository implements IPlaceRepository {
       };
     }
 
-    // 2. Look up in travel_areas table (Districts, Wards, Zones)
+    // 3. Look up in travel_areas table (Districts, Wards, Zones)
     const areaSql = `
       SELECT name_vi, name,
              (bbox_min_lat + bbox_max_lat) / 2 as lat,
@@ -395,6 +433,7 @@ export class PlacesRepository implements IPlaceRepository {
         id: true,
         name: true,
         nameVi: true,
+        translations: true,
         slug: true,
         iconUrl: true,
         sortOrder: true,
@@ -416,6 +455,8 @@ export class PlacesRepository implements IPlaceRepository {
         translations: true,
         slug: true,
         type: true,
+        parentId: true,
+        oldNames: true,
         bboxMinLat: true,
         bboxMaxLat: true,
         bboxMinLng: true,

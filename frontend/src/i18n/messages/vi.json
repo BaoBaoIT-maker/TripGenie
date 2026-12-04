@@ -121,6 +121,11 @@
       "directionsTitle": "Chỉ đường đến địa điểm này",
       "details": "Chi tiết"
     },
+    "multiIntent": {
+      "showingLabel": "Đang tìm:",
+      "switchPrompt": "Chuyển nhanh:",
+      "switchAria": "Chuyển tìm kiếm sang {query}"
+    },
     "categories": {
       "all": "Tất cả",
       "luu-tru": "Lưu trú & Nghỉ dưỡng",
@@ -1236,6 +1241,8 @@
       "title": "Tạo Nhóm Cộng Đồng Mới",
       "subtitle": "Dành cho Quản trị viên (Admin) tạo chủ đề & điểm đến",
       "closeAria": "Đóng hộp thoại",
+      "languageLabel": "Ngôn ngữ hiển thị",
+      "optionalTag": "Tùy chọn",
       "nameLabel": "Tên nhóm chủ đề",
       "namePlaceholder": "VD: Săn Mây & Núi Rừng",
       "subtitleLabel": "Điểm đến tiêu biểu / Mô tả ngắn",

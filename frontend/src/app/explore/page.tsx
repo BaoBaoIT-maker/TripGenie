@@ -43,10 +43,11 @@ import {
   placeService,
   type BackendTravelAreaItem,
   type GeocodedLocation,
+  type SearchQueryAnalysis,
 } from "@/services/place.service";
 import { Place } from "@/types/place";
 import { DiscoveryPlace, RadiusKm, MAP_RADIUS_OPTIONS } from "@/features/map/types";
-import { parseSearchIntent } from "@/features/map/lib/search-intent";
+import { findMatchingTravelArea, parseSearchIntent } from "@/features/map/lib/search-intent";
 import { SUPER_CATEGORIES, type SuperCategory } from "@/config/categories";
 import { DEFAULT_MAP_CENTER } from "@/features/map/map-config";
 import { useGeolocation } from "@/features/map/hooks/use-geolocation";
@@ -423,9 +424,10 @@ function ExploreContent() {
   const [loading, setLoading] = useState(true);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
 
-  // Geocoded Pin (Coordinates / Address search) & Fallback indicator
+  // Geocoded Pin (Coordinates / Address search), Fallback & Multi-Intent Analysis
   const [geocodedLocation, setGeocodedLocation] = useState<GeocodedLocation | null>(null);
   const [isFallbackResult, setIsFallbackResult] = useState<boolean>(false);
+  const [queryAnalysis, setQueryAnalysis] = useState<SearchQueryAnalysis | null>(null);
   const [pinNearbyCenter, setPinNearbyCenter] = useState<{
     latitude: number;
     longitude: number;
@@ -657,6 +659,7 @@ function ExploreContent() {
         setGeocodedLocation(null);
       }
       setIsFallbackResult(Boolean(res.isFallback));
+      setQueryAnalysis(res.queryAnalysis ?? null);
 
       let items = res.places;
 
@@ -819,53 +822,28 @@ function ExploreContent() {
   // Bilingual spatial intent & search execution handler
   const handleExecuteSearch = useCallback(
     (rawQuery: string) => {
-      const parsed = parseSearchIntent(rawQuery);
+      const trimmedRaw = rawQuery.trim();
+      const parsed = parseSearchIntent(trimmedRaw);
 
       if (parsed.extractedRadiusKm) {
         setRadiusKm(parsed.extractedRadiusKm);
       }
 
-      // Synchronize administrative area if recognized in query
-      if (parsed.areaName) {
-        const areaNorm = parsed.areaName
-          .toLowerCase()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .replace(/đ/gi, "d")
-          .trim();
-        const matched =
-          selectableAreas.find((a) => {
-            const nameNorm = (a.nameVi || a.name)
-              .toLowerCase()
-              .normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, "")
-              .replace(/đ/gi, "d");
-            const slugNorm = a.slug.replace(/-/g, " ");
-            return nameNorm.includes(areaNorm) || areaNorm.includes(nameNorm) || slugNorm.includes(areaNorm);
-          }) ||
-          travelAreas.find((a) => {
-            const nameNorm = (a.nameVi || a.name)
-              .toLowerCase()
-              .normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, "")
-              .replace(/đ/gi, "d");
-            const slugNorm = a.slug.replace(/-/g, " ");
-            return nameNorm.includes(areaNorm) || areaNorm.includes(nameNorm) || slugNorm.includes(areaNorm);
-          });
-
-        if (matched) {
-          setSelectedAreaId(matched.id);
-          setUseGpsSearch(false);
-          setPinNearbyCenter(null);
-        }
-      }
+      // Synchronize administrative area if recognized in query (with or without prepositions)
+      const areaMatchSource = parsed.areaName || parsed.anchorLandmark;
+      const matchedArea = areaMatchSource
+        ? findMatchingTravelArea(areaMatchSource, selectableAreas) ||
+          findMatchingTravelArea(areaMatchSource, travelAreas)
+        : !parsed.isNearbyIntent
+          ? findMatchingTravelArea(trimmedRaw, selectableAreas, { firstClauseOnly: true }) ||
+            findMatchingTravelArea(trimmedRaw, travelAreas, { firstClauseOnly: true })
+          : undefined;
 
       if (parsed.isNearbyIntent) {
+        setSelectedAreaId("all");
         setUseGpsSearch(true);
         setPinNearbyCenter(null);
         requestLocation();
-        setKeyword(parsed.cleanedKeyword);
-        setPage(1);
         toast.info(
           parsed.extractedRadiusKm
             ? t("explore.gps.toastNearbyRadius", {
@@ -875,20 +853,22 @@ function ExploreContent() {
             : ex.gps.toastNearbyDefault
         );
       } else if (parsed.anchorLandmark) {
-        const targetSearch = parsed.cleanedKeyword
-          ? t("explore.gps.nearLandmark", {
-              keyword: parsed.cleanedKeyword,
-              landmark: parsed.anchorLandmark,
-            })
-          : parsed.anchorLandmark;
-        setKeyword(targetSearch);
-        setPage(1);
-        toast.info(t("explore.gps.toastSearching", { query: targetSearch }));
-      } else {
-        const finalKeyword = parsed.cleanedKeyword || (parsed.areaName ? "" : rawQuery.trim());
-        setKeyword(finalKeyword);
-        setPage(1);
+        // Clear any stale GPS/province selection that conflicts with the new landmark query
+        setUseGpsSearch(false);
+        setPinNearbyCenter(null);
+        setSelectedAreaId(matchedArea ? matchedArea.id : "all");
+        toast.info(t("explore.gps.toastSearching", { query: parsed.rawQuery || trimmedRaw }));
+      } else if (parsed.areaName || matchedArea) {
+        setUseGpsSearch(false);
+        setPinNearbyCenter(null);
+        if (matchedArea) {
+          setSelectedAreaId(matchedArea.id);
+        }
       }
+
+      // Preserve the user's exact raw query in the search bar; backend parser handles extraction/stripping.
+      setKeyword(trimmedRaw);
+      setPage(1);
     },
     [requestLocation, selectableAreas, travelAreas, t, ex.gps.fallbackPlaceWord, ex.gps.toastNearbyDefault]
   );
@@ -900,6 +880,7 @@ function ExploreContent() {
     setPinNearbyCenter(null);
     setRouteToPinRequest(null);
     setIsFallbackResult(false);
+    setQueryAnalysis(null);
     setSelectedAreaId("all");
     setSelectedSuperCategoryId("all");
     setUseGpsSearch(false);
@@ -948,6 +929,7 @@ function ExploreContent() {
     setGeocodedLocation(null);
     setPinNearbyCenter(null);
     setRouteToPinRequest(null);
+    setQueryAnalysis(null);
     setKeyword("");
     setPage(1);
   }, [setPage]);
@@ -1374,6 +1356,48 @@ function ExploreContent() {
               <ExploreCardListSkeleton count={pageSize === 12 ? 6 : 8} />
             ) : (
               <>
+                {/* Multi-Intent Disambiguation Chips when conflicting spatial intents are detected */}
+                {queryAnalysis && queryAnalysis.alternativeIntents.length > 0 && (
+                  <div
+                    role="region"
+                    aria-label={t("explore.multiIntent.switchPrompt")}
+                    className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F0F7FF] dark:bg-secondary/60 border border-[#D0E7FF] dark:border-border text-xs text-[#10243A] dark:text-foreground"
+                  >
+                    <span className="font-semibold">
+                      {t("explore.multiIntent.showingLabel")}{" "}
+                      <strong className="font-bold text-[#10243A] dark:text-foreground">
+                        &ldquo;{queryAnalysis.activeQuery}&rdquo;
+                      </strong>
+                    </span>
+                    <span className="text-[#64748B] dark:text-muted-foreground" aria-hidden="true">
+                      •
+                    </span>
+                    <span className="font-medium text-slate-700 dark:text-muted-foreground">
+                      {t("explore.multiIntent.switchPrompt")}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {queryAnalysis.alternativeIntents.map((alt) => (
+                        <button
+                          key={alt.query}
+                          type="button"
+                          onClick={() => handleExecuteSearch(alt.query)}
+                          aria-label={t("explore.multiIntent.switchAria", {
+                            query: alt.label,
+                          })}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-card border border-[#BAE0FD] dark:border-border hover:border-[#0194F3] dark:hover:border-primary hover:bg-[#E8F4FD] dark:hover:bg-accent text-[#0194F3] dark:text-secondary-foreground font-semibold transition-colors cursor-pointer shadow-2xs"
+                        >
+                          {alt.isNearbyIntent ? (
+                            <Navigation className="size-3 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <MapPin className="size-3 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{alt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Fallback Banner if applicable */}
                 {isFallbackResult && places.length > 0 && (
                   <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs">

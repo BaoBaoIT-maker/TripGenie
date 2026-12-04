@@ -1,3 +1,228 @@
+import type { AppLocale } from '../../common/i18n/locale.util';
+
+export type DistanceUnitKind = 'km' | 'm' | 'mile';
+
+export const PLACE_SEARCH_CONFIG = {
+  GAZETTEER_TTL_MS: 10 * 60 * 1000,
+  MIN_GAZETTEER_LATIN_TOKEN_LEN: 3,
+  MIN_RADIUS_METERS: 500,
+  DEFAULT_LANDMARK_RADIUS_METERS: 3000,
+  MAX_RADIUS_METERS: 50000,
+  MAX_ALTERNATIVE_INTENTS: 3,
+  MAX_AREA_HIERARCHY_HOPS: 4,
+  MAX_COMMA_LOCATION_WORDS: 4,
+  METERS_PER_KM: 1000,
+  METERS_PER_MILE: 1609.34,
+} as const;
+
+export interface LocaleSearchGrammar {
+  readonly wordOrder: 'prepositional';
+  readonly nearbyPhrases: readonly string[];
+  readonly conjunctions: readonly string[];
+  readonly landmarkConnectors: readonly string[];
+  readonly areaConnectors: readonly string[];
+  readonly stopWords: readonly string[];
+  readonly distancePrefixes: readonly string[];
+  readonly distanceUnits: Readonly<Record<string, DistanceUnitKind>>;
+  readonly areaPrefixes: readonly string[];
+  readonly areaSuffixes: readonly string[];
+}
+
+// ponytail: declarative SVO/prepositional grammar per AppLocale (normalized lowercase, ASCII-folded).
+// Upgrade path: add wordOrder: 'postpositional' + dedicated SOV strategy/tokenizer when officially supporting CJK free-text search.
+export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
+  vi: {
+    wordOrder: 'prepositional',
+    nearbyPhrases: [
+      'xung quanh day',
+      'quanh day',
+      'gan toi',
+      'gan day',
+      'quanh minh',
+      'o day',
+    ],
+    conjunctions: ['cung voi', 'hoac', 'hay', 'va'],
+    landmarkConnectors: ['ke ben', 'gan', 'quanh', 'sat', 'canh'],
+    areaConnectors: ['tai', 'o'],
+    stopWords: [
+      'tai day',
+      'cung voi',
+      'va',
+      'hoac',
+      'hay',
+      'voi',
+      'cung',
+      'tai',
+      'o',
+      'gan',
+      'quanh',
+    ],
+    distancePrefixes: [
+      'trong khoang',
+      'trong vong',
+      'ban kinh',
+      'cach day',
+      'cach',
+      'khoang',
+      'duoi',
+    ],
+    distanceUnits: { km: 'km', cay: 'km', m: 'm' },
+    areaPrefixes: [
+      'thanh pho ',
+      'tinh ',
+      'quan ',
+      'huyen ',
+      'thi xa ',
+      'thi tran ',
+    ],
+    areaSuffixes: [],
+  },
+  en: {
+    wordOrder: 'prepositional',
+    nearbyPhrases: [
+      'around here',
+      'around me',
+      'close by',
+      'near me',
+      'nearby',
+    ],
+    conjunctions: ['and', 'or'],
+    landmarkConnectors: ['close to', 'next to', 'near', 'around', 'by'],
+    areaConnectors: ['in', 'at'],
+    // Omit English articles ('a', 'an', 'the') so ASCII-folded Vietnamese words like 'ăn' ('an') are never stripped.
+    stopWords: ['and', 'or', 'with', 'in', 'at', 'near'],
+    distancePrefixes: [
+      'within a radius of',
+      'within',
+      'around',
+      'under',
+      'less than',
+    ],
+    distanceUnits: { km: 'km', m: 'm', miles: 'mile', mile: 'mile' },
+    areaPrefixes: [],
+    areaSuffixes: [' city', ' province'],
+  },
+};
+
+export const CATEGORY_EXTRA_ALIASES: ReadonlyArray<{
+  readonly slug: string;
+  readonly aliases: readonly string[];
+}> = [
+  {
+    slug: 'khach-san',
+    aliases: [
+      'khach san',
+      'nha nghi',
+      'hotels',
+      'hotel',
+      'resorts',
+      'resort',
+      'motels',
+      'motel',
+      'villas',
+      'villa',
+    ],
+  },
+  {
+    slug: 'homestay',
+    aliases: ['homestays', 'homestay'],
+  },
+  {
+    slug: 'ca-phe',
+    aliases: [
+      'quan ca phe',
+      'quan cafe',
+      'tiem ca phe',
+      'coffee shops',
+      'coffee shop',
+      'coffees',
+      'coffee',
+      'ca phe',
+      'cafe',
+    ],
+  },
+  {
+    slug: 'nha-hang',
+    aliases: [
+      'nha hang',
+      'quan an',
+      'quan com',
+      'tiem an',
+      'restaurants',
+      'restaurant',
+    ],
+  },
+  {
+    slug: 'an-vat-via-he',
+    aliases: ['an vat', 'via he', 'do an nhanh', 'fast food', 'fastfood', 'tra sua'],
+  },
+  {
+    slug: 'bar-pub',
+    aliases: ['bar/pub', 'quan bar', 'quan nhau', 'hop dem', 'bars', 'bar', 'pubs', 'pub', 'lounges', 'lounge', 'clubs', 'club'],
+  },
+  {
+    slug: 'di-tich-lich-su',
+    aliases: ['di tich lich su', 'di tich'],
+  },
+  {
+    slug: 'diem-tham-quan',
+    aliases: [
+      'diem tham quan',
+      'bao tang',
+      'nha tho',
+      'attractions',
+      'attraction',
+      'museums',
+      'museum',
+      'temples',
+      'temple',
+      'pagodas',
+      'pagoda',
+      'chua',
+    ],
+  },
+  {
+    slug: 'thien-nhien',
+    aliases: [
+      'bai bien',
+      'bo bien',
+      'cong vien',
+      'ban dao',
+      'beaches',
+      'beach',
+      'parks',
+      'park',
+      'mountains',
+      'mountain',
+      'nui',
+      'thac',
+      'deo',
+    ],
+  },
+  {
+    slug: 'cho-sieu-thi',
+    aliases: [
+      'trung tam thuong mai',
+      'sieu thi',
+      'supermarkets',
+      'supermarket',
+      'markets',
+      'market',
+      'malls',
+      'mall',
+      'cho',
+    ],
+  },
+  {
+    slug: 'spa',
+    aliases: ['xong hoi', 'spas', 'spa', 'massage'],
+  },
+  {
+    slug: 'vui-choi',
+    aliases: ['khu vui choi', 'cong vien nuoc', 'theme parks', 'theme park', 'water parks', 'water park'],
+  },
+];
+
 export const PLACE_PHOTO_CONTRIBUTION_CONFIG = {
   CLOUDINARY_FOLDER: 'tripgenie/places/contributions',
   SOURCE_TAG: 'user_contribution',

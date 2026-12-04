@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { PostModerationStatus, UserRole } from '@prisma/client';
 import { INJECT_TOKENS } from '@/common/constants/inject-tokens';
+import { mergeTranslationsMap } from '@/common/i18n/locale.util';
 import { AdminModerationService } from '../admin/admin-moderation.service';
 import { AdminEventsService } from '../admin/events/admin-events.service';
 import { AdminLiveEventType } from '../admin/events/admin-events.constants';
@@ -200,10 +201,24 @@ export class CommunityService {
       }
     }
 
+    const trimmedSubtitle = dto.subtitle?.trim() || null;
+    const translations = mergeTranslationsMap(
+      null,
+      dto.translations,
+      trimmedName,
+    );
+    const subtitleTranslations = mergeTranslationsMap(
+      null,
+      dto.subtitleTranslations,
+      trimmedSubtitle,
+    );
+
     const created = await this.communityRepository.createCommunityGroup({
       name: trimmedName,
       slug,
-      subtitle: dto.subtitle?.trim() || null,
+      subtitle: trimmedSubtitle,
+      translations,
+      subtitleTranslations,
       description: dto.description?.trim() || null,
       iconUrl: dto.iconUrl?.trim() || null,
       coverUrl: dto.coverUrl?.trim() || null,

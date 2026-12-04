@@ -97,6 +97,14 @@ async function seedCommunity() {
         name: 'Cộng đồng chung TripGenie',
         slug: 'cong-dong-chung',
         subtitle: 'Sảnh chung • Mọi hành trình & chia sẻ',
+        translations: {
+          vi: 'Cộng đồng chung TripGenie',
+          en: 'TripGenie General Community',
+        },
+        subtitleTranslations: {
+          vi: 'Sảnh chung • Mọi hành trình & chia sẻ',
+          en: 'Main Hall • All trips & stories',
+        },
         description:
           'Không gian chung dành cho tất cả thành viên TripGenie chia sẻ kinh nghiệm, lịch trình và hỏi đáp du lịch.',
         iconUrl:
@@ -110,6 +118,14 @@ async function seedCommunity() {
         name: 'Săn Mây & Núi Rừng',
         slug: 'san-may-nui-rung',
         subtitle: 'Đà Lạt, Sa Pa, Tà Xùa, Hà Giang',
+        translations: {
+          vi: 'Săn Mây & Núi Rừng',
+          en: 'Cloud Hunting & Highlands',
+        },
+        subtitleTranslations: {
+          vi: 'Đà Lạt, Sa Pa, Tà Xùa, Hà Giang',
+          en: 'Da Lat, Sa Pa, Ta Xua, Ha Giang',
+        },
         description:
           'Hội đam mê săn mây đón bình minh, chinh phục đèo cao và ngắm cảnh sắc thiên nhiên đại ngàn.',
         iconUrl:
@@ -123,6 +139,14 @@ async function seedCommunity() {
         name: 'Food Tour Địa Phương',
         slug: 'food-tour-dia-phuong',
         subtitle: 'Hải Phòng, Huế, Hội An, Sài Gòn',
+        translations: {
+          vi: 'Food Tour Địa Phương',
+          en: 'Local Food Tours',
+        },
+        subtitleTranslations: {
+          vi: 'Hải Phòng, Huế, Hội An, Sài Gòn',
+          en: 'Hai Phong, Hue, Hoi An, Saigon',
+        },
         description:
           'Review quán ngon bản địa, đặc sản ngõ ngách và bản đồ ẩm thực chuẩn vị thổ địa.',
         iconUrl:
@@ -136,6 +160,14 @@ async function seedCommunity() {
         name: 'Biển Đảo & Resort',
         slug: 'bien-dao-resort',
         subtitle: 'Phú Quốc, Nha Trang, Đà Nẵng, Quy Nhơn',
+        translations: {
+          vi: 'Biển Đảo & Resort',
+          en: 'Islands & Resorts',
+        },
+        subtitleTranslations: {
+          vi: 'Phú Quốc, Nha Trang, Đà Nẵng, Quy Nhơn',
+          en: 'Phu Quoc, Nha Trang, Da Nang, Quy Nhon',
+        },
         description:
           'Chia sẻ kinh nghiệm nghỉ dưỡng resort, lặn ngắm san hô và khám phá các hòn đảo đẹp nhất Việt Nam.',
         iconUrl:
@@ -149,6 +181,14 @@ async function seedCommunity() {
         name: 'Cắm Trại & Chữa Lành',
         slug: 'cam-trai-chua-lanh',
         subtitle: 'Hồ Trị An, Măng Đen, Bảo Lộc',
+        translations: {
+          vi: 'Cắm Trại & Chữa Lành',
+          en: 'Camping & Wellness',
+        },
+        subtitleTranslations: {
+          vi: 'Hồ Trị An, Măng Đen, Bảo Lộc',
+          en: 'Tri An Lake, Mang Den, Bao Loc',
+        },
         description:
           'Cộng đồng yêu thích glamping, cắm trại ven hồ, trekking nhẹ nhàng và du lịch chữa lành cuối tuần.',
         iconUrl:
@@ -165,9 +205,9 @@ async function seedCommunity() {
       const res = await client.query(
         `
         INSERT INTO community_groups (
-          name, slug, subtitle, description, icon_url, cover_url, is_default, is_active, sort_order, created_by, updated_at
+          name, slug, subtitle, description, icon_url, cover_url, is_default, is_active, sort_order, created_by, translations, subtitle_translations, updated_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8, $9, NOW())
+        VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8, $9, $10::jsonb, $11::jsonb, NOW())
         ON CONFLICT (slug) DO UPDATE SET
           name = EXCLUDED.name,
           subtitle = EXCLUDED.subtitle,
@@ -176,6 +216,8 @@ async function seedCommunity() {
           cover_url = EXCLUDED.cover_url,
           is_default = EXCLUDED.is_default,
           sort_order = EXCLUDED.sort_order,
+          translations = EXCLUDED.translations,
+          subtitle_translations = EXCLUDED.subtitle_translations,
           updated_at = NOW()
         RETURNING id, slug;
         `,
@@ -189,6 +231,8 @@ async function seedCommunity() {
           g.isDefault,
           g.sortOrder,
           adminId,
+          JSON.stringify(g.translations),
+          JSON.stringify(g.subtitleTranslations),
         ]
       );
       groupMap[res.rows[0].slug] = res.rows[0].id;

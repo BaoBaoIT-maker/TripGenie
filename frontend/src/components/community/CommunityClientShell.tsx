@@ -43,7 +43,10 @@ import {
   useCommunitySidebarDiscovery,
 } from "@/features/community/hooks/use-community";
 import { useAuth } from "@/features/auth/hooks/use-auth";
-import { COMMUNITY_UI_CONSTANTS } from "@/services/community.service";
+import {
+  COMMUNITY_UI_CONSTANTS,
+  getCommunityGroupName,
+} from "@/services/community.service";
 import { useI18n } from "@/i18n";
 import type {
   CommunityFeedResponse,
@@ -65,7 +68,7 @@ export function CommunityClientShell({
   initialSidebarDiscovery = null,
   initialFeedFirstPage = null,
 }: CommunityClientShellProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { user } = useAuth();
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
@@ -709,7 +712,7 @@ export function CommunityClientShell({
                   {activeGroupObj && (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#BAE0FD] font-bold text-[#0194F3]">
                       <i className="fa-solid fa-compass text-[11px]" />
-                      <span>{activeGroupObj.name}</span>
+                      <span>{getCommunityGroupName(activeGroupObj, locale)}</span>
                       <button
                         type="button"
                         onClick={() => setSelectedGroupId("")}

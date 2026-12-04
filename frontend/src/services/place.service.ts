@@ -71,6 +71,18 @@ export interface GeocodedLocation {
   displayName: string;
 }
 
+export interface AlternativeSearchIntent {
+  query: string;
+  label: string;
+  isNearbyIntent: boolean;
+}
+
+export interface SearchQueryAnalysis {
+  activeQuery: string;
+  hasMultipleIntents: boolean;
+  alternativeIntents: AlternativeSearchIntent[];
+}
+
 export interface PaginatedPlacesResult {
   places: Place[];
   total: number;
@@ -80,6 +92,7 @@ export interface PaginatedPlacesResult {
   geocoded?: GeocodedLocation;
   isFallback?: boolean;
   categoryCounts?: Record<string, number>;
+  queryAnalysis?: SearchQueryAnalysis;
 }
 
 
@@ -363,6 +376,7 @@ export const placeService = {
         geocoded?: GeocodedLocation;
         isFallback?: boolean;
         categoryCounts?: Record<string, number>;
+        queryAnalysis?: SearchQueryAnalysis;
       }>(`/places/search?${cacheKey}`);
 
       const rawItems = Array.isArray(payload.items) ? payload.items : [];
@@ -386,6 +400,7 @@ export const placeService = {
         geocoded: payload.geocoded,
         isFallback: payload.isFallback,
         categoryCounts: payload.categoryCounts,
+        queryAnalysis: payload.queryAnalysis,
       };
 
       SEARCH_CACHE.set(cacheKey, { data: result, timestamp: Date.now() });

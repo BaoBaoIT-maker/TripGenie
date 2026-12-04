@@ -10,6 +10,7 @@ import {
 } from "@/features/community/hooks/use-community";
 import {
   COMMUNITY_UI_CONSTANTS,
+  getCommunityGroupName,
   isVideoUrl,
 } from "@/services/community.service";
 import { formatRelativeTime, useI18n } from "@/i18n";
@@ -132,7 +133,7 @@ export function StoryViewerModal({
   const isVideo = isVideoUrl(mediaUrl);
   const groupOrContextLabel =
     currentStory.group && !currentStory.group.isDefault
-      ? currentStory.group.name
+      ? getCommunityGroupName(currentStory.group, locale)
       : t("community.defaultGroupName");
   const profileHref = `/community/profile/${encodeURIComponent(
     currentStory.author.username || currentStory.author.id

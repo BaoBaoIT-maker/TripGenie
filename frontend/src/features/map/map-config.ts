@@ -1,8 +1,80 @@
 import type { ExpressionSpecification } from "maplibre-gl";
-import type { TranslationKey } from "@/i18n";
+import type { AppLocale, TranslationKey } from "@/i18n";
 import type { MapCoordinate, RadiusKm } from "./types";
 
 export const MAP_RADIUS_OPTIONS = [1, 3, 5, 10, 20] as const satisfies readonly RadiusKm[];
+
+export interface RadiusSnapThreshold {
+  readonly maxKm: number;
+  readonly radius: RadiusKm;
+}
+
+export const RADIUS_SNAP_THRESHOLDS: readonly RadiusSnapThreshold[] = [
+  { maxKm: 1.5, radius: 1 },
+  { maxKm: 3.5, radius: 3 },
+  { maxKm: 7, radius: 5 },
+  { maxKm: 15, radius: 10 },
+] as const;
+
+export const DEFAULT_MAX_RADIUS_KM: RadiusKm = 20;
+export const KM_PER_MILE = 1.60934;
+export const MAX_COMMA_LOCATION_WORDS = 4;
+export const MIN_AREA_MATCH_LEN = 3;
+
+export interface SearchPreflightLocaleGrammar {
+  readonly nearbyPhrases: readonly string[];
+  readonly conjunctions: readonly string[];
+  readonly landmarkConnectors: readonly string[];
+  readonly areaConnectors: readonly string[];
+  readonly distancePrefixes: readonly string[];
+  readonly distanceUnits: Readonly<Record<string, "km" | "m" | "mile">>;
+}
+
+export const SEARCH_PREFLIGHT_GRAMMAR: Record<AppLocale, SearchPreflightLocaleGrammar> = {
+  vi: {
+    nearbyPhrases: [
+      "xung quanh day",
+      "quanh day",
+      "gan toi",
+      "gan day",
+      "quanh minh",
+      "o day",
+    ],
+    conjunctions: ["cung voi", "hoac", "hay", "va"],
+    landmarkConnectors: ["ke ben", "gan", "quanh", "sat", "canh"],
+    areaConnectors: ["tai", "o"],
+    distancePrefixes: [
+      "trong khoang",
+      "trong vong",
+      "ban kinh",
+      "cach day",
+      "cach",
+      "khoang",
+      "duoi",
+    ],
+    distanceUnits: { km: "km", cay: "km", m: "m" },
+  },
+  en: {
+    nearbyPhrases: [
+      "around here",
+      "around me",
+      "close by",
+      "near me",
+      "nearby",
+    ],
+    conjunctions: ["and", "or"],
+    landmarkConnectors: ["close to", "next to", "near", "around", "by"],
+    areaConnectors: ["in", "at"],
+    distancePrefixes: [
+      "within a radius of",
+      "within",
+      "around",
+      "under",
+      "less than",
+    ],
+    distanceUnits: { km: "km", m: "m", miles: "mile", mile: "mile" },
+  },
+};
 export const DEFAULT_MAP_CENTER: MapCoordinate = { latitude: 16.0544, longitude: 108.2022 };
 export const DEFAULT_MAP_ZOOM = 13;
 

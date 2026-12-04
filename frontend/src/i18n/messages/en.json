@@ -121,6 +121,11 @@
       "directionsTitle": "Get directions to this place",
       "details": "Details"
     },
+    "multiIntent": {
+      "showingLabel": "Showing:",
+      "switchPrompt": "Switch to:",
+      "switchAria": "Switch search to {query}"
+    },
     "categories": {
       "all": "All",
       "luu-tru": "Stays & Resorts",
@@ -1236,6 +1241,8 @@
       "title": "Create Community Group",
       "subtitle": "Admin: add a new topic or destination group",
       "closeAria": "Close dialog",
+      "languageLabel": "Display language",
+      "optionalTag": "Optional",
       "nameLabel": "Group name",
       "namePlaceholder": "e.g. Cloud Hunting & Highlands",
       "subtitleLabel": "Featured destinations / Short subtitle",

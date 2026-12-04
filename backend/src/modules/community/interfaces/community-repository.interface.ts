@@ -5,6 +5,7 @@ import {
   ReportType,
   UserRole,
 } from '@prisma/client';
+import { TranslationsMap } from '@/common/i18n/locale.util';
 import { CommunitySortMode } from '../community.constants';
 
 export interface CommunityAuthorSummary {
@@ -22,6 +23,8 @@ export interface CommunityGroupSummary {
   name: string;
   slug: string;
   subtitle: string | null;
+  translations?: TranslationsMap | null;
+  subtitleTranslations?: TranslationsMap | null;
   description: string | null;
   iconUrl: string | null;
   coverUrl: string | null;
@@ -36,7 +39,9 @@ export interface CommunityLinkedItinerarySummary {
   destination: string | null;
   areaId: number | null;
   areaName: string | null;
+  areaNameVi: string | null;
   areaSlug: string | null;
+  areaTranslations: TranslationsMap | null;
   startDate: Date | null;
   endDate: Date | null;
   totalPlaces: number;
@@ -66,7 +71,7 @@ export interface CommunityPostView {
   author: CommunityAuthorSummary;
   group: Pick<
     CommunityGroupSummary,
-    'id' | 'name' | 'slug' | 'iconUrl' | 'isDefault'
+    'id' | 'name' | 'slug' | 'iconUrl' | 'isDefault' | 'translations'
   > | null;
   itinerary: CommunityLinkedItinerarySummary | null;
 }
@@ -175,6 +180,8 @@ export interface CreateCommunityGroupData {
   name: string;
   slug: string;
   subtitle?: string | null;
+  translations?: TranslationsMap | null;
+  subtitleTranslations?: TranslationsMap | null;
   description?: string | null;
   iconUrl?: string | null;
   coverUrl?: string | null;

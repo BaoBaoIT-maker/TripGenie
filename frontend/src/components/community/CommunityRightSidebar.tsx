@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   COMMUNITY_UI_CONSTANTS,
   formatTripDuration,
+  getCommunityGroupName,
+  getCommunityItineraryDestination,
   getVideoThumbnailSrc,
   isVideoUrl,
 } from "@/services/community.service";
@@ -318,9 +320,8 @@ export function CommunityRightSidebar({
           {topClonedPosts.slice(0, 3).map((post) => {
             const itinerary = post.itinerary;
             const destinationLabel =
-              itinerary?.areaName ||
-              itinerary?.destination ||
-              post.group?.name ||
+              getCommunityItineraryDestination(itinerary, locale) ||
+              getCommunityGroupName(post.group, locale) ||
               t("common.country");
             const durationLabel =
               formatTripDuration(

@@ -7,6 +7,12 @@ import {
   useUploadCommunityMedia,
 } from "@/features/community/hooks/use-community";
 import { CommunityModalPortal } from "./CommunityModalPortal";
+import {
+  LocalizedGroupFields,
+  buildInitialLocaleMap,
+  buildTranslationsPatch,
+} from "./LocalizedGroupFields";
+import { DEFAULT_LOCALE } from "@/i18n/config";
 import { useI18n } from "@/i18n";
 
 interface CreateGroupModalProps {
@@ -16,8 +22,12 @@ interface CreateGroupModalProps {
 
 export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
   const { t } = useI18n();
-  const [name, setName] = useState("");
-  const [subtitle, setSubtitle] = useState("");
+  const [nameTranslations, setNameTranslations] = useState<
+    Record<string, string>
+  >(() => buildInitialLocaleMap(""));
+  const [subtitleTranslations, setSubtitleTranslations] = useState<
+    Record<string, string>
+  >(() => buildInitialLocaleMap(""));
   const [coverImageUrl, setCoverImageUrl] = useState("");
   const [sortOrder, setSortOrder] = useState<number>(10);
 
@@ -26,8 +36,8 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
 
   const handleClose = useCallback(() => {
     if (!createGroupMutation.isPending && !uploadMediaMutation.isPending) {
-      setName("");
-      setSubtitle("");
+      setNameTranslations(buildInitialLocaleMap(""));
+      setSubtitleTranslations(buildInitialLocaleMap(""));
       setCoverImageUrl("");
       setSortOrder(10);
       onClose();
@@ -35,6 +45,8 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
   }, [createGroupMutation.isPending, uploadMediaMutation.isPending, onClose]);
 
   if (!open) return null;
+
+  const defaultName = (nameTranslations[DEFAULT_LOCALE] ?? "").trim();
 
   const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -47,11 +59,16 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!defaultName) return;
+    const defaultSubtitle = (
+      subtitleTranslations[DEFAULT_LOCALE] ?? ""
+    ).trim();
     const trimmedCover = coverImageUrl.trim() || undefined;
     await createGroupMutation.mutateAsync({
-      name: name.trim(),
-      subtitle: subtitle.trim() || undefined,
+      name: defaultName,
+      subtitle: defaultSubtitle || undefined,
+      translations: buildTranslationsPatch(nameTranslations),
+      subtitleTranslations: buildTranslationsPatch(subtitleTranslations),
       iconUrl: trimmedCover,
       coverUrl: trimmedCover,
       coverImageUrl: trimmedCover,
@@ -96,42 +113,22 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
       </div>
 
       <form onSubmit={handleSubmit} className="p-5 space-y-4">
-        <div className="space-y-1.5">
-          <label
-            htmlFor="group-name-input"
-            className="block text-xs font-extrabold text-[#0F172A]"
-          >
-            {t("community.createGroup.nameLabel")} <span className="text-rose-500">*</span>
-          </label>
-          <input
-            id="group-name-input"
-            type="text"
-            required
-            maxLength={120}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("community.createGroup.namePlaceholder")}
-            className="w-full h-10 px-3.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#0F172A] focus:outline-none focus:border-[#0194F3] focus:bg-white transition-colors"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="group-subtitle-input"
-            className="block text-xs font-extrabold text-[#0F172A]"
-          >
-            {t("community.createGroup.subtitleLabel")}
-          </label>
-          <input
-            id="group-subtitle-input"
-            type="text"
-            maxLength={255}
-            value={subtitle}
-            onChange={(e) => setSubtitle(e.target.value)}
-            placeholder={t("community.createGroup.subtitlePlaceholder")}
-            className="w-full h-10 px-3.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#0F172A] focus:outline-none focus:border-[#0194F3] focus:bg-white transition-colors"
-          />
-        </div>
+        <LocalizedGroupFields
+          idPrefix="community-group"
+          resetKey={open}
+          nameTranslations={nameTranslations}
+          subtitleTranslations={subtitleTranslations}
+          onChangeNameTranslations={setNameTranslations}
+          onChangeSubtitleTranslations={setSubtitleTranslations}
+          labels={{
+            languageLabel: t("community.createGroup.languageLabel"),
+            optionalTag: t("community.createGroup.optionalTag"),
+            nameLabel: t("community.createGroup.nameLabel"),
+            namePlaceholder: t("community.createGroup.namePlaceholder"),
+            subtitleLabel: t("community.createGroup.subtitleLabel"),
+            subtitlePlaceholder: t("community.createGroup.subtitlePlaceholder"),
+          }}
+        />
 
         <div className="space-y-1.5">
           <label
@@ -177,7 +174,7 @@ export function CreateGroupModal({ open, onClose }: CreateGroupModalProps) {
           </button>
           <button
             type="submit"
-            disabled={!name.trim() || createGroupMutation.isPending}
+            disabled={!defaultName || createGroupMutation.isPending}
             className="h-9 px-4 rounded-[10px] bg-[#0194F3] hover:bg-[#007FE3] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
           >
             {createGroupMutation.isPending && (

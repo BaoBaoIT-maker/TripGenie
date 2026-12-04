@@ -19,6 +19,7 @@ import { CommunityModule } from './modules/community/community.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { WeatherModule } from './modules/weather/weather.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { CrawlerModule } from './modules/crawler/crawler.module';
 import {
   appConfig,
   databaseConfig,
@@ -90,6 +91,7 @@ import { envValidationSchema } from './config/env.validation';
     NotificationsModule,
     WeatherModule,
     AdminModule,
+    CrawlerModule,
   ],
   controllers: [AppController],
   providers: [

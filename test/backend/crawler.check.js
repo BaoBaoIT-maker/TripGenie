@@ -70,3 +70,39 @@ try {
 }
 
 console.log(`Crawler paths, dependencies, storage, append, backup and preview data passed (${staged.length} staged places).`);
+
+async function checkWorkerCallbacks() {
+  const sandbox = {
+    require(name) {
+      if (name === './extractor') return {
+        extractPlaceDetails: async () => ({ name: 'Crawler callback check', photos: ['https://example.invalid/photo.jpg'], ratingAvg: 4, reviewCount: 8 }),
+        extractCoordinates: () => ({ lat: 16, lng: 108 }),
+      };
+      return crawlerRequire(name);
+    },
+    module: { exports: {} },
+    console: { log() {}, warn() {} },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(crawlerDir, 'crawler.js'), 'utf8') + '\nmodule.exports.scrapePlacesForQuery = scrapePlacesForQuery;', sandbox);
+  const { scrapePlacesForQuery } = sandbox.module.exports;
+  const page = {
+    goto: async () => {}, waitForSelector: async () => ({}), $: async () => null,
+    evaluate: async () => [{ name: 'Crawler callback check', href: 'https://example.invalid/maps/place/check' }],
+    url: () => 'https://example.invalid/maps/place/check/!1sregression-source',
+  };
+  const state = () => ({ currentCount: 0, targetTotal: 1, seenNames: new Set(), seenSourceKeys: new Set(),
+    province: { key: 'DANANG', name: 'Đà Nẵng', city: 'Đà Nẵng', areaName: 'Đà Nẵng' } });
+  const failed = state();
+  await assert.rejects(scrapePlacesForQuery(page, 'coffee', 'CAFE', 1, failed, {
+    isWorker: true, onCandidateBatch: async () => { throw new Error('Staging database unavailable'); },
+  }), /Staging database unavailable/);
+  assert.equal(failed.currentCount, 0, 'failed storage must not advance checkpoint');
+  const resumed = state();
+  resumed.seenSourceKeys.add('regression-source');
+  let writes = 0;
+  await scrapePlacesForQuery(page, 'coffee', 'CAFE', 1, resumed, { onCandidateBatch: async () => { writes++; } });
+  assert.equal(writes, 0, 'retry must skip already saved source');
+  console.log('Worker callback checks passed: storage errors propagate and retries skip saved sources.');
+}
+
+checkWorkerCallbacks().catch(error => { console.error(error); process.exitCode = 1; });

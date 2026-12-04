@@ -75,7 +75,27 @@ async function setupDatabase() {
       console.log('  ℹ️ DB đã có sẵn bảng cốt lõi, bỏ qua init.sql.');
     }
 
+    // Đảm bảo bảng transit_hubs tồn tại (chỉ khai báo trong schema.prisma)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS transit_hubs (
+        id TEXT PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        hub_type VARCHAR(50) NOT NULL,
+        latitude DOUBLE PRECISION NOT NULL,
+        longitude DOUBLE PRECISION NOT NULL,
+        area_id INT NOT NULL REFERENCES travel_areas(id) ON DELETE CASCADE,
+        is_active BOOLEAN NOT NULL DEFAULT true
+      );
+      CREATE INDEX IF NOT EXISTS transit_hubs_area_id_idx ON transit_hubs(area_id);
+      CREATE INDEX IF NOT EXISTS transit_hubs_hub_type_idx ON transit_hubs(hub_type);
+    `);
+
+
     // 2. Chạy các Prisma migrations còn thiếu (kiểm tra idempotent trước khi chạy)
+    // Keep a separate ledger: this bootstrap script must never replay destructive migrations.
+    await client.query(`CREATE TABLE IF NOT EXISTS crawler_setup_migrations (
+      name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`);
     const migrationsDir = path.resolve(__dirname, '../../../prisma/migrations');
     if (fs.existsSync(migrationsDir)) {
       const dirs = fs.readdirSync(migrationsDir).sort();
@@ -92,6 +112,8 @@ async function setupDatabase() {
       const skipEditedAt = hasEditedAtRes.rows.length > 0;
 
       for (const dir of dirs) {
+        const applied = await client.query('SELECT 1 FROM crawler_setup_migrations WHERE name = $1', [dir]);
+        if (applied.rowCount) continue;
         if (dir === '20261020140000_simplify_knowledge_tables' && skipSimplifyKnowledge) {
           console.log(`  ⏭️ Bỏ qua ${dir} (đã tích hợp sẵn trong init.sql)`);
           continue;
@@ -117,26 +139,30 @@ async function setupDatabase() {
 
         const migPath = path.join(migrationsDir, dir, 'migration.sql');
         if (fs.existsSync(migPath)) {
-          await runSqlFile(client, migPath, `migration: ${dir}`);
+          await client.query('BEGIN');
+          try {
+            // Existing admin staging data may predate the legacy-table cleanup.
+            const hasCandidates = dir === '20261130083500_place_reviews_and_db_cleanup' &&
+              (await client.query("SELECT to_regclass('public.crawl_candidates') AS tbl")).rows[0].tbl;
+            if (hasCandidates) {
+              const sql = fs.readFileSync(migPath, 'utf8');
+              const start = sql.indexOf('-- Simplify place_reviews schema');
+              if (start < 0) throw new Error('Không tìm thấy ranh giới migration cleanup an toàn.');
+              await client.query(sql.slice(start));
+            } else {
+              await runSqlFile(client, migPath, `migration: ${dir}`);
+            }
+            await client.query('INSERT INTO crawler_setup_migrations(name) VALUES ($1)', [dir]);
+            await client.query('COMMIT');
+          } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+          }
         }
       }
     }
 
     // 3. Seed dữ liệu nền bằng cùng bộ seed đang dùng trong backend.
-    // Đảm bảo bảng transit_hubs tồn tại (chỉ khai báo trong schema.prisma)
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS transit_hubs (
-        id TEXT PRIMARY KEY,
-        name VARCHAR(255) NOT NULL,
-        hub_type VARCHAR(50) NOT NULL,
-        latitude DOUBLE PRECISION NOT NULL,
-        longitude DOUBLE PRECISION NOT NULL,
-        area_id INT NOT NULL REFERENCES travel_areas(id) ON DELETE CASCADE,
-        is_active BOOLEAN NOT NULL DEFAULT true
-      );
-      CREATE INDEX IF NOT EXISTS transit_hubs_area_id_idx ON transit_hubs(area_id);
-      CREATE INDEX IF NOT EXISTS transit_hubs_hub_type_idx ON transit_hubs(hub_type);
-    `);
 
     await seedGeoJson(client);
 

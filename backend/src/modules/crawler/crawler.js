@@ -10,6 +10,29 @@ const { generateEditorialContent } = require('./editorial-generator');
 const { extractPlaceDetails, extractCoordinates } = require('./extractor');
 const { savePlaces } = require('./storage');
 
+function hasSpecificDistrictOrSubArea(query, provinceConfig) {
+  const qLower = query.toLowerCase();
+  if (/(^|\s)(quận|quan|q\.|huyện|huyen|h\.|thị xã|thi xa|phường|phuong|xã|xa|thị trấn|thi tran)\s*\S+/i.test(qLower)) {
+    return true;
+  }
+  const districts = provinceConfig.districts || [];
+  return districts.some((d) => qLower.includes(d.toLowerCase()));
+}
+
+function hasProvinceMention(query, provinceConfig) {
+  const qLower = query.toLowerCase();
+  const candidates = [
+    provinceConfig.city,
+    provinceConfig.name,
+    provinceConfig.areaName,
+    ...(provinceConfig.key === 'HCMC' ? ['hcm', 'tphcm', 'sài gòn', 'saigon', 'hồ chí minh'] : []),
+    ...(provinceConfig.key === 'LAMDONG' ? ['đà lạt', 'da lat', 'lâm đồng'] : []),
+    ...(provinceConfig.key === 'DANANG' ? ['đà nẵng', 'da nang'] : []),
+    ...(provinceConfig.key === 'ANGIANG' ? ['an giang', 'long xuyên', 'châu đốc'] : []),
+  ].filter(Boolean);
+  return candidates.some((c) => qLower.includes(c.toLowerCase()));
+}
+
 async function createOptimizedPage(context) {
   const page = await context.newPage();
 
@@ -35,11 +58,14 @@ async function createOptimizedPage(context) {
   return page;
 }
 
-async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, globalState) {
+async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, globalState, options = {}) {
   if (globalState.currentCount >= globalState.targetTotal) return [];
+  if (options.isCancelRequested && (await options.isCancelRequested())) return [];
 
   const searchUrl = `https://www.google.com/maps/search/${encodeURIComponent(query)}/${globalState.province.coords}`;
-  console.log(`\n🔍 Đang tìm kiếm: "${query}"...`);
+  const logMsg = `\n🔍 Đang tìm kiếm: "${query}"...`;
+  console.log(logMsg);
+  if (options.onLog) await options.onLog(logMsg).catch(() => {});
 
   try {
     await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
@@ -54,13 +80,17 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
       if (box) {
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         for (let i = 0; i < scrollTimes; i++) {
+          if (options.isCancelRequested && (await options.isCancelRequested())) return [];
           await page.mouse.wheel(0, 3500);
           await page.waitForTimeout(1000);
         }
       }
     }
   } catch (err) {
-    console.warn(`  ⚠️ Timeout khi tải trang tìm kiếm: ${err.message}`);
+    if (options.isWorker && err.name !== 'TimeoutError') throw err;
+    const warnMsg = `  ⚠️ Timeout khi tải trang tìm kiếm: ${err.message}`;
+    console.warn(warnMsg);
+    if (options.onLog) await options.onLog(warnMsg).catch(() => {});
     return [];
   }
 
@@ -80,7 +110,9 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
   });
 
   const available = placeLinks.filter(p => !globalState.seenNames.has(p.name.toLowerCase().trim()));
-  console.log(`  📋 Tìm thấy ${placeLinks.length} kết quả (${available.length} quán mới). Cần lấy tối đa ${maxPlacesForQuery} quán đạt chuẩn.`);
+  const statsMsg = `  📋 Tìm thấy ${placeLinks.length} kết quả (${available.length} quán mới). Cần lấy tối đa ${maxPlacesForQuery} quán đạt chuẩn.`;
+  console.log(statsMsg);
+  if (options.onLog) await options.onLog(statsMsg).catch(() => {});
 
   const results = [];
   let candidateIndex = 0;
@@ -88,12 +120,16 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
   // VÒNG LẶP CÀO BÙ: Lấy cho đến khi đủ số lượng đạt chuẩn hoặc hết ứng viên
   while (results.length < maxPlacesForQuery && candidateIndex < available.length) {
     if (globalState.currentCount >= globalState.targetTotal) break;
+    if (options.isCancelRequested && (await options.isCancelRequested())) break;
 
     const item = available[candidateIndex];
     candidateIndex++;
 
-    console.log(`  ➡️ [${results.length + 1}/${maxPlacesForQuery}] Đang kiểm tra: "${item.name}"...`);
+    const checkMsg = `  ➡️ [${results.length + 1}/${maxPlacesForQuery}] Đang kiểm tra: "${item.name}"...`;
+    console.log(checkMsg);
+    if (options.onLog) await options.onLog(checkMsg).catch(() => {});
 
+    let persisting = false;
     try {
       await page.goto(item.href, { waitUntil: 'domcontentloaded', timeout: 25000 });
 
@@ -120,8 +156,13 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
         }
       }
 
-      // Đợi ảnh thực tế gắn vào DOM (chờ tối đa 3.5s, ảnh tải xong lúc nào là chạy tiếp ngay)
-      await page.waitForSelector('img[src*="googleusercontent.com"]', { timeout: 3500 }).catch(() => null);
+      // Đợi ảnh địa điểm thực sự gắn vào DOM (tránh match nhầm avatar/icon nhỏ)
+      await page
+        .waitForSelector(
+          'button[jsaction*="heroHeaderImage"] img[src*="googleusercontent.com"], button[jsaction*="photo"] img[src*="googleusercontent.com"], div[role="region"] button img[src*="googleusercontent.com"]',
+          { timeout: 5500 },
+        )
+        .catch(() => null);
 
       // Bóc tách DOM
       const details = await extractPlaceDetails(page);
@@ -138,14 +179,13 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
 
       if (!hasRealPhoto || !hasValidName || !isReputablePlace) {
         const reason = !hasRealPhoto ? 'Chưa nạp kịp ảnh HD' : (!isReputablePlace ? '0 review/quán ảo' : 'Tên không hợp lệ');
-        console.log(`     ❌ [BỎ QUA & CÀO BÙ] "${item.name}" không đạt chuẩn (${reason}). Đang cào bù quán uy tín khác...`);
-        continue; // Bỏ qua quán này, vòng lặp while sẽ tự động lấy ứng viên tiếp theo để bù vào!
+        const skipMsg = `     ❌ [BỎ QUA & CÀO BÙ] "${item.name}" không đạt chuẩn (${reason}). Đang cào bù quán uy tín khác...`;
+        console.log(skipMsg);
+        if (options.onLog) await options.onLog(skipMsg).catch(() => {});
+        continue;
       }
 
       // ĐẠT CHUẨN: Chuẩn hóa đối tượng
-      globalState.seenNames.add(item.name.toLowerCase().trim());
-      globalState.currentCount++;
-
       const placeName = details.name || item.name;
       const catInfo = mapCategory(details.categoryName, topicKey, placeName);
       const slug = normalizeSlug(placeName);
@@ -206,10 +246,50 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
         approved: true,
       };
 
-      console.log(`     ✅ [ĐẠT CHUẨN ${globalState.currentCount}/${globalState.targetTotal}] ${placeObj.name} | ${details.ratingAvg ? details.ratingAvg + '⭐' : 'Mới'} (${details.reviewCount} reviews) | ${details.photos.length} ảnh HD`);
+      const passMsg = `     ✅ [ĐẠT CHUẨN ${globalState.currentCount}/${globalState.targetTotal}] ${placeObj.name} | ${details.ratingAvg ? details.ratingAvg + '⭐' : 'Mới'} (${details.reviewCount} reviews) | ${details.photos.length} ảnh HD`;
+      console.log(passMsg);
+      if (options.onLog) await options.onLog(passMsg).catch(() => {});
+
+      // Trích xuất sourceKey ổn định
+      let sourceKey = null;
+      if (placeObj.googleMapsUrl) {
+        const idMatch = placeObj.googleMapsUrl.match(/!1s([^!&]+)/);
+        if (idMatch) sourceKey = idMatch[1];
+      }
+      if (!sourceKey) {
+        sourceKey = `${placeObj.slug}-${Math.round(placeObj.latitude * 1000)}-${Math.round(placeObj.longitude * 1000)}`;
+      }
+      if (globalState.seenSourceKeys.has(sourceKey)) continue;
+
+      // Callback batch candidate đơn lẻ hoặc từng mục
+      if (options.onCandidateBatch) {
+        persisting = true;
+        await options.onCandidateBatch([
+          {
+            sourceKey,
+            rawData: placeObj,
+          },
+        ]);
+      }
+      globalState.seenNames.add(item.name.toLowerCase().trim());
+      globalState.seenSourceKeys.add(sourceKey);
+      globalState.currentCount++;
       results.push(placeObj);
+
+      // Callback cập nhật tiến trình
+      if (options.onProgress) {
+        persisting = true;
+        await options.onProgress({
+          processed: globalState.currentCount,
+          target: globalState.targetTotal,
+          currentQuery: query,
+        });
+      }
     } catch (err) {
-      console.warn(`     ⚠️ Lỗi khi bóc tách ${item.name}: ${err.message}. Đang cào bù quán khác...`);
+      if (persisting) throw err;
+      const errPlaceMsg = `     ⚠️ Lỗi khi bóc tách ${item.name}: ${err.message}. Đang cào bù quán khác...`;
+      console.warn(errPlaceMsg);
+      if (options.onLog) await options.onLog(errPlaceMsg).catch(() => {});
     }
   }
 
@@ -219,13 +299,17 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
 async function startCrawler(options = {}) {
   const bravePath = getBravePath();
   if (!bravePath) {
-    console.error('❌ Không tìm thấy trình duyệt Brave trên máy của bạn!');
+    const errorMsg = '❌ Không tìm thấy trình duyệt Brave trên máy của bạn!';
+    console.error(errorMsg);
+    if (options.isWorker) {
+      throw new Error(errorMsg);
+    }
     process.exit(1);
   }
 
   let targetProvince = options.province;
   // Tự động nhận diện tỉnh/thành từ từ khóa tùy chọn nếu người dùng không gõ --province
-  if ((!targetProvince || targetProvince === 'DANANG') && options.query) {
+  if (!targetProvince && options.query) {
     const q = options.query.toLowerCase();
     if (q.includes('sài gòn') || q.includes('hcm') || q.includes('hồ chí minh') || q.includes('quận 1') || q.includes('quận 3') || q.includes('quận 7') || q.includes('thủ đức')) {
       targetProvince = 'HCMC';
@@ -259,138 +343,193 @@ async function startCrawler(options = {}) {
   // Tính số lần cuộn feed theo quy mô mục tiêu (Cuộn chuột sâu để Google nạp hàng trăm quán)
   const scrollTimes = targetTotal <= 200 ? 3 : (targetTotal <= 500 ? 5 : 8);
 
-  console.log('================================================================');
-  console.log(`🦁 TRÌNH CÀO GOOGLE MAPS TRIPGENIE (MODULAR) - MỤC TIÊU: ${targetTotal} ĐỊA ĐIỂM`);
-  console.log('================================================================');
-  console.log(`• Khu vực cào       : ${provinceConfig.areaName} (ID: ${provinceConfig.areaId})`);
-  console.log(`• Tọa độ trung tâm  : ${provinceConfig.coords}`);
-  console.log(`• Số lượng mục tiêu : ${targetTotal} địa điểm ĐẠT CHUẨN (Cào bù tự động)`);
-  console.log(`• Độ sâu cuộn feed  : ${scrollTimes} lần/truy vấn (Đảm bảo đủ dữ liệu quy mô lớn)`);
-  console.log(`• Chế độ hiển thị   : ${isHeadless ? 'Headless (Chạy ngầm)' : 'Bật cửa sổ Brave'}`);
-  console.log(`• Chế độ lưu trữ    : ${isAppendMode ? 'Gộp thêm vào file cũ (--append)' : 'Làm sạch mới 100% (Clean Batch)'}`);
-  console.log(`• Phân bổ 6 danh mục đồng bộ với Giao diện người dùng:`);
-  selectedTopics.forEach((t) => {
-    const quota = selectedTopics.length === 1 ? targetTotal : Math.round(targetTotal * t.targetRatio);
-    console.log(`   - ${t.name.padEnd(28)} : ~${quota} địa điểm (${Math.round(t.targetRatio * 100)}%)`);
-  });
-  console.log('================================================================\n');
+  const bannerLines = [
+    '================================================================',
+    `🦁 TRÌNH CÀO GOOGLE MAPS TRIPGENIE (MODULAR) - MỤC TIÊU: ${targetTotal} ĐỊA ĐIỂM`,
+    '================================================================',
+    `• Khu vực cào       : ${provinceConfig.areaName} (ID: ${provinceConfig.areaId})`,
+    `• Tọa độ trung tâm  : ${provinceConfig.coords}`,
+    `• Số lượng mục tiêu : ${targetTotal} địa điểm ĐẠT CHUẨN (Cào bù tự động)`,
+    `• Chế độ hiển thị   : ${isHeadless ? 'Headless (Chạy ngầm)' : 'Bật cửa sổ Brave'}`,
+  ];
+  for (const line of bannerLines) {
+    console.log(line);
+    if (options.onLog) await options.onLog(line).catch(() => {});
+  }
 
   const browser = await chromium.launch({
     executablePath: bravePath,
     headless: isHeadless,
   });
 
-  const context = await browser.newContext({
-    locale: 'vi-VN',
-    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    viewport: { width: 1280, height: 800 },
-  });
-
-  let page = await createOptimizedPage(context);
   const allScraped = [];
 
-  const globalState = {
-    currentCount: 0,
-    targetTotal: targetTotal,
-    seenNames: new Set(),
-    province: provinceConfig,
-    scrollTimes: scrollTimes,
-  };
+  try {
+    const context = await browser.newContext({
+      locale: 'vi-VN',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      viewport: { width: 1280, height: 800 },
+    });
 
-  // CHẾ ĐỘ CÀO ĐẶC BIỆT: TÌM TRỰC TIẾP TỪ KHÓA TÙY CHỌN (--query "Highlands Coffee Đà Nẵng" / "Jollibee Đà Nẵng")
-  if (options.query) {
-    const customQuery = options.query;
-    let customTopic = options.topic && options.topic !== 'ALL' ? options.topic : 'FOOD';
-    const qLower = customQuery.toLowerCase();
-    if (qLower.includes('cafe') || qLower.includes('coffee') || qLower.includes('cà phê') || qLower.includes('trà') || qLower.includes('starbuck') || qLower.includes('highland') || qLower.includes('phúc long')) {
-      customTopic = 'CAFE';
-    } else if (qLower.includes('khách sạn') || qLower.includes('hotel') || qLower.includes('homestay') || qLower.includes('resort')) {
-      customTopic = 'STAY';
-    } else if (qLower.includes('bar') || qLower.includes('pub') || qLower.includes('club')) {
-      customTopic = 'NIGHTLIFE';
-    } else if (qLower.includes('chợ') || qLower.includes('siêu thị') || qLower.includes('mua sắm')) {
-      customTopic = 'SHOPPING';
-    } else if (qLower.includes('du lịch') || qLower.includes('tham quan') || qLower.includes('chùa')) {
-      customTopic = 'SIGHTSEEING';
-    }
+    let page = await createOptimizedPage(context);
 
-    console.log(`\n🎯 CHẾ ĐỘ CÀO THEO TỪ KHÓA CHỈ ĐỊNH: "${customQuery}"`);
-    console.log(`• Chủ đề gán tự động : ${customTopic}`);
-    console.log(`• Chỉ tiêu thu thập   : ${targetTotal} địa điểm`);
-    console.log(`• Chế độ gộp          : ${isAppendMode ? 'Gộp thêm vào danh sách cũ (--append)' : 'Làm mới'}`);
+    const previousCandidates = options.previousCandidates || [];
+    const globalState = {
+      currentCount: previousCandidates.length,
+      targetTotal: targetTotal,
+      seenNames: new Set(previousCandidates.map((candidate) => candidate.rawData.name.toLowerCase().trim())),
+      seenSourceKeys: new Set(previousCandidates.map((candidate) => candidate.sourceKey)),
+      province: provinceConfig,
+      scrollTimes: scrollTimes,
+    };
 
-    const places = await scrapePlacesForQuery(page, customQuery, customTopic, targetTotal, globalState);
-    allScraped.push(...places);
-  } else {
-    for (const topic of selectedTopics) {
-      if (globalState.currentCount >= globalState.targetTotal) break;
+    if (options.query) {
+      const customQuery = options.query.trim();
+      let customTopic = options.topic && options.topic !== 'ALL' ? options.topic : 'FOOD';
+      const hasDistrict = hasSpecificDistrictOrSubArea(customQuery, provinceConfig);
+      const hasProv = hasProvinceMention(customQuery, provinceConfig);
 
-      // Tự động dọn dẹp RAM (Memory Recycling) trước mỗi chủ đề mới
-      if (page && !page.isClosed()) {
-        await page.close().catch(() => {});
-      }
-      page = await createOptimizedPage(context);
+      // Cuộn sâu hơn khi cào theo 1 từ khóa để tối đa hóa số ứng viên
+      globalState.scrollTimes = Math.max(globalState.scrollTimes, 6);
 
-      const topicTarget = selectedTopics.length === 1
-        ? targetTotal
-        : Math.max(3, Math.round(targetTotal * (topic.targetRatio || (1 / selectedTopics.length))));
-      let topicCount = 0;
-      const maxPlacesPerQuery = Math.max(25, Math.ceil(topicTarget / Math.max(1, topic.queries.length)) + 5);
+      // Mặc định gắn tên tỉnh/thành phố nếu người dùng chưa ghi trong từ khóa
+      const primaryQuery = hasProv ? customQuery : `${customQuery} ${provinceConfig.city}`;
+      const scopeLabel = hasDistrict ? 'Theo quận/huyện chỉ định' : `Toàn tỉnh (${provinceConfig.city})`;
+      const initMsg = `\n🎯 CHẾ ĐỘ TỪ KHÓA TÙY CHỌN: "${primaryQuery}" | Phạm vi: ${scopeLabel} | Mục tiêu: ${targetTotal}`;
+      console.log(initMsg);
+      if (options.onLog) await options.onLog(initMsg).catch(() => {});
 
-      console.log(`\n################################################################`);
-      console.log(`BẮT ĐẦU CHỦ ĐỀ: ${topic.name} (Chỉ tiêu: ~${topicTarget} địa điểm)`);
-      console.log(`################################################################`);
+      const primaryPlaces = await scrapePlacesForQuery(page, primaryQuery, customTopic, targetTotal, globalState, options);
+      allScraped.push(...primaryPlaces);
 
-      for (const query of topic.queries) {
-        if (globalState.currentCount >= globalState.targetTotal) break;
-        if (topicCount >= topicTarget && selectedTopics.length > 1) break;
+      // Mở rộng (Backfill) khi chưa đủ số lượng mục tiêu
+      if (globalState.currentCount < globalState.targetTotal) {
+        const districts = provinceConfig.districts || [];
+        const topicFallbackQueries = (topicsConfig[customTopic]?.queries || []).concat(
+          generateBroadQueries(customTopic, provinceConfig),
+        );
 
-        if (!page || page.isClosed()) {
-          page = await createOptimizedPage(context);
+        const expandQueries = hasDistrict
+          ? [
+              `quán ${primaryQuery}`,
+              `tiệm ${primaryQuery}`,
+              `${primaryQuery} ngon`,
+              `${primaryQuery} nổi tiếng`,
+              `${primaryQuery} sáng`,
+              `${primaryQuery} tối`,
+              `${primaryQuery} gần đây`,
+              `${primaryQuery} bình dân`,
+            ]
+          : [
+              ...districts.map((d) =>
+                hasProv ? `${customQuery} ${d}` : `${customQuery} ${d} ${provinceConfig.city}`,
+              ),
+              `quán ${primaryQuery}`,
+              `tiệm ${primaryQuery}`,
+              `${primaryQuery} ngon`,
+              `${primaryQuery} nổi tiếng`,
+              `${primaryQuery} sáng`,
+              `${primaryQuery} đêm`,
+              `${primaryQuery} gần đây`,
+              ...districts.map((d) =>
+                hasProv ? `quán ${customQuery} ${d}` : `quán ${customQuery} ${d} ${provinceConfig.city}`,
+              ),
+              ...districts.map((d) =>
+                hasProv ? `${customQuery} ngon ${d}` : `${customQuery} ngon ${d} ${provinceConfig.city}`,
+              ),
+              ...topicFallbackQueries,
+            ];
+
+        // Deduplicate danh sách truy vấn mở rộng
+        const uniqueExpandQueries = Array.from(
+          new Set(expandQueries.map((q) => q.trim()).filter((q) => q && q !== primaryQuery)),
+        );
+
+        if (uniqueExpandQueries.length > 0) {
+          // Cuộn sâu hơn khi kích hoạt mở rộng để không bỏ sót quán ở cuối feed
+          globalState.scrollTimes = Math.max(globalState.scrollTimes, 8);
+          const expandMsg = `\n⚡ [KÍCH HOẠT MỞ RỘNG] Mới đạt ${globalState.currentCount}/${globalState.targetTotal}. Tự động cào bổ sung (tối đa ${uniqueExpandQueries.length} truy vấn)...`;
+          console.log(expandMsg);
+          if (options.onLog) await options.onLog(expandMsg).catch(() => {});
+
+          for (const eQuery of uniqueExpandQueries) {
+            if (globalState.currentCount >= globalState.targetTotal) break;
+            if (options.isCancelRequested && (await options.isCancelRequested())) break;
+
+            if (!page || page.isClosed()) {
+              page = await createOptimizedPage(context);
+            }
+
+            const remaining = globalState.targetTotal - globalState.currentCount;
+            const places = await scrapePlacesForQuery(page, eQuery, customTopic, remaining, globalState, options);
+            allScraped.push(...places);
+          }
         }
-
-        const maxForQuery = Math.min(maxPlacesPerQuery, topicTarget - topicCount);
-        const places = await scrapePlacesForQuery(page, query, topic.key, maxForQuery, globalState);
-        topicCount += places.length;
-        allScraped.push(...places);
       }
+    } else {
+      for (const topic of selectedTopics) {
+        if (globalState.currentCount >= globalState.targetTotal) break;
+        if (options.isCancelRequested && (await options.isCancelRequested())) break;
 
-      // 2. CƠ CHẾ VÉT DIỆN RỘNG (BROAD QUERY BACKFILL)
-      // Nếu chạy hết từ khóa chính mà vẫn chưa đủ chỉ tiêu, tự động kích hoạt các từ khóa ngắn diện rộng theo quận (cafe quận 1, trà sữa quận 2, quán ăn...)
-      if (topicCount < topicTarget && globalState.currentCount < globalState.targetTotal) {
-        const broadQueries = generateBroadQueries(topic.key, provinceConfig);
-        console.log(`\n  ⚡ [KÍCH HOẠT VÉT DIỆN RỘNG] Chủ đề ${topic.name} mới đạt ${topicCount}/${topicTarget}. Tự động tìm kiếm diện rộng theo quận...`);
+        if (page && !page.isClosed()) {
+          await page.close().catch(() => {});
+        }
+        page = await createOptimizedPage(context);
 
-        for (const bQuery of broadQueries) {
+        const topicTarget = selectedTopics.length === 1
+          ? targetTotal
+          : Math.max(3, Math.round(targetTotal * (topic.targetRatio || (1 / selectedTopics.length))));
+        let topicCount = 0;
+        const maxPlacesPerQuery = Math.max(25, Math.ceil(topicTarget / Math.max(1, topic.queries.length)) + 5);
+
+        for (const query of topic.queries) {
           if (globalState.currentCount >= globalState.targetTotal) break;
           if (topicCount >= topicTarget && selectedTopics.length > 1) break;
+          if (options.isCancelRequested && (await options.isCancelRequested())) break;
 
           if (!page || page.isClosed()) {
             page = await createOptimizedPage(context);
           }
 
           const maxForQuery = Math.min(maxPlacesPerQuery, topicTarget - topicCount);
-          const places = await scrapePlacesForQuery(page, bQuery, topic.key, maxForQuery, globalState);
+          const places = await scrapePlacesForQuery(page, query, topic.key, maxForQuery, globalState, options);
           topicCount += places.length;
           allScraped.push(...places);
         }
+
+        if (topicCount < topicTarget && globalState.currentCount < globalState.targetTotal) {
+          const broadQueries = generateBroadQueries(topic.key, provinceConfig);
+          for (const bQuery of broadQueries) {
+            if (globalState.currentCount >= globalState.targetTotal) break;
+            if (topicCount >= topicTarget && selectedTopics.length > 1) break;
+            if (options.isCancelRequested && (await options.isCancelRequested())) break;
+
+            if (!page || page.isClosed()) {
+              page = await createOptimizedPage(context);
+            }
+
+            const maxForQuery = Math.min(maxPlacesPerQuery, topicTarget - topicCount);
+            const places = await scrapePlacesForQuery(page, bQuery, topic.key, maxForQuery, globalState, options);
+            topicCount += places.length;
+            allScraped.push(...places);
+          }
+        }
       }
     }
+  } finally {
+    await browser.close().catch(() => {});
   }
 
-  await browser.close();
+  // Nếu không phải worker chạy độc lập (hoặc muốn lưu file khi có cờ CLI), lưu file
+  if (!options.isWorker) {
+    const saveResult = savePlaces(allScraped, isAppendMode);
+    console.log(`\n🎉 HOÀN THÀNH CÀO! Thu thập được ${saveResult.count} địa điểm.`);
+  }
 
-  // Lưu file dữ liệu
-  const saveResult = savePlaces(allScraped, isAppendMode);
-
-  console.log('\n================================================================');
-  console.log(`🎉 HOÀN THÀNH CÀO GOOGLE MAPS (${provinceConfig.areaName})!`);
-  console.log(`📦 Tổng cộng thu thập được: ${saveResult.count} địa điểm 100% ĐẠT CHUẨN (Đã cào bù sạch ảnh lỗi).`);
-  console.log(`📁 File lưu trữ:`);
-  console.log(`   - ${saveResult.jsonFile}`);
-  console.log(`   - ${saveResult.jsFile}`);
-  console.log(`\n👉 HÃY CHẠY: node backend/src/modules/crawler/serve-preview.js ĐỂ MỞ BRAVE XEM DỮ LIỆU ĐÃ LỌC!`);
-  console.log('================================================================\n');
+  return {
+    count: allScraped.length,
+    places: allScraped,
+  };
 }
 
 module.exports = {

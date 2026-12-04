@@ -100,15 +100,79 @@ async function check() {
     // Reproduce a database left at the old missing-status schema, keeping imported data.
     await client.query('ALTER TABLE group_place_proposals DROP COLUMN status CASCADE, DROP COLUMN destination_id');
     await client.query('DROP TYPE proposal_status_enum');
+    await client.query("DELETE FROM crawler_setup_migrations WHERE name IN ('20261111130000_group_place_proposal_status','20261111140000_group_place_proposals_v2')");
     runSetup();
     assert.equal((await client.query("SELECT count(*)::int AS total FROM information_schema.columns WHERE table_schema='public' AND table_name='group_place_proposals' AND column_name IN ('status','destination_id')")).rows[0].total, 2);
     assert.equal((await client.query('SELECT count(*)::int AS total FROM places')).rows[0].total, sample.length);
     assert.equal((await client.query('SELECT count(*)::int AS total FROM users')).rows[0].total, 1);
+    await checkAdminCrawler(testUrl.toString(), client, runSetup);
     console.log('Crawler database checks passed: fresh/repeated setup, legacy recovery, proposal schema, 34 provinces, hubs, data preservation and repeated multi-province import.');
   } finally {
     await client.end();
     if (created) await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
     await admin.end();
+  }
+}
+
+async function checkAdminCrawler(databaseUrl, client, runSetup) {
+  process.env.DATABASE_URL = databaseUrl;
+  require('../../backend/node_modules/reflect-metadata');
+  require('../../backend/node_modules/ts-node').register({ project: path.join(backendDir, 'tsconfig.json'), transpileOnly: true });
+  const { PrismaService } = require('../../backend/src/database/prisma.service');
+  const { CrawlerRepository } = require('../../backend/src/modules/crawler/crawler.repository');
+  const prisma = new PrismaService();
+  const repo = new CrawlerRepository(prisma);
+  try {
+    await prisma.onModuleInit();
+    const area = await repo.findAreaBySlug('da-nang');
+    const user = await prisma.user.findFirstOrThrow();
+    const params = { areaId: area.id, provider: 'google_maps', targetTotal: 10,
+      province: 'DANANG', topic: 'CAFE', headless: true, createdBy: user.id,
+      activeAttemptId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() };
+    const [job, sameJob] = await Promise.all([repo.createJob(params), repo.createJob({ ...params, activeAttemptId: crypto.randomUUID() })]);
+    assert.equal(job.id, sameJob.id, 'concurrent idempotent creation');
+    await repo.updateJobProgress({ jobId: job.id, attemptId: job.activeAttemptId, status: 'RUNNING' });
+    const started = (await repo.findById(job.id)).startedAt.toISOString();
+    await repo.updateJobProgress({ jobId: job.id, attemptId: job.activeAttemptId, status: 'RUNNING', processedCount: 1 });
+    assert.equal((await repo.findById(job.id)).startedAt.toISOString(), started, 'progress preserves start time');
+    const rawData = { name: 'Admin crawler regression', address: 'Đà Nẵng', latitude: 16, longitude: 108,
+      categorySlug: 'ca-phe', ratingAvg: 4.3, reviewCount: 42,
+      photos: Array.from({ length: 12 }, (_, i) => `https://example.invalid/image-${i}.jpg`) };
+    const batch = [{ sourceKey: crypto.randomUUID(), rawData }];
+    await repo.upsertCandidateBatch(job.id, job.activeAttemptId, batch);
+    await repo.upsertCandidateBatch(job.id, job.activeAttemptId, [{ ...batch[0], rawData: { ...rawData, name: 'Changed' } }]);
+    const candidate = await prisma.crawlCandidate.findFirstOrThrow({ where: { jobId: job.id } });
+    assert.equal(candidate.rawData.name, rawData.name, 'retry preserves reviewed snapshot');
+    await repo.reviewCandidates(job.id, [candidate.id], 'APPROVED', user.id);
+    const results = await Promise.all([repo.importApprovedCandidates(job.id), repo.importApprovedCandidates(job.id)]);
+    assert.equal(results.reduce((n, result) => n + result.imported, 0), 1, 'one concurrent import succeeds');
+    const imported = await prisma.place.findFirstOrThrow({ where: { name: rawData.name } });
+    assert.equal(imported.imageCount, 10);
+    assert.equal(imported.reviewCount, 42);
+    assert.equal(imported.ratingAvg, 4.3);
+    assert.equal((await repo.findById(job.id)).insertedCount, 1);
+    assert.equal((await prisma.crawlCandidate.findUniqueOrThrow({ where: { id: candidate.id } })).importStatus, 'IMPORTED');
+
+    const otherJob = await repo.createJob({ ...params, idempotencyKey: crypto.randomUUID(), activeAttemptId: crypto.randomUUID() });
+    await repo.upsertCandidateBatch(otherJob.id, otherJob.activeAttemptId, batch);
+    await repo.reviewCandidates(otherJob.id, undefined, 'APPROVED', user.id, true);
+    assert.equal((await repo.importApprovedCandidates(otherJob.id)).duplicate, 1, 'same source across jobs');
+    await repo.setCancelRequested(job.id);
+    assert.equal(await repo.verifyAttemptOwnership(job.id, job.activeAttemptId), false);
+    assert.ok(await repo.updateJobProgress({ jobId: job.id, attemptId: job.activeAttemptId, status: 'CANCELLED' }));
+    const newAttempt = crypto.randomUUID();
+    const retries = await Promise.all([repo.assignNewAttempt(job.id, newAttempt, job.activeAttemptId),
+      repo.assignNewAttempt(job.id, crypto.randomUUID(), job.activeAttemptId)]);
+    assert.equal(retries.filter(Boolean).length, 1, 'only one competing retry');
+    assert.equal(await repo.upsertCandidateBatch(job.id, job.activeAttemptId, [{ sourceKey: crypto.randomUUID(), rawData }]), 0, 'old attempt cannot insert');
+    assert.equal(await repo.updateJobProgress({ jobId: job.id, attemptId: job.activeAttemptId, status: 'COMPLETED' }), null, 'old attempt cannot complete');
+
+    runSetup();
+    assert.equal((await prisma.crawlCandidate.findUniqueOrThrow({ where: { id: candidate.id } })).importStatus, 'IMPORTED', 'repeat setup preserves staging');
+    assert.equal((await client.query("SELECT count(*)::int AS total FROM pg_constraint WHERE conrelid='crawl_candidates'::regclass AND contype='f'")).rows[0].total, 3);
+    console.log('Admin crawler database checks passed: idempotency, cancellation, concurrent retry/import, attempt fencing, ratings and staging preservation.');
+  } finally {
+    await prisma.onModuleDestroy();
   }
 }
 

@@ -574,6 +574,89 @@ describe('PlacesService', () => {
       expect(result.isFallback).toBe(true);
       expect(result.items.map((i) => i.id)).toEqual(['open-24h']);
     });
+
+    it('ignores stale GPS lat/lng/radiusMeters when query explicitly names an area ("quán cafe ở Đà Nẵng")', async () => {
+      (repository.findAreaByName as jest.Mock).mockResolvedValue({
+        id: 5,
+        name: 'Đà Nẵng',
+      });
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      await service.searchPlaces({
+        keyword: 'quán cafe ở Đà Nẵng',
+        lat: 10.776,
+        lng: 106.7,
+        radiusMeters: 5000,
+      });
+
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          areaId: 5,
+          categorySlugs: ['ca-phe'],
+          lat: undefined,
+          lng: undefined,
+          radiusMeters: undefined,
+        }),
+      );
+    });
+
+    it('omits stale dropdown areaId when landmark search does not explicitly specify an area ("quán ăn gần Cầu Rồng")', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue({
+        lat: 16.061,
+        lng: 108.227,
+        displayName: 'Cầu Rồng',
+      });
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const result = await service.searchPlaces({
+        keyword: 'quán ăn gần Cầu Rồng',
+        areaId: 1,
+      });
+
+      expect(repository.findLandmarkCoords).toHaveBeenCalledWith('Cầu Rồng', 1);
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          areaId: undefined,
+          lat: 16.061,
+          lng: 108.227,
+          categorySlugs: ['nha-hang'],
+        }),
+      );
+      expect(result.appliedFilters?.areaId).toBeUndefined();
+    });
+
+    it('overrides default dto.radiusMeters with extractedRadiusMeters on nearby queries ("quán cafe quanh đây trong khoảng 20km")', async () => {
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const result = await service.searchPlaces({
+        keyword: 'quán cafe quanh đây trong khoảng 20km',
+        lat: 16.054,
+        lng: 108.202,
+        radiusMeters: 5000,
+      });
+
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lat: 16.054,
+          lng: 108.202,
+          radiusMeters: 20000,
+          categorySlugs: ['ca-phe'],
+        }),
+      );
+      expect(result.appliedFilters).toEqual({
+        radiusMeters: 20000,
+        isNearbyIntent: true,
+      });
+    });
   });
 
   describe('searchSemantic', () => {

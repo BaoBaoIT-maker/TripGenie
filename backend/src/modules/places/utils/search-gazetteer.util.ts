@@ -9,7 +9,10 @@ import {
   PLACE_SEARCH_CONFIG,
 } from '../places.constants';
 import {
+  buildNormalizedSpanIndex,
   CJK_CHAR_REGEX,
+  type CompiledPhrase,
+  compilePhrase,
   dedupeLongestFirst,
   normalizeSearchText,
 } from './unicode-span.util';
@@ -27,12 +30,25 @@ export interface GazetteerAreaEntry {
   displayName: string;
   coords?: GazetteerCoords;
   aliases: string[];
+  rawNamesLower: string[];
+}
+
+export interface CompiledAreaAlias {
+  alias: string;
+  area: GazetteerAreaEntry;
+  compiled: CompiledPhrase;
+}
+
+export interface CompiledCategoryAlias {
+  alias: string;
+  slug: string;
+  compiled: CompiledPhrase;
 }
 
 export interface SearchEntityGazetteer {
-  areaAliases: Array<{ alias: string; area: GazetteerAreaEntry }>;
+  areaAliases: CompiledAreaAlias[];
   areasById: Map<number, GazetteerAreaEntry>;
-  categoryAliases: Array<{ alias: string; slug: string }>;
+  categoryAliases: CompiledCategoryAlias[];
 }
 
 const ALL_AREA_PREFIXES = dedupeLongestFirst(
@@ -44,7 +60,7 @@ const ALL_AREA_SUFFIXES = dedupeLongestFirst(
 
 function dedupeCategoryAliases(
   entries: Array<{ alias: string; slug: string }>,
-): Array<{ alias: string; slug: string }> {
+): CompiledCategoryAlias[] {
   const seen = new Set<string>();
   const unique: Array<{ alias: string; slug: string }> = [];
   for (const entry of entries) {
@@ -53,7 +69,12 @@ function dedupeCategoryAliases(
     seen.add(key);
     unique.push(entry);
   }
-  return unique.sort((a, b) => b.alias.length - a.alias.length);
+  return unique
+    .sort((a, b) => b.alias.length - a.alias.length)
+    .map((entry) => ({
+      ...entry,
+      compiled: compilePhrase(entry.alias),
+    }));
 }
 
 export const DEFAULT_CATEGORY_ALIASES = dedupeCategoryAliases(
@@ -95,15 +116,16 @@ function expandAreaAliases(rawNames: string[]): string[] {
 }
 
 /**
- * Builds an in-memory Entity Gazetteer from DB categories & travel areas (incl. JSONB translations).
+ * Builds an in-memory Entity Gazetteer with pre-compiled word-boundary regexes
+ * from DB categories & travel areas (incl. JSONB translations).
  */
 export function buildSearchEntityGazetteer(
   categories: CategoryWithCount[] = [],
   areas: TravelAreaRow[] = [],
 ): SearchEntityGazetteer {
-  const catAliases: Array<{ alias: string; slug: string }> = [
-    ...DEFAULT_CATEGORY_ALIASES,
-  ];
+  const catEntries: Array<{ alias: string; slug: string }> =
+    DEFAULT_CATEGORY_ALIASES.map(({ alias, slug }) => ({ alias, slug }));
+
   for (const cat of categories) {
     const translations = parseTranslationsMap(cat.translations);
     const rawLabels = [
@@ -121,12 +143,12 @@ export function buildSearchEntityGazetteer(
       ) {
         continue;
       }
-      catAliases.push({ alias: norm, slug: cat.slug });
+      catEntries.push({ alias: norm, slug: cat.slug });
     }
   }
 
   const areasById = new Map<number, GazetteerAreaEntry>();
-  const areaAliases: Array<{ alias: string; area: GazetteerAreaEntry }> = [];
+  const rawAreaAliases: Array<{ alias: string; area: GazetteerAreaEntry }> = [];
 
   for (const area of areas) {
     if (area.slug === 'viet-nam') continue;
@@ -146,13 +168,21 @@ export function buildSearchEntityGazetteer(
         }
       : undefined;
 
-    const aliases = expandAreaAliases([
+    const rawNameCandidates = [
       area.name,
       area.nameVi ?? '',
       area.slug.replace(/-/g, ' '),
       ...(translations ? Object.values(translations) : []),
       ...(Array.isArray(area.oldNames) ? area.oldNames : []),
-    ]);
+    ];
+    const aliases = expandAreaAliases(rawNameCandidates);
+    const rawNamesLower = Array.from(
+      new Set(
+        rawNameCandidates
+          .map((n) => n.normalize('NFC').toLowerCase().trim())
+          .filter(Boolean),
+      ),
+    );
 
     const entry: GazetteerAreaEntry = {
       id: area.id,
@@ -161,20 +191,42 @@ export function buildSearchEntityGazetteer(
       displayName,
       coords,
       aliases,
+      rawNamesLower,
     };
     areasById.set(area.id, entry);
     for (const alias of aliases) {
-      areaAliases.push({ alias, area: entry });
+      rawAreaAliases.push({ alias, area: entry });
     }
   }
 
-  areaAliases.sort((a, b) => b.alias.length - a.alias.length);
+  rawAreaAliases.sort((a, b) => b.alias.length - a.alias.length);
+  const areaAliases: CompiledAreaAlias[] = rawAreaAliases.map((entry) => ({
+    ...entry,
+    compiled: compilePhrase(entry.alias),
+  }));
 
   return {
     areaAliases,
     areasById,
-    categoryAliases: dedupeCategoryAliases(catAliases),
+    categoryAliases: dedupeCategoryAliases(catEntries),
   };
+}
+
+const DIACRITIC_CHECK_REGEX = /[đ\u0300-\u036f]/i;
+
+/**
+ * Ensures an accented input slice (e.g. "Huệ" in "Nguyễn Huệ") does not falsely match
+ * an area with a different tone ("Huế"), while unaccented ASCII input ("hue") still matches fuzzily.
+ */
+export function isToneCompatibleWithArea(
+  originalMatchedSlice: string,
+  area: GazetteerAreaEntry,
+): boolean {
+  const clean = originalMatchedSlice.normalize('NFC').toLowerCase().trim();
+  if (!clean || !DIACRITIC_CHECK_REGEX.test(clean.normalize('NFD'))) {
+    return true;
+  }
+  return area.rawNamesLower.some((raw) => raw.includes(clean));
 }
 
 export function resolveAreaFromGazetteer(
@@ -183,16 +235,34 @@ export function resolveAreaFromGazetteer(
   options: { exactOnly?: boolean } = {},
 ): GazetteerAreaEntry | null {
   if (!gazetteer || !name) return null;
-  const norm = normalizeSearchText(name);
+  const idx = buildNormalizedSpanIndex(name);
+  const norm = idx.norm.replace(/\s+/g, ' ').trim();
   if (!norm) return null;
 
   for (const { alias, area } of gazetteer.areaAliases) {
-    if (alias === norm) return area;
+    if (alias === norm && isToneCompatibleWithArea(name, area)) return area;
   }
   if (options.exactOnly) return null;
 
-  for (const { alias, area } of gazetteer.areaAliases) {
-    if (norm.includes(alias) || alias.includes(norm)) return area;
+  // Match contained areas strictly at token boundaries + tone compatibility ("Nguyễn Huệ" != "Huế").
+  for (const { alias, area, compiled } of gazetteer.areaAliases) {
+    if (!norm.includes(alias)) continue;
+    for (const m of idx.norm.matchAll(compiled.regex)) {
+      const matchIndex = m.index ?? 0;
+      const matchedStr = m[0];
+      const leadingDelim = !compiled.isCjk
+        ? matchedStr.match(/^[\s,.;:!?()|+\-]+/)
+        : null;
+      const normStart = matchIndex + (leadingDelim ? leadingDelim[0].length : 0);
+      const normEnd = matchIndex + matchedStr.length;
+      if (normEnd > normStart && normStart < idx.origStart.length) {
+        const origSlice = name.slice(
+          idx.origStart[normStart],
+          idx.origEnd[normEnd - 1],
+        );
+        if (isToneCompatibleWithArea(origSlice, area)) return area;
+      }
+    }
   }
   return null;
 }

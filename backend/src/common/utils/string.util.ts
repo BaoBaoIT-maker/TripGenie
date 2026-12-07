@@ -1,5 +1,5 @@
 /**
- * Vietnamese string normalization utility.
+ * Vietnamese string normalization & language-independent search intent utilities.
  * Extracted from OsmProvider for reuse across the codebase.
  */
 
@@ -31,82 +31,83 @@ const VIETNAM_BOUNDS = {
   MAX_LNG: 110,
 } as const;
 
-const ADDRESS_ACCENTED_HINTS = [
-  'phường',
-  'quận',
-  'huyện',
-  'xã',
-  'đường',
-  'phố',
-  'hẻm',
-  'ngõ',
-  'thành phố',
-  'tỉnh',
-] as const;
+const STREET_NUMBER_PATTERN = /^\d+[a-z]?(?:\/\d+)?\s+\S/i;
+const HYPHENATED_BLOCK_ADDRESS_PATTERN = /(?:^|\s)\d+-\d+(?:-\d+)?(?=$|\s|,)/;
+const MAX_ADDRESS_SEGMENT_WORDS = 6;
 
-const ADDRESS_ASCII_HINTS = [
-  'street',
-  'ward',
-  'district',
-  'avenue',
-  'road',
-  'boulevard',
-  'lane',
-  'alley',
-] as const;
+/**
+ * Parses decimal coordinate pairs (`lat, lng` or `lat lng`) inside Vietnam bounds.
+ */
+export function parseVietnamCoordinates(
+  query: string,
+): { lat: number; lng: number } | null {
+  const q = query.trim();
+  const m = q.match(/^(-?\d{1,2}\.?\d*)[,\s]+(-?\d{2,3}\.?\d*)$/);
+  if (!m) return null;
 
-const ADDRESS_DISTRICT_NUMBER_PATTERN = 'quan\\s+\\d+';
+  const lat = parseFloat(m[1]);
+  const lng = parseFloat(m[2]);
+  if (
+    lat >= VIETNAM_BOUNDS.MIN_LAT &&
+    lat <= VIETNAM_BOUNDS.MAX_LAT &&
+    lng >= VIETNAM_BOUNDS.MIN_LNG &&
+    lng <= VIETNAM_BOUNDS.MAX_LNG
+  ) {
+    return { lat, lng };
+  }
+  return null;
+}
 
-const escapeWordPattern = (word: string) =>
-  word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+/**
+ * Language-independent structural check for physical street addresses across any country.
+ * Avoids brittle per-language keyword regexes (e.g. "đường", "street", "rue", "通り"):
+ * - Matches leading street numbers ("123 Bạch Đằng", "221B Baker St") or block numbers ("1-2-3 Shibuya").
+ * - Optionally matches comma-separated hierarchical addresses ("duong bach dang, da nang", "Rue de Rivoli, Paris")
+ *   when callers already verified no place category was detected.
+ */
+export function hasStructuralAddressCue(
+  query: string,
+  options: { allowCommaHierarchy?: boolean } = {},
+): boolean {
+  const q = query.trim();
+  if (!q) return false;
 
-const ADDRESS_ACCENTED_HINT_PATTERN = new RegExp(
-  `(?:^|[\\s,.;:!?()]+)(${ADDRESS_ACCENTED_HINTS.map(escapeWordPattern).join('|')})(?=$|[\\s,.;:!?()]+)`,
-  'iu',
-);
+  const norm = normalizeVietnamese(q).replace(/đ/g, 'd');
+  if (
+    STREET_NUMBER_PATTERN.test(norm) ||
+    HYPHENATED_BLOCK_ADDRESS_PATTERN.test(norm)
+  ) {
+    return true;
+  }
 
-const ADDRESS_ASCII_HINT_PATTERN = new RegExp(
-  `(?:^|[\\s,.;:!?()]+)(${[ADDRESS_DISTRICT_NUMBER_PATTERN, ...ADDRESS_ASCII_HINTS.map(escapeWordPattern)].join('|')})(?=$|[\\s,.;:!?()]+)`,
-  'i',
-);
+  if (options.allowCommaHierarchy) {
+    const parts = q
+      .split(/[,，]/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (
+      parts.length >= 2 &&
+      parts.every((p) => p.split(/\s+/).length <= MAX_ADDRESS_SEGMENT_WORDS)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 /**
  * Classifies a search query into coordinates, address, or keyword intent.
  * Coordinates → reverse-geocode then nearby search.
  * Address     → forward-geocode then nearby search.
  * Keyword     → DB keyword search with NLP fallback.
- *
- * ponytail: regex heuristics — distinguishes exact accented Vietnamese admin nouns
- * (e.g. "quận" vs "quán", "phố" vs "phở") so category phrases never trip address geocoding.
- * Upgrade path: replace with an ML classifier if false-positive rate grows.
  */
 export function detectSearchIntent(query: string): SearchIntent {
-  const q = query.trim();
-
-  // Two decimal numbers separated by comma or whitespace, within Vietnam bounds
-  const m = q.match(/^(-?\d{1,2}\.?\d*)[,\s]+(-?\d{2,3}\.?\d*)$/);
-  if (m) {
-    const lat = parseFloat(m[1]);
-    const lng = parseFloat(m[2]);
-    if (
-      lat >= VIETNAM_BOUNDS.MIN_LAT &&
-      lat <= VIETNAM_BOUNDS.MAX_LAT &&
-      lng >= VIETNAM_BOUNDS.MIN_LNG &&
-      lng <= VIETNAM_BOUNDS.MAX_LNG
-    ) {
-      return 'coordinates';
-    }
+  if (parseVietnamCoordinates(query)) {
+    return 'coordinates';
   }
-
-  // Street-number addresses or unambiguous accented/ASCII administrative keywords
-  const norm = normalizeVietnamese(q).replace(/đ/g, 'd');
-  if (
-    /^\d+[a-z]?(?:\/\d+)?\s+\S/i.test(norm) ||
-    ADDRESS_ACCENTED_HINT_PATTERN.test(q) ||
-    ADDRESS_ASCII_HINT_PATTERN.test(norm)
-  ) {
+  if (hasStructuralAddressCue(query)) {
     return 'address';
   }
-
   return 'keyword';
 }

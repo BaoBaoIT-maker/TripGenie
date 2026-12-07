@@ -9,6 +9,7 @@ export interface PlaceRow {
   id: string;
   name: string;
   description?: string | null;
+  translations?: unknown;
   address: string;
   district?: string | null;
   city?: string | null;
@@ -24,11 +25,13 @@ export interface PlaceRow {
   category_id?: number | null;
   category_name?: string | null;
   category_name_vi?: string | null;
+  category_translations?: unknown;
   category_slug?: string | null;
   category_icon_url?: string | null;
   area_id?: number | null;
   area_name?: string | null;
   area_name_vi?: string | null;
+  area_translations?: unknown;
   area_slug?: string | null;
   primary_image?: string | null;
   distance_meters?: Numeric;
@@ -154,7 +157,7 @@ export interface IPlaceRepository {
   ): Promise<void>;
 
   /**
-   * Performs cosine similarity search using pgvector (<=> operator).
+   * Performs cosine similarity search using pgvector (<=> operator) with optional PostGIS spatial guard.
    */
   searchSemantic(
     vector: number[],
@@ -162,6 +165,7 @@ export interface IPlaceRepository {
     areaId?: number,
     minSimilarity?: number,
     categorySlugs?: string[],
+    spatial?: { lat: number; lng: number; radiusMeters: number },
   ): Promise<PlaceRow[]>;
 
   /**
@@ -170,5 +174,6 @@ export interface IPlaceRepository {
   findPlacesWithoutEmbedding(
     limit: number,
     areaId?: number,
+    placeIds?: string[],
   ): Promise<PlaceForEmbedding[]>;
 }

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PlacesController } from './places.controller';
 import { PlacesService } from './places.service';
 import { PlaceReviewsService } from './services/place-reviews.service';
+import { PlaceEnrichmentService } from './services/place-enrichment.service';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
 import { PlaceSortBy, SortOrder } from '../../common/enums/places.enum';
@@ -10,6 +11,7 @@ describe('PlacesController', () => {
   let controller: PlacesController;
   let service: jest.Mocked<PlacesService>;
   let reviewsService: jest.Mocked<PlaceReviewsService>;
+  let enrichmentService: jest.Mocked<PlaceEnrichmentService>;
 
   const mockPlaceItem = {
     id: 'a0000000-0000-0000-0000-000000000001',
@@ -62,6 +64,9 @@ describe('PlacesController', () => {
       updateReview: jest.fn(),
       deleteReview: jest.fn(),
     };
+    const mockEnrichmentService: Partial<jest.Mocked<PlaceEnrichmentService>> = {
+      enrichMissingTranslations: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PlacesController],
@@ -74,12 +79,17 @@ describe('PlacesController', () => {
           provide: PlaceReviewsService,
           useValue: mockReviewsService,
         },
+        {
+          provide: PlaceEnrichmentService,
+          useValue: mockEnrichmentService,
+        },
       ],
     }).compile();
 
     controller = module.get<PlacesController>(PlacesController);
     service = module.get(PlacesService);
     reviewsService = module.get(PlaceReviewsService);
+    enrichmentService = module.get(PlaceEnrichmentService);
   });
 
   it('should be defined', () => {
@@ -237,6 +247,21 @@ describe('PlacesController', () => {
 
       expect(service.syncEmbeddings).toHaveBeenCalledWith(dto);
       expect(result).toEqual(mockSyncResult);
+    });
+  });
+
+  describe('POST /places/enrich-translations', () => {
+    it('should delegate to placeEnrichmentService.enrichMissingTranslations', async () => {
+      const mockResult = { processed: 5, enriched: 5, skipped: 0, failed: 0 };
+      enrichmentService.enrichMissingTranslations.mockResolvedValue(mockResult);
+
+      const dto = { limit: 20, areaId: 5 };
+      const result = await controller.enrichTranslations(dto);
+
+      expect(enrichmentService.enrichMissingTranslations).toHaveBeenCalledWith(
+        dto,
+      );
+      expect(result).toEqual(mockResult);
     });
   });
 

@@ -384,11 +384,10 @@ describe('AdminService', () => {
         }
       });
 
-      it('should create place, normalize Vietnamese name, sync PostGIS location, and log audit', async () => {
+      it('should create place, sync PostGIS location, and log audit', async () => {
         const createdMock = {
           id: 'place-uuid-1',
           name: 'Đỉnh Bà Nà Hills',
-          nameNormalized: 'dinh ba na hills',
           latitude: 15.9977,
           longitude: 107.9881,
           status: PlaceStatus.ACTIVE,
@@ -432,7 +431,6 @@ describe('AdminService', () => {
           expect.objectContaining({
             data: expect.objectContaining({
               name: 'Đỉnh Bà Nà Hills',
-              nameNormalized: 'dinh ba na hills',
               imageCount: 1,
             }),
           }),

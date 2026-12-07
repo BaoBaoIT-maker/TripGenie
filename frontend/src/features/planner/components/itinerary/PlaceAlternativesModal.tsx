@@ -2,7 +2,14 @@
 
 import { useState } from 'react';
 import { AppModalPortal } from '@/components/common/AppModalPortal';
-import { useI18n } from '@/i18n';
+import {
+  getActivityCategoryLabel,
+  getActivityDisplayName,
+  getPlaceCategoryLabel,
+  getPlaceDisplayAddress,
+  getPlaceDisplayName,
+  useI18n,
+} from '@/i18n';
 import { useActivityAlternatives } from '../../hooks/use-itinerary-planner';
 import { ModalCopilotAssist } from './ModalCopilotAssist';
 import type { ItineraryActivity, AlternativePlaceItem } from '@/types/itinerary';
@@ -30,8 +37,11 @@ export default function PlaceAlternativesModal({
   isMemberOrOwner = false,
   onProposeAlternative,
 }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const currentPlaceDisplayName = activity
+    ? getActivityDisplayName(activity, locale)
+    : '';
 
   const destinationId = activity?.id || activity?.placeId || null;
   const { data: alternatives, isLoading, error } = useActivityAlternatives(
@@ -84,7 +94,7 @@ export default function PlaceAlternativesModal({
                 </h3>
                 <p className="text-[11px] text-slate-500 truncate mt-0.5">
                   {t('planner.alternatives.replacing')}{' '}
-                  <span className="font-semibold text-slate-700">{activity.placeName}</span>
+                  <span className="font-semibold text-slate-700">{currentPlaceDisplayName}</span>
                 </p>
               </div>
             </div>
@@ -129,7 +139,19 @@ export default function PlaceAlternativesModal({
             )}
 
             {!isLoading &&
-              alternatives?.map((alt) => (
+              alternatives?.map((alt) => {
+                const altName = getPlaceDisplayName(alt, locale);
+                const altAddress = getPlaceDisplayAddress(alt, locale);
+                const altCategory = getPlaceCategoryLabel(
+                  {
+                    categoryName: alt.categoryNameEn ?? undefined,
+                    categoryNameVi: alt.categoryName ?? undefined,
+                    categoryTranslations: alt.categoryTranslations,
+                    categoryLabel: alt.categoryName ?? undefined,
+                  },
+                  locale,
+                );
+                return (
                 <div
                   key={alt.id}
                   className="group p-3 rounded-xl border border-slate-200 hover:border-[#0194F3]/60 hover:bg-[#F5F9FF]/40 transition-colors flex items-center gap-3 bg-white"
@@ -140,7 +162,7 @@ export default function PlaceAlternativesModal({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={alt.imageUrl}
-                        alt={alt.name}
+                        alt={altName}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -157,7 +179,7 @@ export default function PlaceAlternativesModal({
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded bg-[#F0F7FF] text-[#0194F3] font-bold text-[10px]">
-                        {alt.categoryName}
+                        {altCategory}
                       </span>
                       {alt.ratingAvg > 0 && (
                         <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold text-[11px] tabular-nums">
@@ -173,12 +195,12 @@ export default function PlaceAlternativesModal({
                     </div>
 
                     <h4 className="text-xs font-bold text-[#10243A] truncate group-hover:text-[#0194F3] transition-colors">
-                      {alt.name}
+                      {altName}
                     </h4>
 
                     <p className="text-[11px] text-slate-500 truncate flex items-center gap-1">
                       <i className="fa-solid fa-location-dot text-[10px] text-slate-400 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{alt.address}</span>
+                      <span className="truncate">{altAddress}</span>
                     </p>
                   </div>
 
@@ -225,14 +247,15 @@ export default function PlaceAlternativesModal({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
           </div>
 
           {/* Shared Copilot Assist Footer */}
           <div className="p-4 border-t border-slate-100 bg-white shrink-0">
             <ModalCopilotAssist
               context="swap"
-              placeName={activity.placeName}
+              placeName={currentPlaceDisplayName}
               canEdit={canEdit}
               onAskCopilot={(prompt) => {
                 onClose();

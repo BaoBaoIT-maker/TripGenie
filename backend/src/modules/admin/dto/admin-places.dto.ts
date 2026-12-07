@@ -70,6 +70,13 @@ export class AdminCreatePlaceDto {
   @IsString()
   description?: string;
 
+  @IsOptional()
+  @IsObject()
+  translations?: Record<
+    string,
+    { name?: string; description?: string; address?: string }
+  > | null;
+
   @IsString()
   @IsNotEmpty()
   @MaxLength(ADMIN_CONSTANTS.VALIDATION.MAX_ADDRESS_LENGTH)
@@ -139,6 +146,13 @@ export class AdminUpdatePlaceDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  @IsOptional()
+  @IsObject()
+  translations?: Record<
+    string,
+    { name?: string; description?: string; address?: string }
+  > | null;
 
   @IsOptional()
   @IsString()

@@ -11,7 +11,8 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '@/database/prisma.service';
 import { AuthenticatedUser } from '@/common/types';
-import { normalizeVietnamese } from '@/common/utils/string.util';
+import { findPlaceIdsBySearchNames } from '@/common/utils/place-search-sql.util';
+import { parsePlaceTranslations } from '@/common/i18n/locale.util';
 import { AdminRequestMeta } from '../dto/admin-users.dto';
 import {
   AdminCreatePlaceDto,
@@ -32,12 +33,6 @@ export class AdminPlacesService {
     private readonly prisma: PrismaService,
     private readonly adminService: AdminService,
   ) {}
-
-  private normalizePlaceName(name: string): string {
-    return normalizeVietnamese(name)
-      .replace(/đ/g, 'd')
-      .replace(/\s+/g, ' ');
-  }
 
   private async validatePlaceReferencesAndBounds(
     tx: Prisma.TransactionClient,
@@ -121,11 +116,17 @@ export class AdminPlacesService {
     if (query.search) {
       const term = query.search.trim();
       if (term.length > 0) {
-        const normalizedTerm = this.normalizePlaceName(term);
+        const matchedSearchIds = await findPlaceIdsBySearchNames(this.prisma, {
+          anyTerms: [term],
+          includeDeleted: Boolean(query.includeDeleted),
+          onlyActive: false,
+        });
         where.OR = [
           { name: { contains: term, mode: 'insensitive' } },
-          { nameNormalized: { contains: normalizedTerm, mode: 'insensitive' } },
           { address: { contains: term, mode: 'insensitive' } },
+          ...(matchedSearchIds.length > 0
+            ? [{ id: { in: matchedSearchIds } }]
+            : []),
         ];
       }
     }
@@ -177,14 +178,15 @@ export class AdminPlacesService {
       });
 
       const trimmedName = dto.name.trim();
-      const nameNormalized = this.normalizePlaceName(trimmedName);
       const imageUrls = dto.imageUrls?.filter((u) => u.trim().length > 0) ?? [];
 
       const place = await tx.place.create({
         data: {
           name: trimmedName,
-          nameNormalized,
           description: dto.description?.trim() ?? null,
+          translations:
+            (parsePlaceTranslations(dto.translations) as unknown as Prisma.InputJsonValue) ??
+            Prisma.DbNull,
           address: dto.address.trim(),
           latitude: dto.latitude,
           longitude: dto.longitude,
@@ -277,12 +279,16 @@ export class AdminPlacesService {
       const updateData: Prisma.PlaceUncheckedUpdateInput = {};
 
       if (dto.name !== undefined) {
-        const trimmedName = dto.name.trim();
-        updateData.name = trimmedName;
-        updateData.nameNormalized = this.normalizePlaceName(trimmedName);
+        updateData.name = dto.name.trim();
       }
       if (dto.description !== undefined) {
         updateData.description = dto.description?.trim() ?? null;
+      }
+      if (dto.translations !== undefined) {
+        const sanitizedTranslations = parsePlaceTranslations(dto.translations);
+        updateData.translations = sanitizedTranslations
+          ? (sanitizedTranslations as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull;
       }
       if (dto.address !== undefined) {
         updateData.address = dto.address.trim();

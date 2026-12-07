@@ -10,6 +10,8 @@ import { BudgetLevel, Prisma } from '@prisma/client';
 import {
   AppLocale,
   DEFAULT_LOCALE,
+  parsePlaceTranslations,
+  parseTranslationsMap,
 } from '../../../common/i18n/locale.util';
 import { t } from '../../../common/i18n/t.util';
 import {
@@ -36,6 +38,10 @@ import {
   isLodgingCategory,
   isNonTouristicNoise,
 } from '../../../common/utils/brand-key.util';
+import {
+  findPlaceIdsBySearchNames,
+  toFoldedAscii,
+} from '../../../common/utils/place-search-sql.util';
 
 interface BoundingBox {
   minLat: number;
@@ -195,6 +201,9 @@ export class CopilotToolsService {
       return {
         id: p.id,
         name: p.name,
+        translations: parsePlaceTranslations(
+          (p as { translations?: unknown }).translations,
+        ),
         address: p.address,
         latitude: p.latitude,
         longitude: p.longitude,
@@ -205,6 +214,10 @@ export class CopilotToolsService {
         priceLevel: p.priceLevel ? String(p.priceLevel) : null,
         imageUrl: p.images[0]?.imageUrl ?? null,
         categoryName: p.category?.nameVi ?? p.category?.name ?? 'Địa điểm',
+        categoryNameEn: p.category?.name ?? null,
+        categoryTranslations: parseTranslationsMap(
+          (p.category as { translations?: unknown } | null)?.translations,
+        ),
         distanceKm: Math.round(dist * 10) / 10,
       };
     });
@@ -509,11 +522,7 @@ export class CopilotToolsService {
       throw new NotFoundException('Không tìm thấy địa điểm thay thế.');
     }
 
-    await this.persistActivitySwap(
-      activityId,
-      newPlace,
-      `Đã đổi từ ${activity.place.name} sang ${newPlace.name}.`,
-    );
+    await this.persistActivitySwap(activityId, newPlace);
   }
 
   /**
@@ -527,7 +536,13 @@ export class CopilotToolsService {
   ): Promise<{ name: string; lat: number; lng: number } | null> {
     const raw = nearPlaceName.trim();
     if (!raw) return null;
-    const norm = normalizeVietnamese(raw);
+    const norm = toFoldedAscii(raw);
+
+    const anchorIds = await findPlaceIdsBySearchNames(this.prisma, {
+      anyTerms: [raw],
+      bbox: tripBbox,
+      limit: COPILOT_CONSTANTS.ANCHOR_CANDIDATES_LIMIT,
+    });
 
     const placeCandidates = await this.prisma.place.findMany({
       where: {
@@ -537,12 +552,11 @@ export class CopilotToolsService {
         longitude: { gte: tripBbox.minLng, lte: tripBbox.maxLng },
         OR: [
           { name: { contains: raw, mode: 'insensitive' } },
-          { nameNormalized: { contains: norm, mode: 'insensitive' } },
+          ...(anchorIds.length > 0 ? [{ id: { in: anchorIds } }] : []),
         ],
       },
       select: {
         name: true,
-        nameNormalized: true,
         latitude: true,
         longitude: true,
         reviewCount: true,
@@ -553,9 +567,7 @@ export class CopilotToolsService {
 
     if (placeCandidates.length > 0) {
       const exactMatch = placeCandidates.find(
-        (c) =>
-          normalizeVietnamese(c.name) === norm ||
-          normalizeVietnamese(c.nameNormalized || '') === norm,
+        (c) => toFoldedAscii(c.name) === norm,
       );
       const chosen = exactMatch ?? placeCandidates[0];
       if (
@@ -746,27 +758,31 @@ export class CopilotToolsService {
           terms.normPhrase.includes(kw),
         ));
 
+    const scanLimit = Math.max(
+      limit * COPILOT_CONSTANTS.SEARCH_SCAN_MULTIPLIER,
+      ITINERARY_PLANNING_CONFIG.LIMITS.CANDIDATE_MIN,
+    );
+    const matchedSearchIds = terms.corePhrase
+      ? await findPlaceIdsBySearchNames(this.prisma, {
+          anyTerms: [terms.corePhrase, ...terms.keywords],
+          bbox: searchBbox,
+          excludeIds: existingPlaceIds,
+          limit: scanLimit,
+        })
+      : [];
+
     const keywordClauses: Prisma.PlaceWhereInput[] = terms.corePhrase
       ? [
           { name: { contains: terms.corePhrase, mode: 'insensitive' } },
-          {
-            nameNormalized: {
-              contains: terms.normPhrase,
-              mode: 'insensitive',
-            },
-          },
           { description: { contains: terms.corePhrase, mode: 'insensitive' } },
           { tags: { has: terms.corePhrase.toLowerCase() } },
+          ...(matchedSearchIds.length > 0
+            ? [{ id: { in: matchedSearchIds } }]
+            : []),
           ...terms.keywords.flatMap((kw, idx) => {
             const nk = terms.normKeywords[idx] || kw;
             return [
               { name: { contains: kw, mode: 'insensitive' as const } },
-              {
-                nameNormalized: {
-                  contains: nk,
-                  mode: 'insensitive' as const,
-                },
-              },
               { description: { contains: kw, mode: 'insensitive' as const } },
               { tags: { has: nk } },
             ];
@@ -774,10 +790,6 @@ export class CopilotToolsService {
         ]
       : [];
 
-    const scanLimit = Math.max(
-      limit * COPILOT_CONSTANTS.SEARCH_SCAN_MULTIPLIER,
-      ITINERARY_PLANNING_CONFIG.LIMITS.CANDIDATE_MIN,
-    );
     // ponytail: Pre-scans top `scanLimit` places ordered by reviewCount inside searchBbox before
     // in-RAM keyword/distance ranking (ceiling: low-review niche places outside top scanLimit);
     // upgrade path: Postgres pg_trgm / PostGIS index if per-city POI count exceeds tens of thousands.
@@ -800,7 +812,7 @@ export class CopilotToolsService {
       take: scanLimit,
     });
 
-    const normalizedAnchorName = anchor ? normalizeVietnamese(anchor.name) : '';
+    const normalizedAnchorName = anchor ? toFoldedAscii(anchor.name) : '';
 
     const scoredCandidates = rawPlaces
       .filter(
@@ -813,7 +825,7 @@ export class CopilotToolsService {
           terms.normKeywords.length === 0
             ? 0
             : (() => {
-                const haystack = `${normalizeVietnamese(place.nameNormalized || place.name)} ${normalizeVietnamese(place.description || '')} ${(place.tags || []).join(' ')}`;
+                const haystack = `${toFoldedAscii(place.name)} ${toFoldedAscii(place.description || '')} ${(place.tags || []).join(' ')}`;
                 return terms.normKeywords.filter((nk) =>
                   haystack.includes(nk),
                 ).length;
@@ -940,11 +952,7 @@ export class CopilotToolsService {
       });
       if (target && newPlace) {
         if (!dryRun) {
-          await this.persistActivitySwap(
-            target.id,
-            newPlace,
-            `Đã đổi sang ${newPlace.name} theo yêu cầu: "${query}".`,
-          );
+          await this.persistActivitySwap(target.id, newPlace);
         }
         return {
           toolName: COPILOT_TOOL_NAMES.SWAP_ACTIVITY,
@@ -1043,11 +1051,7 @@ export class CopilotToolsService {
       };
     }
 
-    await this.persistActivitySwap(
-      target.id,
-      newPlace,
-      `Đã đổi sang ${newPlace.name} theo yêu cầu: "${query}".`,
-    );
+    await this.persistActivitySwap(target.id, newPlace);
 
     return {
       toolName: COPILOT_TOOL_NAMES.SWAP_ACTIVITY,
@@ -1189,11 +1193,7 @@ export class CopilotToolsService {
       };
     }
 
-    const resolvedNotes =
-      notes?.trim() ||
-      (query
-        ? `Được thêm vào ngày ${dayNumber}${isRevisit ? ' (ghé lại)' : ''}: ${query}`
-        : null);
+    const resolvedNotes = notes?.trim() || null;
 
     await this.prisma.$transaction((tx) =>
       this.insertActivityRowTx(tx, {
@@ -1400,7 +1400,6 @@ export class CopilotToolsService {
         startTime: parseTimeOfDay(movedStartStr),
         endTime: parseTimeOfDay(movedEndStr),
         estimatedDurationMinutes: movedDuration,
-        notes: `Đã dời từ ngày ${fromDay} sang ngày ${toDay} (${movedStartStr} - ${movedEndStr}).`,
       },
     });
 
@@ -1614,8 +1613,8 @@ export class CopilotToolsService {
 
   /**
    * Shared place resolution pipeline used by both `swapActivity` and `addActivity`:
-   * 1. Exact/core phrase match (accented `name` + unaccented `nameNormalized`, address, tags, category)
-   * 2. Multi-keyword `AND` match on `name` or `nameNormalized`
+   * 1. Exact/core phrase match (accented `name` + multilingual folded `place_search_names`, address, tags, category)
+   * 2. Multi-keyword `AND` match on `name` or multilingual folded `place_search_names`
    * 3. Relevance-scored `OR` match with category affinity guard
    * 4. Category fallback within Bounding Box (never pollutes master `places` table with fake random records)
    */
@@ -1647,14 +1646,22 @@ export class CopilotToolsService {
       longitude: { gte: bbox.minLng, lte: bbox.maxLng },
     };
 
-    // Stage 1: Phrase match (accented name, unaccented nameNormalized, address, tags, category)
+    // Stage 1: Phrase match (accented name, multilingual folded expression, address, tags, category)
+    const phraseMatchIds = await findPlaceIdsBySearchNames(this.prisma, {
+      anyTerms: [corePhrase],
+      bbox,
+      excludeIds: existingPlaceIds,
+      limit: 20,
+    });
     const phraseCandidates = await this.prisma.place.findMany({
       where: {
         ...baseWhere,
         OR: [
           { name: { contains: searchQuery, mode: 'insensitive' } },
           { name: { contains: corePhrase, mode: 'insensitive' } },
-          { nameNormalized: { contains: normPhrase, mode: 'insensitive' } },
+          ...(phraseMatchIds.length > 0
+            ? [{ id: { in: phraseMatchIds } }]
+            : []),
           { address: { contains: corePhrase, mode: 'insensitive' } },
           { tags: { has: corePhrase.toLowerCase() } },
           { category: { name: { contains: corePhrase, mode: 'insensitive' } } },
@@ -1669,8 +1676,14 @@ export class CopilotToolsService {
     });
     if (phraseCandidates[0]) return phraseCandidates[0];
 
-    // Stage 2: Strict multi-keyword AND match (supports both accented and unaccented input)
+    // Stage 2: Strict multi-keyword AND match (supports both accented and folded multilingual names)
     if (keywords.length > 0) {
+      const andMatchIds = await findPlaceIdsBySearchNames(this.prisma, {
+        allTerms: keywords,
+        bbox,
+        excludeIds: existingPlaceIds,
+        limit: 20,
+      });
       const andCandidates = await this.prisma.place.findMany({
         where: {
           ...baseWhere,
@@ -1680,11 +1693,9 @@ export class CopilotToolsService {
                 name: { contains: k, mode: 'insensitive' },
               })),
             },
-            {
-              AND: normKeywords.map((nk) => ({
-                nameNormalized: { contains: nk, mode: 'insensitive' },
-              })),
-            },
+            ...(andMatchIds.length > 0
+              ? [{ id: { in: andMatchIds } }]
+              : []),
           ],
         },
         include: { category: true },
@@ -1695,6 +1706,12 @@ export class CopilotToolsService {
 
       // Stage 3: Relevance-scored OR match with category affinity guard
       // ponytail: In-memory scoring over top 20 bbox candidates (ceiling: 20 rows; upgrade path: Postgres pg_trgm similarity index if bbox pool exceeds 10k places).
+      const orMatchIds = await findPlaceIdsBySearchNames(this.prisma, {
+        anyTerms: keywords,
+        bbox,
+        excludeIds: existingPlaceIds,
+        limit: COPILOT_CONSTANTS.CANDIDATE_POOL_SIZE,
+      });
       const orPool = await this.prisma.place.findMany({
         where: {
           ...baseWhere,
@@ -1702,9 +1719,7 @@ export class CopilotToolsService {
             ...keywords.map((k) => ({
               name: { contains: k, mode: 'insensitive' as const },
             })),
-            ...normKeywords.map((nk) => ({
-              nameNormalized: { contains: nk, mode: 'insensitive' as const },
-            })),
+            ...(orMatchIds.length > 0 ? [{ id: { in: orMatchIds } }] : []),
           ],
         },
         include: { category: true },
@@ -1714,9 +1729,7 @@ export class CopilotToolsService {
 
       const scored = orPool
         .map((candidate) => {
-          const normCandidateName = normalizeVietnamese(
-            candidate.nameNormalized || candidate.name,
-          );
+          const normCandidateName = toFoldedAscii(candidate.name);
           const matchedCount = normKeywords.filter((nk) =>
             normCandidateName.includes(nk),
           ).length;
@@ -1746,6 +1759,11 @@ export class CopilotToolsService {
 
     // Stage 4: Allow revisiting an already-scheduled place in DB when adding
     if (allowRevisitExisting) {
+      const revisitIds = await findPlaceIdsBySearchNames(this.prisma, {
+        anyTerms: [corePhrase],
+        bbox,
+        limit: 10,
+      });
       const existingMatch = await this.prisma.place.findFirst({
         where: {
           deletedAt: null,
@@ -1754,7 +1772,7 @@ export class CopilotToolsService {
           longitude: { gte: bbox.minLng, lte: bbox.maxLng },
           OR: [
             { name: { contains: corePhrase, mode: 'insensitive' } },
-            { nameNormalized: { contains: normPhrase, mode: 'insensitive' } },
+            ...(revisitIds.length > 0 ? [{ id: { in: revisitIds } }] : []),
             { address: { contains: corePhrase, mode: 'insensitive' } },
           ],
         },
@@ -1890,7 +1908,7 @@ export class CopilotToolsService {
       priceRange?: unknown;
       priceLevel?: string | null;
     },
-    notes: string,
+    notes?: string | null,
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
     const { cost: newEstimatedCost } = calculatePlaceEstimatedCost({
@@ -1905,7 +1923,7 @@ export class CopilotToolsService {
       data: {
         placeId: newPlace.id,
         estimatedCost: new Prisma.Decimal(newEstimatedCost),
-        notes,
+        ...(notes !== undefined ? { notes: notes?.trim() || null } : {}),
       },
     });
   }

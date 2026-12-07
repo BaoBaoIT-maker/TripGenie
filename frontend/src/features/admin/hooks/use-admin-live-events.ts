@@ -19,6 +19,7 @@ export type AdminLiveEventType =
 interface AdminLiveEvent {
   type: AdminLiveEventType;
   payload?: {
+    jobId?: string;
     placeName?: string;
     postTitle?: string;
   };
@@ -47,6 +48,15 @@ export function useAdminLiveEvents(enabled: boolean) {
         if (!liveEvent?.type) return;
 
         switch (liveEvent.type) {
+          case ADMIN_LIVE_EVENT_TYPES.CRAWLER_JOB_UPDATED: {
+            void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobsPrefix });
+            void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerCandidatesPrefix });
+            if (liveEvent.payload?.jobId) {
+              void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobDetail(liveEvent.payload.jobId) });
+              void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobLogs(liveEvent.payload.jobId) });
+            }
+            break;
+          }
           case ADMIN_LIVE_EVENT_TYPES.PLACE_PHOTO_SUBMITTED: {
             void queryClient.invalidateQueries({
               queryKey: ADMIN_QUERY_KEYS.placePhotosPrefix,

@@ -121,17 +121,106 @@ export function pickLocalizedName(
   return entity.nameVi?.trim() || entity.name?.trim() || fallback;
 }
 
+export interface LocalizedPlaceLike {
+  name: string;
+  address?: string | null;
+  translations?: Record<
+    string,
+    { name?: string; description?: string; address?: string }
+  > | null;
+}
+
+export function getPlaceDisplayName(
+  place: LocalizedPlaceLike,
+  locale: Locale,
+): string {
+  const exact = place.translations?.[locale]?.name?.trim();
+  if (exact) return exact;
+  if (locale !== 'vi') {
+    const enFallback = place.translations?.en?.name?.trim();
+    if (enFallback) return enFallback;
+  }
+  return place.name;
+}
+
+export function getPlaceDisplayAddress(
+  place: LocalizedPlaceLike,
+  locale: Locale,
+): string {
+  const exact = place.translations?.[locale]?.address?.trim();
+  if (exact) return exact;
+  if (locale !== 'vi') {
+    const enFallback = place.translations?.en?.address?.trim();
+    if (enFallback) return enFallback;
+  }
+  return place.address?.trim() || '';
+}
+
+export interface LocalizedActivityLike {
+  placeName: string;
+  address?: string | null;
+  placeTranslations?: LocalizedPlaceLike['translations'];
+  categoryName?: string | null;
+  categoryNameEn?: string | null;
+  categoryTranslations?: Record<string, string> | null;
+}
+
+export function getActivityDisplayName(
+  activity: LocalizedActivityLike,
+  locale: Locale,
+): string {
+  return getPlaceDisplayName(
+    { name: activity.placeName, translations: activity.placeTranslations },
+    locale,
+  );
+}
+
+export function getActivityDisplayAddress(
+  activity: LocalizedActivityLike,
+  locale: Locale,
+): string {
+  return getPlaceDisplayAddress(
+    {
+      name: activity.placeName,
+      address: activity.address,
+      translations: activity.placeTranslations,
+    },
+    locale,
+  );
+}
+
+export function getActivityCategoryLabel(
+  activity: LocalizedActivityLike,
+  locale: Locale,
+  fallback?: string,
+): string {
+  return getPlaceCategoryLabel(
+    {
+      categoryName: activity.categoryNameEn ?? undefined,
+      categoryNameVi: activity.categoryName ?? undefined,
+      categoryTranslations: activity.categoryTranslations,
+      categoryLabel: fallback || activity.categoryName || undefined,
+    },
+    locale,
+  );
+}
+
 export function getPlaceCategoryLabel(
   place: {
     categoryName?: string;
     categoryNameVi?: string | null;
+    categoryTranslations?: Record<string, string> | null;
     categoryLabel?: string;
   },
   locale: Locale,
 ): string {
   const fallback = place.categoryLabel || getMessages(locale).place.categoryFallback;
   return pickLocalizedName(
-    { name: place.categoryName, nameVi: place.categoryNameVi },
+    {
+      name: place.categoryName,
+      nameVi: place.categoryNameVi,
+      translations: place.categoryTranslations,
+    },
     locale,
     fallback,
   );
@@ -141,12 +230,17 @@ export function getPlaceCityLabel(
   place: {
     areaName?: string;
     areaNameVi?: string | null;
+    areaTranslations?: Record<string, string> | null;
     city?: string | null;
   },
   locale: Locale,
 ): string {
   return pickLocalizedName(
-    { name: place.areaName, nameVi: place.areaNameVi },
+    {
+      name: place.areaName,
+      nameVi: place.areaNameVi,
+      translations: place.areaTranslations,
+    },
     locale,
     place.city || '',
   );
@@ -191,17 +285,32 @@ export function getPlaceDescription(
   place: {
     name: string;
     description?: string | null;
+    translations?: Record<
+      string,
+      { name?: string; description?: string; address?: string }
+    > | null;
     address?: string | null;
     city?: string | null;
     categoryName?: string;
     categoryNameVi?: string | null;
+    categoryTranslations?: Record<string, string> | null;
     categoryLabel?: string;
     areaName?: string;
     areaNameVi?: string | null;
+    areaTranslations?: Record<string, string> | null;
     attributes?: { descriptionEn?: string } | null;
   },
   locale: Locale,
 ): string {
+  const exactDesc = place.translations?.[locale]?.description?.trim();
+  if (exactDesc) {
+    return exactDesc;
+  }
+  if (locale !== 'vi') {
+    const enTransDesc = place.translations?.en?.description?.trim();
+    if (enTransDesc) return enTransDesc;
+  }
+
   const enDesc =
     typeof place.attributes?.descriptionEn === 'string'
       ? place.attributes.descriptionEn.trim()
@@ -216,9 +325,10 @@ export function getPlaceDescription(
   }
 
   const category = getPlaceCategoryLabel(place, locale);
-  const address = place.address?.trim() || getPlaceCityLabel(place, locale) || 'Vietnam';
+  const address =
+    getPlaceDisplayAddress(place, locale) || getPlaceCityLabel(place, locale) || 'Vietnam';
   return translate(locale, 'place.descriptionFallback', {
-    name: place.name,
+    name: getPlaceDisplayName(place, locale),
     category,
     address,
   });

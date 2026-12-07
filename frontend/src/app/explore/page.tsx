@@ -47,7 +47,7 @@ import {
 } from "@/services/place.service";
 import { Place } from "@/types/place";
 import { DiscoveryPlace, RadiusKm, MAP_RADIUS_OPTIONS } from "@/features/map/types";
-import { findMatchingTravelArea, parseSearchIntent } from "@/features/map/lib/search-intent";
+import { findMatchingTravelArea, parseSearchIntent, snapToRadiusKm } from "@/features/map/lib/search-intent";
 import { SUPER_CATEGORIES, type SuperCategory } from "@/config/categories";
 import { DEFAULT_MAP_CENTER } from "@/features/map/map-config";
 import { useGeolocation } from "@/features/map/hooks/use-geolocation";
@@ -57,6 +57,7 @@ import {
   formatNumber,
   getPlaceCategoryLabel,
   getPlaceCityLabel,
+  getPlaceDisplayName,
   getPlaceOpenStatusText,
   pickLocalizedName,
 } from "@/i18n";
@@ -442,6 +443,7 @@ function ExploreContent() {
   // Dynamic travel areas from backend
   const [travelAreas, setTravelAreas] = useState<BackendTravelAreaItem[]>([]);
   const [, startTransition] = useTransition();
+  const lastAppliedSyncKeyRef = useRef<string>("");
 
   // Adjust state during render when URL params change (official React pattern avoiding effect cascades)
   const [prevSelectedParam, setPrevSelectedParam] = useState(initialSelectedId);
@@ -661,6 +663,27 @@ function ExploreContent() {
       setIsFallbackResult(Boolean(res.isFallback));
       setQueryAnalysis(res.queryAnalysis ?? null);
 
+      if (res.appliedFilters) {
+        const syncKey = `${keyword.trim()}::${res.appliedFilters.areaId ?? ""}::${res.appliedFilters.radiusMeters ?? ""}`;
+        if (lastAppliedSyncKeyRef.current !== syncKey) {
+          lastAppliedSyncKeyRef.current = syncKey;
+          if (
+            res.appliedFilters.areaId !== undefined &&
+            !useGpsSearch &&
+            !pinNearbyCenter &&
+            res.appliedFilters.areaId !== selectedAreaId
+          ) {
+            setSelectedAreaId(res.appliedFilters.areaId);
+          }
+          if (res.appliedFilters.radiusMeters !== undefined) {
+            const snapped = snapToRadiusKm(res.appliedFilters.radiusMeters / 1000);
+            if (snapped !== radiusKm) {
+              setRadiusKm(snapped);
+            }
+          }
+        }
+      }
+
       let items = res.places;
 
       // If initialSelectedId is present and not yet in items, fetch it directly and prepend
@@ -746,7 +769,7 @@ function ExploreContent() {
     return places.map((p) => ({
       id: p.id,
       slug: p.slug,
-      name: p.name,
+      name: getPlaceDisplayName(p, locale),
       category: p.category,
       categoryLabel: getPlaceCategoryLabel(p, locale),
       areaSlug: p.city || "vietnam",

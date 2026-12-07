@@ -7,6 +7,7 @@ import {
   PlaceCategory,
   PlaceReviewMutationResponse,
   PlaceReviewsResponse,
+  PlaceTranslationFields,
   QueryPlaceReviewsParams,
   UpdatePlaceReviewPayload,
 } from "@/types/place";
@@ -83,6 +84,12 @@ export interface SearchQueryAnalysis {
   alternativeIntents: AlternativeSearchIntent[];
 }
 
+export interface AppliedSearchFilters {
+  areaId?: number;
+  radiusMeters?: number;
+  isNearbyIntent?: boolean;
+}
+
 export interface PaginatedPlacesResult {
   places: Place[];
   total: number;
@@ -93,6 +100,7 @@ export interface PaginatedPlacesResult {
   isFallback?: boolean;
   categoryCounts?: Record<string, number>;
   queryAnalysis?: SearchQueryAnalysis;
+  appliedFilters?: AppliedSearchFilters;
 }
 
 
@@ -165,6 +173,7 @@ export interface BackendPlaceItem {
   id: string;
   name: string;
   description?: string | null;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address?: string | null;
   district?: string | null;
   city?: string | null;
@@ -194,6 +203,7 @@ export interface BackendPlaceItem {
     id?: number;
     name?: string;
     nameVi?: string | null;
+    translations?: Record<string, string> | null;
     slug?: string;
     iconUrl?: string | null;
   } | null;
@@ -201,6 +211,7 @@ export interface BackendPlaceItem {
     id?: number;
     name?: string;
     nameVi?: string | null;
+    translations?: Record<string, string> | null;
     slug?: string;
   } | null;
   similarityScore?: number | null;
@@ -280,15 +291,21 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
       ? dto.description.slice(0, 110) + (dto.description.length > 110 ? "..." : "")
       : undefined,
     description: dto.description?.trim() || "",
+    translations:
+      dto.translations && typeof dto.translations === "object"
+        ? dto.translations
+        : null,
     category: catMapping.category,
     categorySlug: dto.category?.slug || undefined,
     categoryLabel: dto.category?.nameVi || dto.category?.name || catMapping.label,
     categoryName: dto.category?.name || undefined,
     categoryNameVi: dto.category?.nameVi ?? null,
+    categoryTranslations: dto.category?.translations ?? null,
     areaId: typeof dto.area?.id === "number" ? dto.area.id : undefined,
     areaSlug: dto.area?.slug || undefined,
     areaName: dto.area?.name || undefined,
     areaNameVi: dto.area?.nameVi ?? null,
+    areaTranslations: dto.area?.translations ?? null,
     address: dto.address || city,
     city,
     latitude: Number(dto.latitude) || DEFAULT_MAP_CENTER.latitude,
@@ -377,6 +394,7 @@ export const placeService = {
         isFallback?: boolean;
         categoryCounts?: Record<string, number>;
         queryAnalysis?: SearchQueryAnalysis;
+        appliedFilters?: AppliedSearchFilters;
       }>(`/places/search?${cacheKey}`);
 
       const rawItems = Array.isArray(payload.items) ? payload.items : [];
@@ -401,6 +419,7 @@ export const placeService = {
         isFallback: payload.isFallback,
         categoryCounts: payload.categoryCounts,
         queryAnalysis: payload.queryAnalysis,
+        appliedFilters: payload.appliedFilters,
       };
 
       SEARCH_CACHE.set(cacheKey, { data: result, timestamp: Date.now() });

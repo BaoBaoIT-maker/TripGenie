@@ -99,3 +99,35 @@ export function resolveLocalizedText(
   }
   return fallback;
 }
+
+export interface PlaceTranslationFields {
+  name?: string;
+  description?: string;
+  address?: string;
+}
+
+/** Sanitizes a place's localized `{ [locale]: { name?, description?, address? } }` JSONB map. */
+export function parsePlaceTranslations(
+  raw: unknown,
+): Record<string, PlaceTranslationFields> | null {
+  if (!isPlainRecord(raw)) return null;
+  const result: Record<string, PlaceTranslationFields> = {};
+  for (const [localeKey, entry] of Object.entries(raw)) {
+    const loc = localeKey.trim();
+    if (!loc || !isPlainRecord(entry)) continue;
+    const fields: PlaceTranslationFields = {};
+    if (typeof entry.name === 'string' && entry.name.trim()) {
+      fields.name = entry.name.trim();
+    }
+    if (typeof entry.description === 'string' && entry.description.trim()) {
+      fields.description = entry.description.trim();
+    }
+    if (typeof entry.address === 'string' && entry.address.trim()) {
+      fields.address = entry.address.trim();
+    }
+    if (Object.keys(fields).length > 0) {
+      result[loc] = fields;
+    }
+  }
+  return Object.keys(result).length > 0 ? result : null;
+}

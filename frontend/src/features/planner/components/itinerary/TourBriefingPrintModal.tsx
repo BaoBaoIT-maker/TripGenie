@@ -429,14 +429,9 @@ function TourBriefingPrintModalBody({
                       key={day.dayNumber}
                       className="p-2 rounded-lg bg-slate-50/70 border border-slate-100 flex items-center justify-between text-[11px]"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#0194F3] tabular-nums">
-                          {t('planner.common.day', { n: day.dayNumber })}
-                        </span>
-                        <span className="text-slate-600 truncate max-w-[280px]">
-                          {day.theme || t('planner.briefing.dayThemeFallback')}
-                        </span>
-                      </div>
+                      <span className="font-bold text-[#0194F3] tabular-nums">
+                        {t('planner.common.day', { n: day.dayNumber })}
+                      </span>
                       <span className="text-slate-400 font-medium tabular-nums shrink-0">
                         {t('planner.common.stopsShort', { count: day.activities?.length || 0 })}
                       </span>

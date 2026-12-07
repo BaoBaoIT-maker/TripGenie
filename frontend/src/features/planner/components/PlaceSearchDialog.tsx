@@ -14,7 +14,7 @@ interface PlaceSearchDialogProps {
   onOpenChange: (open: boolean) => void;
   onSelectPlace: (place: Place) => void | Promise<void>;
   mode?: PlaceSearchMode;
-  days?: Array<{ dayNumber: number; theme?: string | null }>;
+  days?: Array<{ dayNumber: number }>;
   selectedDayNumber?: number;
   onChangeDayNumber?: (day: number) => void;
   targetStopName?: string;

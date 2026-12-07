@@ -548,7 +548,6 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
         .mockResolvedValueOnce([
           {
             name: 'Cầu Rồng',
-            nameNormalized: 'cau rong',
             latitude: 16.061,
             longitude: 108.227,
             reviewCount: 5000,

@@ -61,10 +61,7 @@
   "planner": {
     "fallback": {
       "title": "{days}-Day {dest} Discovery Trip",
-      "description": "An optimized {days}-day itinerary covering top highlights in {dest}.",
-      "dayTheme": "Discover {dest} Highlights — Day {day}",
-      "emptyDayTheme": "Explore {dest} — Day {day}",
-      "activityNote": "Visit & enjoy {placeName}"
+      "description": "An optimized {days}-day itinerary covering top highlights in {dest}."
     }
   },
   "weather": {

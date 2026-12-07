@@ -56,12 +56,19 @@ export interface PlaceAttributes {
   [key: string]: unknown;
 }
 
+export interface PlaceTranslationFields {
+  name?: string;
+  description?: string;
+  address?: string;
+}
+
 export interface Place {
   id: string;
   slug: string;
   name: string;
   tagline?: string;
   description: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   whyGo?: string[];
   tips?: string[];
   suggestedDuration?: string;
@@ -70,10 +77,12 @@ export interface Place {
   categoryLabel: string;
   categoryName?: string;
   categoryNameVi?: string | null;
+  categoryTranslations?: Record<string, string> | null;
   areaId?: number;
   areaSlug?: string;
   areaName?: string;
   areaNameVi?: string | null;
+  areaTranslations?: Record<string, string> | null;
   address: string;
   city: string;
   latitude: number;

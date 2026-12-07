@@ -298,7 +298,7 @@ async function runCheck() {
     console.log(`  Days Count: ${result.days.length}`);
     for (const d of result.days) {
       console.log(
-        `    Day ${d.dayNumber}: ${d.theme} (${d.activities.length} activities)`,
+        `    Day ${d.dayNumber} (${d.activities.length} activities)`,
       );
       if (d.activities.length > 0) {
         console.log(

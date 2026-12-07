@@ -17,7 +17,7 @@ CREATE EXTENSION IF NOT EXISTS "postgis";    -- Spatial Query
 CREATE EXTENSION IF NOT EXISTS "vector";     -- Vector Embedding (Agentic RAG)
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";   -- Fuzzy text matching (deduplication)
 CREATE EXTENSION IF NOT EXISTS "citext";     -- Case-insensitive text (email unique)
-CREATE EXTENSION IF NOT EXISTS "unaccent";   -- Bá» dáº¥u tiáº¿ng Viá»‡t cho name_normalized
+CREATE EXTENSION IF NOT EXISTS "unaccent";   -- Bỏ dấu tiếng Việt cho tìm kiếm đa ngôn ngữ
 
 -- =============================================================================
 -- 2. Táº O CÃC KIá»‚U Dá»® LIá»†U ENUM
@@ -140,9 +140,8 @@ CREATE TABLE categories (
 CREATE TABLE places (
     id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name            VARCHAR(255) NOT NULL,
-    -- [MED] Auto-populated bá»Ÿi trigger (unaccent + lower) â€” dÃ¹ng cho pg_trgm fuzzy search
-    name_normalized VARCHAR(255),
     description     TEXT,
+    translations    JSONB,
     category_id     INT REFERENCES categories(id) ON DELETE SET NULL,
     area_id         INT REFERENCES travel_areas(id) ON DELETE SET NULL,
 
@@ -595,8 +594,55 @@ CREATE INDEX idx_place_embeddings_hnsw   ON place_embeddings
 CREATE INDEX idx_knowledge_chunks_hnsw   ON knowledge_chunks
     USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
 
--- Fuzzy text search
-CREATE INDEX idx_places_name_trgm        ON places USING GIN (name_normalized gin_trgm_ops);
+CREATE OR REPLACE FUNCTION public.immutable_unaccent_lower(input_text TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+IMMUTABLE
+PARALLEL SAFE
+STRICT
+AS $$
+BEGIN
+    RETURN lower(
+        replace(
+            replace(public.unaccent('public.unaccent'::regdictionary, input_text), 'đ', 'd'),
+            'Đ', 'd'
+        )
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.place_search_names(raw_name TEXT, trans JSONB)
+RETURNS TEXT
+LANGUAGE plpgsql
+IMMUTABLE
+PARALLEL SAFE
+AS $$
+DECLARE
+    combined TEXT := btrim(regexp_replace(COALESCE(public.immutable_unaccent_lower(raw_name), ''), '\s+', ' ', 'g'));
+    loc_name TEXT;
+    norm_loc TEXT;
+BEGIN
+    IF trans IS NOT NULL AND jsonb_typeof(trans) = 'object' THEN
+        FOR loc_name IN
+            SELECT NULLIF(btrim(kv.value ->> 'name'), '')
+            FROM jsonb_each(trans) AS kv
+            WHERE jsonb_typeof(kv.value) = 'object'
+        LOOP
+            IF loc_name IS NOT NULL THEN
+                norm_loc := btrim(regexp_replace(COALESCE(public.immutable_unaccent_lower(loc_name), ''), '\s+', ' ', 'g'));
+                IF norm_loc <> '' AND position(norm_loc in combined) = 0 THEN
+                    combined := CASE WHEN combined = '' THEN norm_loc ELSE combined || ' ' || norm_loc END;
+                END IF;
+            END IF;
+        END LOOP;
+    END IF;
+    RETURN combined;
+END;
+$$;
+
+-- Fuzzy text search (Expression GIN Index - zero redundant columns)
+CREATE INDEX idx_places_name_trgm         ON places USING GIN (name gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX idx_places_search_names_trgm ON places USING GIN (public.place_search_names(name, translations) gin_trgm_ops) WHERE deleted_at IS NULL;
 
 -- Places
 CREATE INDEX idx_places_category         ON places(category_id);
@@ -656,20 +702,17 @@ CREATE INDEX idx_ai_chat_messages_session  ON ai_chat_messages(session_id);
 -- 14. TRIGGERS
 -- =============================================================================
 
--- Trigger 1: Auto-populate PostGIS location tá»« lat/lng + normalize tÃªn
+-- Trigger 1: Auto-populate PostGIS location từ lat/lng
 CREATE OR REPLACE FUNCTION fn_update_places_location()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER AS $
 BEGIN
     NEW.location = ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326);
-    -- Auto-normalize tÃªn: bá» dáº¥u tiáº¿ng Viá»‡t, lowercase, trim
-    -- DÃ¹ng cho pg_trgm fuzzy search & deduplication
-    NEW.name_normalized = lower(trim(unaccent(NEW.name)));
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trg_places_location_name
-BEFORE INSERT OR UPDATE OF latitude, longitude, name ON places
+CREATE TRIGGER trg_places_location
+BEFORE INSERT OR UPDATE OF latitude, longitude ON places
 FOR EACH ROW EXECUTE FUNCTION fn_update_places_location();
 
 -- Trigger 2: Auto-update rating_avg vÃ  review_count khi cÃ³ review má»›i / xÃ³a

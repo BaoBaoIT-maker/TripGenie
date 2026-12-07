@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   Query,
+  Headers,
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
@@ -16,8 +17,11 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { UserRole } from '@prisma/client';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '@/common/guards/optional-jwt-auth.guard';
+import { RolesGuard } from '@/common/guards/roles.guard';
+import { Roles } from '@/common/decorators/roles.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { RateLimit } from '@/common/decorators/rate-limit.decorator';
 import { RateLimitTier } from '@/config/rate-limit.config';
@@ -30,7 +34,13 @@ import {
   UpdatePlaceReviewDto,
 } from './dto/place-reviews.dto';
 import { PlacesService } from './places.service';
+import { parseLocale } from '../../common/i18n/locale.util';
 import { PlaceReviewsService } from './services/place-reviews.service';
+import { PlaceEnrichmentService } from './services/place-enrichment.service';
+import {
+  EnrichPlacesDto,
+  EnrichPlacesResult,
+} from './dto/enrich-places.dto';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
 import {
@@ -51,6 +61,7 @@ export class PlacesController {
   constructor(
     private readonly placesService: PlacesService,
     private readonly placeReviewsService: PlaceReviewsService,
+    private readonly placeEnrichmentService: PlaceEnrichmentService,
   ) {}
 
   /**
@@ -61,8 +72,11 @@ export class PlacesController {
   @HttpCode(HttpStatus.OK)
   async searchPlaces(
     @Query() dto: SearchPlacesDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ): Promise<PaginatedPlacesResponseDto> {
-    return this.placesService.searchPlaces(dto);
+    return acceptLanguage
+      ? this.placesService.searchPlaces(dto, parseLocale(acceptLanguage))
+      : this.placesService.searchPlaces(dto);
   }
 
   /**
@@ -111,6 +125,20 @@ export class PlacesController {
     @Body() dto: SyncEmbeddingsDto,
   ): Promise<{ processed: number; succeeded: number; failed: number }> {
     return this.placesService.syncEmbeddings(dto);
+  }
+
+  /**
+   * Batch-translate active places missing target locale translations via Gemini.
+   * Admin-only endpoint.
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Post('enrich-translations')
+  @HttpCode(HttpStatus.OK)
+  async enrichTranslations(
+    @Body() dto: EnrichPlacesDto,
+  ): Promise<EnrichPlacesResult> {
+    return this.placeEnrichmentService.enrichMissingTranslations(dto);
   }
 
   /**

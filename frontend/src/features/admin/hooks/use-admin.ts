@@ -20,6 +20,7 @@ import type {
   CreateBannedWordPayload,
   CreateOrUpdateAdminGroupPayload,
   CreateOrUpdateAdminPlacePayload,
+  CreateCrawlJobPayload,
   QueryAdminAuditLogsParams,
   QueryAdminBannedWordsParams,
   QueryAdminCommunityGroupsParams,
@@ -62,6 +63,16 @@ export const ADMIN_QUERY_KEYS = {
   bannedWords: (params?: QueryAdminBannedWordsParams) =>
     ["admin", "banned-words", params ?? {}] as const,
   communityPublicPrefix: ["community"] as const,
+  crawlerOptions: ["admin", "crawler-options"] as const,
+  crawlerWorkerStatus: ["admin", "crawler-worker-status"] as const,
+  crawlerJobsPrefix: ["admin", "crawler-jobs"] as const,
+  crawlerJobs: (params?: { page?: number; limit?: number; status?: string; province?: string }) =>
+    ["admin", "crawler-jobs", params ?? {}] as const,
+  crawlerJobDetail: (id: string) => ["admin", "crawler-job", id] as const,
+  crawlerJobLogs: (id: string) => ["admin", "crawler-job-logs", id] as const,
+  crawlerCandidatesPrefix: ["admin", "crawler-candidates"] as const,
+  crawlerCandidates: (jobId: string, params?: { page?: number; limit?: number; reviewStatus?: string; importStatus?: string; search?: string }) =>
+    ["admin", "crawler-candidates", jobId, params ?? {}] as const,
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -730,6 +741,191 @@ export function useDeleteAdminBannedWord() {
     },
     onError: (err) => {
       toast.error(getErrorMessage(err, "Không thể xóa từ cấm"));
+    },
+  });
+}
+
+// ==========================================
+// CRAWLER HOOKS
+// ==========================================
+
+export function useCrawlerOptions() {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.crawlerOptions,
+    queryFn: () => adminService.getCrawlerOptions(),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useCrawlerWorkerStatus(fastPoll: boolean = false) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.crawlerWorkerStatus,
+    queryFn: () => adminService.getCrawlerWorkerStatus(),
+    refetchInterval: fastPoll ? 1000 : 5000,
+  });
+}
+
+export function useStartCrawlerWorker() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => adminService.startCrawlerWorker(),
+    onSuccess: (res) => {
+      toast.success(res.message || "Đang khởi động máy trạm...");
+      qc.invalidateQueries({
+        queryKey: ADMIN_QUERY_KEYS.crawlerWorkerStatus,
+      });
+    },
+    onError: (err) => {
+      toast.error(
+        getErrorMessage(err, "Không thể khởi động máy trạm. Vui lòng kiểm tra Playwright/Brave.")
+      );
+    },
+  });
+}
+
+export function useCrawlJobs(params?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  province?: string;
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.crawlerJobs(params),
+    queryFn: () => adminService.getCrawlJobs(params),
+    placeholderData: keepPreviousData,
+    refetchInterval: 5000, // 5s poll list
+  });
+}
+
+export function useCrawlJobDetail(id: string) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.crawlerJobDetail(id),
+    queryFn: () => adminService.getCrawlJobById(id),
+    enabled: Boolean(id),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && (data.status === "RUNNING" || data.status === "PENDING")) {
+        return 3000;
+      }
+      return false;
+    },
+  });
+}
+
+export function useCrawlJobLogs(id: string, isJobActive: boolean = false) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.crawlerJobLogs(id),
+    queryFn: () => adminService.getCrawlJobLogs(id),
+    enabled: Boolean(id),
+    refetchInterval: isJobActive ? 2000 : false,
+  });
+}
+
+export function useCrawlCandidates(
+  jobId: string,
+  params?: {
+    page?: number;
+    limit?: number;
+    reviewStatus?: string;
+    importStatus?: string;
+    search?: string;
+  },
+  isJobActive: boolean = false
+) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.crawlerCandidates(jobId, params),
+    queryFn: () => adminService.getCrawlJobCandidates(jobId, params),
+    enabled: Boolean(jobId),
+    placeholderData: keepPreviousData,
+    refetchInterval: isJobActive ? 4000 : false,
+  });
+}
+
+export function useCreateCrawlJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateCrawlJobPayload) =>
+      adminService.createCrawlJob(payload),
+    onSuccess: (res) => {
+      toast.success(`Đã tạo yêu cầu cào dữ liệu cho ${res.province} thành công!`);
+      qc.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobsPrefix });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, "Không thể tạo yêu cầu cào dữ liệu"));
+    },
+  });
+}
+
+export function useCancelCrawlJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => adminService.cancelCrawlJob(id),
+    onSuccess: (res, id) => {
+      toast.success(res.message || "Đã gửi yêu cầu hủy thành công!");
+      qc.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobDetail(id) });
+      qc.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobsPrefix });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, "Không thể hủy job"));
+    },
+  });
+}
+
+export function useRetryCrawlJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => adminService.retryCrawlJob(id),
+    onSuccess: (res, id) => {
+      toast.success("Đã kích hoạt thử lại job từ checkpoint!");
+      qc.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobDetail(id) });
+      qc.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.crawlerJobsPrefix });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, "Không thể thử lại job"));
+    },
+  });
+}
+
+export function useReviewCandidates(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      candidateIds?: string[];
+      reviewStatus: string;
+      applyToAllPending?: boolean;
+    }) => adminService.reviewCrawlCandidates(jobId, payload),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      qc.invalidateQueries({
+        queryKey: ADMIN_QUERY_KEYS.crawlerCandidatesPrefix,
+      });
+      qc.invalidateQueries({
+        queryKey: ADMIN_QUERY_KEYS.crawlerJobDetail(jobId),
+      });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, "Không thể cập nhật trạng thái duyệt"));
+    },
+  });
+}
+
+export function useImportCandidates(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload?: { candidateIds?: string[] }) =>
+      adminService.importCrawlCandidates(jobId, payload),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      qc.invalidateQueries({
+        queryKey: ADMIN_QUERY_KEYS.crawlerCandidatesPrefix,
+      });
+      qc.invalidateQueries({
+        queryKey: ADMIN_QUERY_KEYS.crawlerJobDetail(jobId),
+      });
+      qc.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.placesPrefix });
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err, "Không thể nạp ứng viên vào hệ thống"));
     },
   });
 }

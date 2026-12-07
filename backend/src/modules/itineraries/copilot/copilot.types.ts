@@ -44,9 +44,15 @@ export class ApplyProposalDto {
 }
 
 /** Place alternative item returned for card quick pick popover. */
+import type {
+  PlaceTranslationFields,
+  TranslationsMap,
+} from '../../../common/i18n/locale.util';
+
 export interface AlternativePlaceItem {
   id: string;
   name: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address: string;
   latitude: number;
   longitude: number;
@@ -55,6 +61,8 @@ export interface AlternativePlaceItem {
   priceLevel: string | null;
   imageUrl: string | null;
   categoryName: string;
+  categoryNameEn?: string | null;
+  categoryTranslations?: TranslationsMap | null;
   distanceKm?: number;
 }
 

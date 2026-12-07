@@ -4,12 +4,21 @@
  * Đường dẫn: backend/src/modules/crawler/editorial-generator.js
  */
 
-function generateEditorialContent(placeName, categorySlug, ratingAvg) {
+function generateEditorialContent(
+  placeName,
+  categorySlug,
+  ratingAvg,
+  areaName = 'Việt Nam',
+) {
   const star = ratingAvg && ratingAvg > 0 ? ratingAvg.toFixed(1) : '4.5';
+  const destination =
+    typeof areaName === 'string' && areaName.trim()
+      ? areaName.trim()
+      : 'Việt Nam';
 
   if (categorySlug === 'nha-hang' || categorySlug === 'an-vat-via-he') {
     return {
-      tagline: `Điểm hẹn ẩm thực nổi tiếng tại Đà Nẵng với ${star}⭐ đánh giá`,
+      tagline: `Điểm hẹn ẩm thực nổi tiếng tại ${destination} với ${star}⭐ đánh giá`,
       whyGo: [
         'Hương vị đậm đà, chế biến từ nguyên liệu tươi sống chọn lọc trong ngày.',
         'Không gian rộng rãi, thoáng mát, nhân viên phục vụ nhanh nhẹn và chu đáo.',
@@ -30,7 +39,7 @@ function generateEditorialContent(placeName, categorySlug, ratingAvg) {
     return {
       tagline: `Không gian thưởng thức đồ uống và check-in thư giãn cực chill`,
       whyGo: [
-        'Góc nhìn (view) thoáng đãng, ngắm trọn vẻ đẹp phố biển Đà Nẵng từ trên cao hoặc ven sông.',
+        `Góc nhìn (view) thoáng đãng, ngắm trọn vẻ đẹp ${destination} từ không gian quán hoặc sân thượng.`,
         'Menu đồ uống phong phú từ cà phê pha máy, trà hoa quả tươi đến bánh ngọt tráng miệng.',
         'Ánh sáng tự nhiên và thiết kế nội thất hiện đại, lý tưởng cho những bức ảnh check-in sống ảo.',
       ],
@@ -46,9 +55,9 @@ function generateEditorialContent(placeName, categorySlug, ratingAvg) {
 
   if (categorySlug === 'diem-tham-quan' || categorySlug === 'di-tich-lich-su' || categorySlug === 'thien-nhien') {
     return {
-      tagline: `Điểm tham quan tiêu biểu không thể bỏ lỡ khi ghé thăm Đà Nẵng`,
+      tagline: `Điểm tham quan tiêu biểu không thể bỏ lỡ khi ghé thăm ${destination}`,
       whyGo: [
-        'Khung cảnh thiên nhiên kỳ vĩ cùng giá trị văn hóa - lịch sử đặc sắc của thành phố đáng sống.',
+        `Khung cảnh thiên nhiên và giá trị văn hóa - lịch sử đặc sắc tại ${destination}.`,
         'Điểm check-in biểu tượng được hàng triệu lượt du khách trong và ngoài nước ghé thăm.',
         'Không gian trong lành, thoáng đãng, thích hợp để ngắm cảnh và lưu giữ những bức hình kỷ niệm.',
       ],
@@ -67,7 +76,7 @@ function generateEditorialContent(placeName, categorySlug, ratingAvg) {
   return {
     tagline: `Trải nghiệm dịch vụ chất lượng và mua sắm đặc sản chuẩn vị`,
     whyGo: [
-      'Vị trí thuận lợi, kết nối nhanh chóng đến các bãi biển đẹp và trung tâm ẩm thực Đà Nẵng.',
+      `Vị trí thuận lợi, kết nối nhanh chóng đến các điểm tham quan và trung tâm ẩm thực ${destination}.`,
       'Dịch vụ chuyên nghiệp, tiện nghi đầy đủ đáp ứng nhu cầu nghỉ dưỡng và mua sắm của du khách.',
       `Được đánh giá cao với số điểm ấn tượng ${star} sao trên Google Maps.`,
     ],

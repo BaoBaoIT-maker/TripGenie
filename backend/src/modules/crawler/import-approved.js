@@ -83,9 +83,8 @@ async function importApprovedPlaces() {
     // Nạp sẵn danh sách tên đã tồn tại vào RAM (tránh query SELECT lặp lại 3.550 lần)
     const existingSet = new Set();
     if (!isCleanMode) {
-      const existingRows = await pool.query('SELECT name_normalized, name FROM places');
+      const existingRows = await pool.query('SELECT name FROM places');
       for (const r of existingRows.rows) {
-        if (r.name_normalized) existingSet.add(r.name_normalized);
         if (r.name) existingSet.add(normalizeVietnamese(r.name));
       }
     }
@@ -155,31 +154,30 @@ async function importApprovedPlaces() {
           await pool.query(
             `WITH p AS (
               INSERT INTO places (
-                name, name_normalized, description, address, latitude, longitude,
+                name, description, address, latitude, longitude,
                 category_id, area_id, phone, website, rating_avg, review_count,
                 image_count, tags, status, price_range, opening_hours, attributes
               ) VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'ACTIVE',
-                $15, $16, $17
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'ACTIVE',
+                $14, $15, $16
               ) RETURNING id
             ), imgs AS (
               INSERT INTO place_images (
                 place_id, image_url, thumbnail_url, display_order, is_primary, source
               )
               SELECT p.id, u.url, u.url, u.ord, u.prim, 'google_maps'
-              FROM p, UNNEST($18::text[], $19::int[], $20::boolean[]) AS u(url, ord, prim)
+              FROM p, UNNEST($17::text[], $18::int[], $19::boolean[]) AS u(url, ord, prim)
               RETURNING 1
             )
             INSERT INTO place_sources (
               place_id, provider, external_id, external_url, source_rating, source_review_count, sync_status
             )
-            SELECT p.id, 'google_maps', $21::varchar, $22, $23, $24, 'OK'
+            SELECT p.id, 'google_maps', $20::varchar, $21, $22, $23, 'OK'
             FROM p
-            WHERE $21::varchar IS NOT NULL
+            WHERE $20::varchar IS NOT NULL
             ON CONFLICT (provider, external_id) DO NOTHING`,
             [
               name.slice(0, 255),
-              nameNorm.slice(0, 255),
               item.description || null,
               item.address || 'Đang cập nhật',
               item.latitude,

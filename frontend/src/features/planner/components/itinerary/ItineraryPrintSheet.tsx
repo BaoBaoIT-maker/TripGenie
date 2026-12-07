@@ -1,7 +1,13 @@
 'use client';
 
 import { memo } from 'react';
-import { useI18n, type MessageKey } from '@/i18n';
+import {
+  getActivityCategoryLabel,
+  getActivityDisplayAddress,
+  getActivityDisplayName,
+  useI18n,
+  type MessageKey,
+} from '@/i18n';
 import type { ItineraryDetail, TourBriefing } from '@/types/itinerary';
 import { PARTY_SIZE_BOUNDS } from '../../constants/itinerary.constants';
 import {
@@ -220,11 +226,6 @@ export const ItineraryPrintSheet = memo(function ItineraryPrintSheet({
                     })}
                     {dateLabel ? ` (${dateLabel})` : ''}
                   </span>
-                  {day.theme && (
-                    <span className="font-normal text-slate-200 normal-case">
-                      — {day.theme}
-                    </span>
-                  )}
                 </div>
                 <span className="text-[11px] text-slate-300 tabular-nums">
                   {t('planner.common.stopsCount', { count: day.activities.length })}
@@ -306,11 +307,11 @@ export const ItineraryPrintSheet = memo(function ItineraryPrintSheet({
                             {day.dayNumber}.{actIdx + 1}
                           </span>
                           <h3 className="text-sm font-bold text-slate-950">
-                            {act.placeName}
+                            {getActivityDisplayName(act, locale)}
                           </h3>
                           {act.categoryName && (
                             <span className="px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 bg-slate-100 border border-slate-300 rounded">
-                              {act.categoryName}
+                              {getActivityCategoryLabel(act, locale)}
                             </span>
                           )}
                         </div>
@@ -320,7 +321,7 @@ export const ItineraryPrintSheet = memo(function ItineraryPrintSheet({
                             <span className="text-slate-500">
                               {t('planner.printSheet.addressPrefix')}
                             </span>
-                            {act.address}
+                            {getActivityDisplayAddress(act, locale)}
                           </p>
                         )}
 

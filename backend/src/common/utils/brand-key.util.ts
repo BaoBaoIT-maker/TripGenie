@@ -7,7 +7,6 @@ import {
 export interface BrandDedupCandidate {
   id?: string;
   name: string;
-  nameNormalized?: string | null;
   ratingAvg?: unknown;
   reviewCount?: number | null;
   category?: {
@@ -305,7 +304,7 @@ export function deduplicatePlacesByBrand<T extends BrandDedupCandidate>(
       continue;
     }
 
-    const key = extractBrandKey(place.nameNormalized || place.name, locale);
+    const key = extractBrandKey(place.name, locale);
     if (!key) {
       result.push(place);
       continue;

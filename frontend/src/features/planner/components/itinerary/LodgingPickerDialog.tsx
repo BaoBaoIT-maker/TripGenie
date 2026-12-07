@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppModalPortal } from '@/components/common/AppModalPortal';
-import { useI18n } from '@/i18n';
+import { getPlaceDisplayAddress, getPlaceDisplayName, useI18n } from '@/i18n';
 import { placeService } from '@/services/place.service';
 import {
   useLodgingSuggestionsQuery,
@@ -83,7 +83,7 @@ export function LodgingPickerDialog({
   destinationCity,
   days = [],
 }: LodgingPickerDialogProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const rawTotalNights = Number(totalNights);
   const clampedTotalNights =
     Number.isFinite(rawTotalNights) && rawTotalNights >= 1
@@ -359,7 +359,9 @@ export function LodgingPickerDialog({
                   }`}
                   title={
                     assigned
-                      ? t('planner.lodging.chosenTitle', { name: assigned.name })
+                      ? t('planner.lodging.chosenTitle', {
+                          name: getPlaceDisplayName(assigned, locale),
+                        })
                       : t('planner.common.nightLabel', { n: nightNum })
                   }
                 >
@@ -425,6 +427,8 @@ export function LodgingPickerDialog({
               <div className="space-y-2">
                 {searchResults.map((place) => {
                   const isBusy = selectingId === place.id;
+                  const displayName = getPlaceDisplayName(place, locale);
+                  const displayAddress = getPlaceDisplayAddress(place, locale);
                   return (
                     <div
                       key={place.id}
@@ -432,11 +436,11 @@ export function LodgingPickerDialog({
                     >
                       <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
                         <div className="text-xs sm:text-sm font-bold text-[#10243A] truncate">
-                          {place.name}
+                          {displayName}
                         </div>
-                        {place.address && (
+                        {displayAddress && (
                           <div className="text-[11px] sm:text-xs text-slate-600 truncate">
-                            {place.address}
+                            {displayAddress}
                           </div>
                         )}
                       </div>
@@ -519,6 +523,8 @@ export function LodgingPickerDialog({
               <div className="space-y-2.5">
                 {activeItems.map((item) => {
                   const isBusy = selectingId === item.placeId;
+                  const displayName = getPlaceDisplayName(item, locale);
+                  const displayAddress = getPlaceDisplayAddress(item, locale);
                   return (
                     <div
                       key={item.placeId}
@@ -530,7 +536,7 @@ export function LodgingPickerDialog({
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={item.imageUrl}
-                              alt={item.name}
+                              alt={displayName}
                               loading="lazy"
                               referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
@@ -545,7 +551,7 @@ export function LodgingPickerDialog({
 
                         <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
                           <div className="text-xs sm:text-sm font-bold text-[#10243A] truncate">
-                            {item.name}
+                            {displayName}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs">
@@ -581,9 +587,9 @@ export function LodgingPickerDialog({
                             )}
                           </div>
 
-                          {item.address && (
+                          {displayAddress && (
                             <div className="text-[11px] text-slate-500 truncate">
-                              {item.address}
+                              {displayAddress}
                             </div>
                           )}
                         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useState } from 'react';
-import { useI18n } from '@/i18n';
+import { getPlaceDisplayAddress, getPlaceDisplayName, useI18n } from '@/i18n';
 import { formatVnd } from '../../model/itinerary-format';
 import type { ItineraryDayLodging } from '@/types/itinerary';
 
@@ -24,10 +24,13 @@ export const LodgingAnchorBar = memo(function LodgingAnchorBar({
   onHoverLodging,
   onOpenPicker,
 }: LodgingAnchorBarProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [imageError, setImageError] = useState(false);
 
   if (!lodging) return null;
+
+  const displayName = getPlaceDisplayName(lodging, locale);
+  const displayAddress = getPlaceDisplayAddress(lodging, locale);
 
   const statusLabel = lodging.isCheckOutDay
     ? t('planner.lodging.checkoutLabel', { day: dayNumber })
@@ -64,7 +67,7 @@ export const LodgingAnchorBar = memo(function LodgingAnchorBar({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={lodging.imageUrl!}
-              alt={lodging.name}
+              alt={displayName}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
@@ -103,7 +106,7 @@ export const LodgingAnchorBar = memo(function LodgingAnchorBar({
 
           {/* Hotel Name */}
           <h3 className="text-[14.5px] sm:text-[15px] font-bold text-slate-900 leading-snug group-hover:text-[#0194F3] transition-colors break-words">
-            {lodging.name}
+            {displayName}
           </h3>
 
           {/* Rating, Distance to Stop 1, and Address */}
@@ -134,12 +137,12 @@ export const LodgingAnchorBar = memo(function LodgingAnchorBar({
               </>
             )}
 
-            {lodging.address && (
+            {displayAddress && (
               <>
                 <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
                   •
                 </span>
-                <span className="text-slate-500 truncate max-w-xs">{lodging.address}</span>
+                <span className="text-slate-500 truncate max-w-xs">{displayAddress}</span>
               </>
             )}
           </div>

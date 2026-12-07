@@ -11,9 +11,13 @@ import {
 } from '@/i18n/config';
 import {
   MESSAGES,
+  getActivityCategoryLabel,
+  getActivityDisplayAddress,
+  getActivityDisplayName,
   getPlaceCategoryLabel,
   getPlaceCityLabel,
   getPlaceDescription,
+  getPlaceDisplayName,
   getPlaceOpenStatusText,
   getPlacePriceRangeText,
   pickLocalizedName,
@@ -352,5 +356,56 @@ describe('LocaleProvider & LanguageSwitcher Dropdown', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(document.cookie).toContain(`${LOCALE_COOKIE_NAME}=en`);
     expect(getActiveClientLocale()).toBe('en');
+  });
+
+  it('switches Place display name and description seamlessly using Place.translations', () => {
+    const bridge = {
+      name: 'Cầu Rồng',
+      description: 'Cây cầu phun lửa biểu tượng của Đà Nẵng',
+      translations: {
+        en: {
+          name: 'Dragon Bridge',
+          description: 'Iconic fire-breathing bridge in Da Nang',
+        },
+      },
+    };
+    expect(getPlaceDisplayName(bridge, 'vi')).toBe('Cầu Rồng');
+    expect(getPlaceDisplayName(bridge, 'en')).toBe('Dragon Bridge');
+    expect(getPlaceDescription(bridge, 'vi')).toBe(
+      'Cây cầu phun lửa biểu tượng của Đà Nẵng',
+    );
+    expect(getPlaceDescription(bridge, 'en')).toBe(
+      'Iconic fire-breathing bridge in Da Nang',
+    );
+    expect(getPlaceDisplayName({ name: 'Bếp Hên', translations: null }, 'en')).toBe(
+      'Bếp Hên',
+    );
+  });
+
+  it('switches ItineraryActivity name, address, and category seamlessly via locale helpers', () => {
+    const act = {
+      placeName: 'Ngũ Hành Sơn',
+      address: '81 Huyền Trân Công Chúa, Đà Nẵng',
+      placeTranslations: {
+        en: {
+          name: 'Marble Mountains',
+          address: '81 Huyen Tran Cong Chua, Da Nang, Vietnam',
+        },
+      },
+      categoryName: 'Điểm tham quan',
+      categoryNameEn: 'Sightseeing',
+      categoryTranslations: { vi: 'Điểm tham quan', en: 'Attraction' },
+    };
+
+    expect(getActivityDisplayName(act, 'vi')).toBe('Ngũ Hành Sơn');
+    expect(getActivityDisplayName(act, 'en')).toBe('Marble Mountains');
+    expect(getActivityDisplayAddress(act, 'vi')).toBe(
+      '81 Huyền Trân Công Chúa, Đà Nẵng',
+    );
+    expect(getActivityDisplayAddress(act, 'en')).toBe(
+      '81 Huyen Tran Cong Chua, Da Nang, Vietnam',
+    );
+    expect(getActivityCategoryLabel(act, 'vi')).toBe('Điểm tham quan');
+    expect(getActivityCategoryLabel(act, 'en')).toBe('Attraction');
   });
 });

@@ -1,6 +1,6 @@
 import { SUPER_CATEGORIES } from "@/config/categories";
 
-export type ExploreSort = "rating" | "reviews" | "name";
+export type ExploreSort = "rating" | "reviews" | "name" | "distance";
 export type ExploreView = "grid" | "split";
 
 export interface ExploreQuery {
@@ -24,7 +24,7 @@ const CATEGORY_ALIASES: Record<string, string> = {
   shopping: "mua-sam",
 };
 
-const VALID_SORTS: readonly ExploreSort[] = ["rating", "reviews", "name"];
+const VALID_SORTS: readonly ExploreSort[] = ["rating", "reviews", "name", "distance"];
 
 /**
  * Valid super category IDs (excluding "all")

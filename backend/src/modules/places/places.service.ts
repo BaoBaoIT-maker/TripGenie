@@ -261,7 +261,7 @@ export class PlacesService {
           radiusMeters: effectiveRadius,
           categorySlugs: effectiveCategorySlugs,
           keyword: effectiveKeyword,
-          sortBy: PlaceSortBy.DISTANCE,
+          sortBy: dto.sortBy || PlaceSortBy.DISTANCE,
           page,
           limit,
         };
@@ -385,17 +385,27 @@ export class PlacesService {
               dto.radiusMeters || PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS,
           }
         : undefined;
-      const semantic = await this.searchSemantic({
+      const semanticRaw = await this.searchSemantic({
         query: semanticQuery,
         areaId: isExplicitSpatial ? undefined : effectiveAreaId ?? dto.areaId,
         categorySlugs: effectiveCategorySlugs,
-        limit,
+        limit: openNowOnly
+          ? Math.min(OPEN_NOW_SCAN_LIMIT, Math.max(limit * 5, 100))
+          : limit,
         minSimilarity: 0.25,
         ...(spatial ? { spatial } : {}),
       });
+      const semantic = openNowOnly
+        ? semanticRaw.filter((item) => item.isOpenNow === true).slice(0, limit)
+        : semanticRaw;
       return {
         items: semantic,
-        meta: { totalItems: semantic.length, page: 1, limit, totalPages: 1 },
+        meta: {
+          totalItems: semantic.length,
+          page: 1,
+          limit,
+          totalPages: semantic.length > 0 ? 1 : 0,
+        },
         isFallback: true,
         categoryCounts,
         ...(queryAnalysis ? { queryAnalysis } : {}),

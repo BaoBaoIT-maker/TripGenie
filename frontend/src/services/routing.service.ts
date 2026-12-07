@@ -1,11 +1,15 @@
 import { distance, point } from "@turf/turf";
 import type { AppLocale } from "@/i18n";
 import {
+  GEOMETRIC_ROUTE_DETOUR_FACTOR,
   MAX_NEARBY_PROXIMITY_KM,
   MIN_ROUTE_DISTANCE_KM,
+  OSRM_BASE_URL,
+  OSRM_REQUEST_TIMEOUT_MS,
   ROUTE_ORIGIN_FALLBACK_OFFSET_DEG,
   ROUTE_STOP_ID_AREA_CENTER,
   ROUTE_STOP_ID_USER_LOCATION,
+  URBAN_AVERAGE_SPEED_KMH,
   USER_LOCATION_STOP_LABEL,
 } from "@/features/map/map-config";
 
@@ -49,7 +53,7 @@ export const VEHICLE_MODES: Record<RouteVehicleMode, VehicleModeConfig> = {
     label: "Xe máy",
     iconClass: "fa-solid fa-motorcycle",
     osrmProfile: "bike", // Tận dụng ngõ hẹp, lối tắt, tránh cao tốc cấm xe máy
-    averageSpeedKmH: 35,
+    averageSpeedKmH: URBAN_AVERAGE_SPEED_KMH.motorcycle,
     googleMapsMode: "two_wheeler",
   },
   driving: {
@@ -57,7 +61,7 @@ export const VEHICLE_MODES: Record<RouteVehicleMode, VehicleModeConfig> = {
     label: "Ô tô",
     iconClass: "fa-solid fa-car",
     osrmProfile: "driving", // Tuân thủ đường 1 chiều, cấm ô tô
-    averageSpeedKmH: 30,
+    averageSpeedKmH: URBAN_AVERAGE_SPEED_KMH.driving,
     googleMapsMode: "driving",
   },
   walking: {
@@ -65,7 +69,7 @@ export const VEHICLE_MODES: Record<RouteVehicleMode, VehicleModeConfig> = {
     label: "Đi bộ",
     iconClass: "fa-solid fa-person-walking",
     osrmProfile: "foot", // Lối đi bộ, công viên, bậc thang
-    averageSpeedKmH: 4.5,
+    averageSpeedKmH: URBAN_AVERAGE_SPEED_KMH.walking,
     googleMapsMode: "walking",
   },
 };
@@ -135,19 +139,8 @@ export function computeRealisticDurationMinutes(
   mode: RouteVehicleMode = "motorcycle"
 ): number {
   if (distanceKm <= 0) return 0;
-  switch (mode) {
-    case "motorcycle":
-      // Vận tốc xe máy tại Việt Nam trong đô thị ~32 km/h
-      return (distanceKm / 32) * 60;
-    case "driving":
-      // Vận tốc ô tô trong đô thị ~24 km/h (đèn đỏ, phân làn, đường 1 chiều)
-      return (distanceKm / 24) * 60;
-    case "walking":
-      // Vận tốc đi bộ ~4.5 km/h
-      return (distanceKm / 4.5) * 60;
-    default:
-      return (distanceKm / 30) * 60;
-  }
+  const speedKmH = VEHICLE_MODES[mode]?.averageSpeedKmH ?? URBAN_AVERAGE_SPEED_KMH.motorcycle;
+  return (distanceKm / speedKmH) * 60;
 }
 
 /**
@@ -235,14 +228,14 @@ export async function fetchMultiStopRoute(
     return existingFlight;
   }
 
-  const url = `https://router.project-osrm.org/route/v1/${profile}/${coordsString}?overview=full&geometries=geojson`;
+  const url = `${OSRM_BASE_URL}/${profile}/${coordsString}?overview=full&geometries=geojson`;
 
   const requestPromise = (async (): Promise<RouteResult> => {
     try {
       const res = await fetch(url, {
         method: "GET",
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(7000), // Timeout sau 7 giây
+        signal: AbortSignal.timeout(OSRM_REQUEST_TIMEOUT_MS),
       });
 
       if (!res.ok) {
@@ -279,9 +272,14 @@ export async function fetchMultiStopRoute(
       console.warn("OSRM routing unavailable or timed out, generating geometric fallback route:", err);
 
       let totalEstimatedKm = 0;
+      const fallbackLegs: Array<{ distanceKm: number; durationMinutes: number }> = [];
       for (let i = 0; i < points.length - 1; i++) {
-        const segKm = calculateDirectDistanceKm(points[i], points[i + 1]) * 1.25;
+        const segKm = calculateDirectDistanceKm(points[i], points[i + 1]) * GEOMETRIC_ROUTE_DETOUR_FACTOR;
         totalEstimatedKm += segKm;
+        fallbackLegs.push({
+          distanceKm: segKm,
+          durationMinutes: computeRealisticDurationMinutes(segKm, mode),
+        });
       }
       const durationMin = computeRealisticDurationMinutes(totalEstimatedKm, mode);
 
@@ -296,6 +294,7 @@ export async function fetchMultiStopRoute(
         origin: points[0],
         destination: points[points.length - 1],
         waypoints: points,
+        legs: fallbackLegs,
         fallback: true,
       };
 

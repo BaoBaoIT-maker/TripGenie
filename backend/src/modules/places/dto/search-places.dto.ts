@@ -126,7 +126,7 @@ export class SearchPlacesDto {
 
   @IsOptional()
   @IsEnum(SortOrder)
-  sortOrder?: SortOrder = SortOrder.DESC;
+  sortOrder?: SortOrder;
 
   @IsOptional()
   @Type(() => Number)

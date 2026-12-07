@@ -75,7 +75,7 @@ export class PlacesRepository implements IPlaceRepository {
       budgetLevels,
       minRating,
       sortBy = PlaceSortBy.DISTANCE,
-      sortOrder = SortOrder.DESC,
+      sortOrder,
       page = 1,
       limit = 20,
     } = filters;
@@ -151,8 +151,10 @@ export class PlacesRepository implements IPlaceRepository {
       args.push(radius);
     }
 
-    // Sort order construction
-    const orderDir = sortOrder === SortOrder.ASC ? 'ASC' : 'DESC';
+    // Sort order construction (NAME defaults to ASC A-Z when caller omits sortOrder)
+    const effectiveSortOrder =
+      sortOrder ?? (sortBy === PlaceSortBy.NAME ? SortOrder.ASC : SortOrder.DESC);
+    const orderDir = effectiveSortOrder === SortOrder.ASC ? 'ASC' : 'DESC';
     const hasImageOrder = '(CASE WHEN p.image_count > 0 THEN 0 ELSE 1 END) ASC';
     let orderByClause = '';
 

@@ -59,4 +59,16 @@ describe("placeService.searchPlaces", () => {
       placeService.searchPlaces({ limit: 7 })
     ).rejects.toThrow("Database connection down");
   });
+
+  it("sends sortOrder=ASC when sortBy is name", async () => {
+    vi.mocked(apiClient).mockResolvedValueOnce({
+      items: [],
+      meta: { totalItems: 0, page: 1, limit: 24, totalPages: 0 },
+    });
+
+    await placeService.searchPlaces({ sortBy: "name", limit: 24 });
+    expect(apiClient).toHaveBeenCalledWith(
+      expect.stringContaining("sortBy=NAME&sortOrder=ASC")
+    );
+  });
 });

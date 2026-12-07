@@ -149,4 +149,15 @@ describe("PlaceCard", () => {
     fireEvent.click(contributeBtn);
     expect(handleContribute).toHaveBeenCalledWith(mockPlaceNoImage);
   });
+
+  it("prefers server-computed place.distanceKm over userLocation when both exist", () => {
+    const hcmcGps = { latitude: 10.7769, longitude: 106.7009 };
+    const placeWithLandmarkDist: Place = {
+      ...mockPlace,
+      distanceKm: 0.4,
+    };
+    renderCard({ place: placeWithLandmarkDist, userLocation: hcmcGps });
+
+    expect(screen.getByText("~400 m")).toBeInTheDocument();
+  });
 });

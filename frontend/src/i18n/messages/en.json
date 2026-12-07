@@ -63,6 +63,7 @@
     "sort": {
       "label": "Sort:",
       "placeholder": "Sort by",
+      "distance": "Nearest",
       "rating": "Highest rated",
       "reviews": "Most reviewed",
       "name": "Name (A - Z)"

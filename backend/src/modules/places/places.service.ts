@@ -211,9 +211,13 @@ export class PlacesService {
           ? parsed.categorySlugs
           : undefined;
 
+    const hasExplicitQueryArea =
+      parsed?.matchedAreaId !== undefined || Boolean(parsed?.areaName);
+    const ignoreStaleSpatial = hasExplicitQueryArea && !parsed?.isNearbyIntent;
+
     const resolvedRadiusMeters =
       parsed?.extractedRadiusMeters ??
-      (dto.lat !== undefined && dto.lng !== undefined
+      (!ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined
         ? dto.radiusMeters
         : undefined);
     const appliedFilters: AppliedSearchFiltersDto | undefined =
@@ -252,10 +256,25 @@ export class PlacesService {
           dto.radiusMeters ||
           PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS;
         const effectiveKeyword = parsed.cleanedKeyword || undefined;
+        const landmarkAreaId = hasExplicitQueryArea ? effectiveAreaId : undefined;
+        const landmarkAppliedFilters: AppliedSearchFiltersDto | undefined =
+          landmarkAreaId !== undefined ||
+          resolvedRadiusMeters !== undefined ||
+          parsed.isNearbyIntent
+            ? {
+                ...(landmarkAreaId !== undefined
+                  ? { areaId: landmarkAreaId }
+                  : {}),
+                ...(resolvedRadiusMeters !== undefined
+                  ? { radiusMeters: resolvedRadiusMeters }
+                  : {}),
+                ...(parsed.isNearbyIntent ? { isNearbyIntent: true } : {}),
+              }
+            : undefined;
 
         const spatialDto: SearchPlacesDto = {
           ...dto,
-          areaId: effectiveAreaId,
+          areaId: landmarkAreaId,
           lat: landmark.lat,
           lng: landmark.lng,
           radiusMeters: effectiveRadius,
@@ -280,7 +299,7 @@ export class PlacesService {
           geocoded: landmark,
           categoryCounts,
           ...(queryAnalysis ? { queryAnalysis } : {}),
-          ...(appliedFilters ? { appliedFilters } : {}),
+          ...(landmarkAppliedFilters ? { appliedFilters: landmarkAppliedFilters } : {}),
         };
       }
     }
@@ -306,6 +325,9 @@ export class PlacesService {
       areaId: effectiveAreaId,
       categorySlugs: effectiveCategorySlugs,
       keyword: effectiveKeyword,
+      ...(ignoreStaleSpatial
+        ? { lat: undefined, lng: undefined, radiusMeters: undefined }
+        : { radiusMeters: resolvedRadiusMeters ?? dto.radiusMeters }),
       page,
       limit,
     };
@@ -347,7 +369,8 @@ export class PlacesService {
       };
     }
 
-    const isExplicitSpatial = dto.lat !== undefined && dto.lng !== undefined;
+    const isExplicitSpatial =
+      !ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined;
 
     // ── Address Geocoding Fallback (language-independent structural cues; skipped when category detected) ──
     if (
@@ -382,7 +405,9 @@ export class PlacesService {
             lat: dto.lat!,
             lng: dto.lng!,
             radiusMeters:
-              dto.radiusMeters || PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS,
+              resolvedRadiusMeters ||
+              dto.radiusMeters ||
+              PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS,
           }
         : undefined;
       const semanticRaw = await this.searchSemantic({

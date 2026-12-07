@@ -47,7 +47,7 @@ import {
 } from "@/services/place.service";
 import { Place } from "@/types/place";
 import { DiscoveryPlace, RadiusKm, MAP_RADIUS_OPTIONS } from "@/features/map/types";
-import { findMatchingTravelArea, parseSearchIntent, snapToRadiusKm } from "@/features/map/lib/search-intent";
+import { hasNearbyIntent, snapToRadiusKm } from "@/features/map/lib/search-intent";
 import { SUPER_CATEGORIES, type SuperCategory } from "@/config/categories";
 import { DEFAULT_MAP_CENTER } from "@/features/map/map-config";
 import { useGeolocation } from "@/features/map/hooks/use-geolocation";
@@ -564,11 +564,6 @@ function ExploreContent() {
       .sort((a, b) => (a.nameVi || a.name).localeCompare(b.nameVi || b.name, "vi"));
   }, [travelAreas]);
 
-  // Unified list of selectable areas for reverse geocoding / GPS matching
-  const selectableAreas = useMemo(() => {
-    return [...touristZones, ...provinceAreas];
-  }, [touristZones, provinceAreas]);
-
   // Find selected province name for GeoJSON boundary highlight and bounds fitting
   const selectedAreaObj = useMemo(() => {
     if (selectedAreaId === "all") return null;
@@ -670,6 +665,9 @@ function ExploreContent() {
 
       if (res.geocoded) {
         setGeocodedLocation(res.geocoded);
+        if (!res.appliedFilters?.isNearbyIntent && useGpsSearch) {
+          setUseGpsSearch(false);
+        }
       } else if (!pinNearbyCenter) {
         setGeocodedLocation(null);
       }
@@ -677,16 +675,22 @@ function ExploreContent() {
       setQueryAnalysis(res.queryAnalysis ?? null);
 
       if (res.appliedFilters) {
-        const syncKey = `${keyword.trim()}::${res.appliedFilters.areaId ?? ""}::${res.appliedFilters.radiusMeters ?? ""}`;
+        const syncKey = `${keyword.trim()}::${res.appliedFilters.areaId ?? ""}::${res.appliedFilters.radiusMeters ?? ""}::${res.appliedFilters.isNearbyIntent ? "1" : "0"}`;
         if (lastAppliedSyncKeyRef.current !== syncKey) {
           lastAppliedSyncKeyRef.current = syncKey;
           if (
             res.appliedFilters.areaId !== undefined &&
-            !useGpsSearch &&
-            !pinNearbyCenter &&
-            res.appliedFilters.areaId !== selectedAreaId
+            !res.appliedFilters.isNearbyIntent
           ) {
-            setSelectedAreaId(res.appliedFilters.areaId);
+            if (useGpsSearch) {
+              setUseGpsSearch(false);
+            }
+            if (pinNearbyCenter) {
+              setPinNearbyCenter(null);
+            }
+            if (res.appliedFilters.areaId !== selectedAreaId) {
+              setSelectedAreaId(res.appliedFilters.areaId);
+            }
           }
           if (res.appliedFilters.radiusMeters !== undefined) {
             const snapped = snapToRadiusKm(res.appliedFilters.radiusMeters / 1000);
@@ -863,71 +867,29 @@ function ExploreContent() {
     setPage(1);
   };
 
-  // Bilingual spatial intent & search execution handler
+  // Forward raw query verbatim to Backend (Single Source of Truth), running only thin GPS pre-flight in user gesture
   const handleExecuteSearch = useCallback(
     (rawQuery: string) => {
       const trimmedRaw = rawQuery.trim();
-      const parsed = parseSearchIntent(trimmedRaw);
 
-      if (parsed.extractedRadiusKm) {
-        setRadiusKm(parsed.extractedRadiusKm);
-      }
-
-      // Synchronize administrative area if recognized in query (with or without prepositions)
-      const areaMatchSource = parsed.areaName || parsed.anchorLandmark;
-      const matchedArea = areaMatchSource
-        ? findMatchingTravelArea(areaMatchSource, selectableAreas) ||
-          findMatchingTravelArea(areaMatchSource, travelAreas)
-        : !parsed.isNearbyIntent
-          ? findMatchingTravelArea(trimmedRaw, selectableAreas, { firstClauseOnly: true }) ||
-            findMatchingTravelArea(trimmedRaw, travelAreas, { firstClauseOnly: true })
-          : undefined;
-
-      if (parsed.isNearbyIntent) {
+      if (hasNearbyIntent(trimmedRaw)) {
         setSelectedAreaId("all");
         setUseGpsSearch(true);
         setPinNearbyCenter(null);
         setGeocodedLocation(null);
         setSelectedSort("distance");
         requestLocation();
-        toast.info(
-          parsed.extractedRadiusKm
-            ? t("explore.gps.toastNearbyRadius", {
-                keyword: parsed.cleanedKeyword || ex.gps.fallbackPlaceWord,
-                radius: parsed.extractedRadiusKm,
-              })
-            : ex.gps.toastNearbyDefault
-        );
-      } else if (parsed.anchorLandmark) {
-        // Clear any stale GPS/province selection that conflicts with the new landmark query
-        setUseGpsSearch(false);
-        setPinNearbyCenter(null);
-        setSelectedAreaId(matchedArea ? matchedArea.id : "all");
-        setSelectedSort("distance");
-        toast.info(t("explore.gps.toastSearching", { query: parsed.rawQuery || trimmedRaw }));
-      } else if (parsed.areaName || matchedArea) {
-        setUseGpsSearch(false);
-        setPinNearbyCenter(null);
-        setGeocodedLocation(null);
-        if (matchedArea) {
-          setSelectedAreaId(matchedArea.id);
-        }
-        clearDistanceSort();
+        toast.info(ex.gps.toastNearbyDefault);
       } else if (!useGpsSearch && !pinNearbyCenter) {
         setGeocodedLocation(null);
         clearDistanceSort();
       }
 
-      // Preserve the user's exact raw query in the search bar; backend parser handles extraction/stripping.
       setKeyword(trimmedRaw);
       setPage(1);
     },
     [
       requestLocation,
-      selectableAreas,
-      travelAreas,
-      t,
-      ex.gps.fallbackPlaceWord,
       ex.gps.toastNearbyDefault,
       useGpsSearch,
       pinNearbyCenter,

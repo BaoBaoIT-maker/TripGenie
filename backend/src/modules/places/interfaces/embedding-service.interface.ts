@@ -10,6 +10,11 @@ export interface IEmbeddingService {
   generateEmbedding(text: string): Promise<number[]>;
 
   /**
+   * Optional native batch embedding endpoint for bulk indexing.
+   */
+  generateEmbeddingsBatch?(texts: string[]): Promise<number[][]>;
+
+  /**
    * Returns the name of the model currently configured.
    */
   getModelName(): string;

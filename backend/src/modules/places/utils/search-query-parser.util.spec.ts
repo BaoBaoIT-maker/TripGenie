@@ -1,4 +1,8 @@
-import { detectSearchIntent } from '../../../common/utils/string.util';
+import {
+  detectSearchIntent,
+  hasStructuralAddressCue,
+  parseVietnamCoordinates,
+} from '../../../common/utils/string.util';
 import type {
   CategoryWithCount,
   TravelAreaRow,
@@ -301,5 +305,41 @@ describe('search-query-parser.util', () => {
       { locales: ['en'] },
     );
     expect(enScopedOnVi.primary.areaName).toBeUndefined();
+  });
+
+  it('prevents substring false-positives on area resolution ("Nguyễn Huệ" vs "Huế") & handles global address cues', () => {
+    const hueGazetteer = buildSearchEntityGazetteer([], [
+      {
+        id: 3,
+        name: 'Hue',
+        nameVi: 'Thừa Thiên Huế',
+        translations: { en: 'Hue', vi: 'Huế' },
+        slug: 'hue',
+        type: 'PROVINCE',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 16.0,
+        bboxMaxLat: 16.6,
+        bboxMinLng: 107.1,
+        bboxMaxLng: 108.1,
+        transitHubs: [],
+      } as unknown as TravelAreaRow,
+    ]);
+
+    const nguyenHue = analyzeSearchQuery('khách sạn ở Nguyễn Huệ', hueGazetteer);
+    expect(nguyenHue.primary.matchedAreaId).toBeUndefined();
+
+    expect(parseVietnamCoordinates('16.047, 108.206')).toEqual({
+      lat: 16.047,
+      lng: 108.206,
+    });
+    expect(parseVietnamCoordinates('99.0, 200.0')).toBeNull();
+    expect(hasStructuralAddressCue('trà sữa đường đen')).toBe(false);
+    expect(hasStructuralAddressCue('123 Bạch Đằng, Hải Châu, Đà Nẵng')).toBe(true);
+    expect(
+      hasStructuralAddressCue('duong bach dang, da nang', {
+        allowCommaHierarchy: true,
+      }),
+    ).toBe(true);
   });
 });

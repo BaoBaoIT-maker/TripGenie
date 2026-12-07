@@ -2,7 +2,14 @@
 
 import { memo, useEffect, useState } from 'react';
 import { AppModalPortal } from '@/components/common/AppModalPortal';
-import { pickLocalizedName, useI18n, type AppLocale } from '@/i18n';
+import {
+  getActivityCategoryLabel,
+  getActivityDisplayAddress,
+  getActivityDisplayName,
+  pickLocalizedName,
+  useI18n,
+  type AppLocale,
+} from '@/i18n';
 import { useItineraryHoverStore } from '../../stores/itinerary-hover-store';
 import {
   WEATHER_THEMES,
@@ -711,9 +718,6 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                     >
                       <span className="break-words">
                         {t('planner.common.day', { n: day.dayNumber })}
-                        {day.theme && day.theme.trim().toLowerCase() !== `ngày ${day.dayNumber}`.toLowerCase()
-                          ? `: ${day.theme}`
-                          : ''}
                       </span>
                       <i
                         className={`fa-solid fa-chevron-down text-[10px] text-slate-400 shrink-0 transition-transform ${
@@ -725,9 +729,6 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                   ) : (
                     <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-snug break-words tracking-tight">
                       {t('planner.common.day', { n: day.dayNumber })}
-                      {day.theme && day.theme.trim().toLowerCase() !== `ngày ${day.dayNumber}`.toLowerCase()
-                        ? `: ${day.theme}`
-                        : ''}
                     </h2>
                   )}
                   <p className="text-xs text-slate-500 tabular-nums font-medium">
@@ -942,6 +943,13 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                         Boolean(isMemberOrOwner && onProposeSwap);
                       const hasBottomActionBar =
                         canEditCard || Boolean(isMemberOrOwner && onProposeSwap);
+                      const displayName = getActivityDisplayName(act, locale);
+                      const displayCategory = getActivityCategoryLabel(
+                        act,
+                        locale,
+                        t('planner.common.sightseeingFallback'),
+                      );
+                      const displayAddress = getActivityDisplayAddress(act, locale);
                       const hasOpeningBadge = Boolean(
                         act.openingStatus &&
                           (act.openingStatus.label || act.openingStatus.state !== 'UNKNOWN'),
@@ -972,7 +980,7 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img
                                     src={imageUrl}
-                                    alt={act.placeName}
+                                    alt={displayName}
                                     loading="lazy"
                                     decoding="async"
                                     className="w-full h-full object-cover"
@@ -1004,7 +1012,7 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                                       ·
                                     </span>
                                     <span className="text-slate-500 truncate">
-                                      {act.categoryName || t('planner.common.sightseeingFallback')}
+                                      {displayCategory}
                                     </span>
                                   </div>
 
@@ -1029,7 +1037,7 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                                 </div>
 
                                 <h3 className="text-[14.5px] sm:text-[15px] font-semibold text-slate-900 leading-snug group-hover:text-[#0194F3] transition-colors break-words">
-                                  {act.placeName}
+                                  {displayName}
                                 </h3>
 
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
@@ -1047,7 +1055,7 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                                     <span className="text-slate-500">{t('planner.timeline.noRating')}</span>
                                   )}
 
-                                  {act.address && (
+                                  {displayAddress && (
                                     <>
                                       <span className="text-slate-300" aria-hidden="true">
                                         ·
@@ -1057,7 +1065,7 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                                           className="fa-solid fa-location-dot text-[10px] text-slate-400 shrink-0"
                                           aria-hidden="true"
                                         />
-                                        <span className="truncate">{act.address}</span>
+                                        <span className="truncate">{displayAddress}</span>
                                       </span>
                                     </>
                                   )}
@@ -1164,7 +1172,7 @@ const ItineraryTimeline = memo(function ItineraryTimeline({
                                               aria-expanded={menuOpen}
                                               aria-haspopup="menu"
                                               aria-label={t('planner.timeline.moreStopOptions', {
-                                                name: act.placeName,
+                                                name: displayName,
                                               })}
                                               onClick={() =>
                                                 setOpenStopMenuKey((curr) =>

@@ -190,13 +190,17 @@ async function scrapePlacesForQuery(page, query, topicKey, maxPlacesForQuery, gl
       const catInfo = mapCategory(details.categoryName, topicKey, placeName);
       const slug = normalizeSlug(placeName);
       const priceInfo = getPriceInfo(catInfo.categorySlug, details.rawPriceText);
-      const editorial = generateEditorialContent(placeName, catInfo.categorySlug, details.ratingAvg);
+      const editorial = generateEditorialContent(
+        placeName,
+        catInfo.categorySlug,
+        details.ratingAvg,
+        globalState.province.areaName || globalState.province.name,
+      );
 
       const placeObj = {
         id: `${globalState.province.key.toLowerCase()}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         slug: slug,
         name: placeName,
-        nameNormalized: slug.replace(/-/g, ' '),
         tagline: editorial.tagline,
 
         categoryId: catInfo.categoryId,

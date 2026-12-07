@@ -16,6 +16,7 @@ import {
 import { AdminEventsService } from '../admin/events/admin-events.service';
 import { AdminLiveEventType } from '../admin/events/admin-events.constants';
 import {
+  PLACE_ENRICHMENT_CONFIG,
   PLACE_PHOTO_CONTRIBUTION_CONFIG,
   PLACE_SEARCH_CONFIG,
 } from './places.constants';
@@ -37,6 +38,7 @@ import {
   SyncEmbeddingsDto,
 } from './dto/semantic-search.dto';
 import {
+  AppliedSearchFiltersDto,
   PaginatedPlacesResponseDto,
   PlaceDetailDto,
   PlaceItemDto,
@@ -44,8 +46,11 @@ import {
   TravelAreaItemDto,
   SearchQueryAnalysisDto,
 } from './dto/place-response.dto';
-import { BudgetLevel, PlaceImageStatus, PlaceStatus } from '@prisma/client';
-import { detectSearchIntent } from '../../common/utils/string.util';
+import { BudgetLevel, PlaceImageStatus, PlaceStatus, Prisma } from '@prisma/client';
+import {
+  hasStructuralAddressCue,
+  parseVietnamCoordinates,
+} from '../../common/utils/string.util';
 import { PlaceSortBy } from '../../common/enums/places.enum';
 import {
   analyzeSearchQuery,
@@ -54,7 +59,11 @@ import {
   type SearchEntityGazetteer,
 } from './utils/search-query-parser.util';
 import { checkIsOpenNow } from '../../common/utils/opening-hours.util';
-import { parseTranslationsMap } from '../../common/i18n/locale.util';
+import {
+  type AppLocale,
+  parsePlaceTranslations,
+  parseTranslationsMap,
+} from '../../common/i18n/locale.util';
 
 /** Max rows scanned when filtering by openNow in memory (see ponytail note in searchPlaces). */
 const OPEN_NOW_SCAN_LIMIT = 500;
@@ -122,6 +131,7 @@ export class PlacesService {
    */
   async searchPlaces(
     dto: SearchPlacesDto,
+    locale?: AppLocale,
   ): Promise<PaginatedPlacesResponseDto> {
     const rawKeyword = dto.keyword?.trim() ?? '';
     const page = dto.page || 1;
@@ -129,16 +139,20 @@ export class PlacesService {
 
     // ── Tier 1: Coordinates intent → PIN only ──────────────────────────────────
     if (rawKeyword) {
-      const intent = detectSearchIntent(rawKeyword);
-      if (intent === 'coordinates') {
-        const [latStr, lngStr] = rawKeyword.split(/[\s,]+/);
-        const lat = parseFloat(latStr);
-        const lng = parseFloat(lngStr);
-        const displayName = await this.nominatim.reverseGeocode(lat, lng);
+      const coords = parseVietnamCoordinates(rawKeyword);
+      if (coords) {
+        const displayName = await this.nominatim.reverseGeocode(
+          coords.lat,
+          coords.lng,
+        );
         return {
           items: [],
           meta: { totalItems: 0, page: 1, limit, totalPages: 0 },
-          geocoded: { lat, lng, displayName: displayName ?? rawKeyword },
+          geocoded: {
+            lat: coords.lat,
+            lng: coords.lng,
+            displayName: displayName ?? rawKeyword,
+          },
         };
       }
     }
@@ -146,8 +160,15 @@ export class PlacesService {
     // ── Tier 2: Query Understanding ("Split-Then-Judge" + DB Gazetteer) ───────
     const gazetteer =
       rawKeyword || dto.areaSlug ? await this.getSearchGazetteer() : undefined;
+    const activeLocales = locale
+      ? Array.from(new Set<AppLocale>([locale, 'vi', 'en']))
+      : undefined;
     const analyzed = rawKeyword
-      ? analyzeSearchQuery(rawKeyword, gazetteer)
+      ? analyzeSearchQuery(
+          rawKeyword,
+          gazetteer,
+          activeLocales ? { locales: activeLocales } : undefined,
+        )
       : null;
     const parsed = analyzed?.primary ?? null;
 
@@ -189,6 +210,26 @@ export class PlacesService {
         : parsed && parsed.categorySlugs.length > 0
           ? parsed.categorySlugs
           : undefined;
+
+    const resolvedRadiusMeters =
+      parsed?.extractedRadiusMeters ??
+      (dto.lat !== undefined && dto.lng !== undefined
+        ? dto.radiusMeters
+        : undefined);
+    const appliedFilters: AppliedSearchFiltersDto | undefined =
+      effectiveAreaId !== undefined ||
+      resolvedRadiusMeters !== undefined ||
+      parsed?.isNearbyIntent
+        ? {
+            ...(effectiveAreaId !== undefined
+              ? { areaId: effectiveAreaId }
+              : {}),
+            ...(resolvedRadiusMeters !== undefined
+              ? { radiusMeters: resolvedRadiusMeters }
+              : {}),
+            ...(parsed?.isNearbyIntent ? { isNearbyIntent: true } : {}),
+          }
+        : undefined;
 
     const areaLandmarkOnly = Boolean(
       parsed?.matchedAreaFromAreaLandmark &&
@@ -239,6 +280,7 @@ export class PlacesService {
           geocoded: landmark,
           categoryCounts,
           ...(queryAnalysis ? { queryAnalysis } : {}),
+          ...(appliedFilters ? { appliedFilters } : {}),
         };
       }
     }
@@ -301,22 +343,19 @@ export class PlacesService {
         ...(areaGeocoded ? { geocoded: areaGeocoded } : {}),
         categoryCounts,
         ...(queryAnalysis ? { queryAnalysis } : {}),
+        ...(appliedFilters ? { appliedFilters } : {}),
       };
     }
 
-    // ── Strict Spatial Guard: If GPS coordinates were passed, DO NOT fallback to nationwide search! ──
     const isExplicitSpatial = dto.lat !== undefined && dto.lng !== undefined;
-    if (isExplicitSpatial) {
-      return {
-        items: [],
-        meta: { totalItems: 0, page: 1, limit, totalPages: 0 },
-        categoryCounts,
-        ...(queryAnalysis ? { queryAnalysis } : {}),
-      };
-    }
 
-    // ── Address Geocoding Fallback ─────────────────────────────────────────────
-    if (rawKeyword && detectSearchIntent(rawKeyword) === 'address') {
+    // ── Address Geocoding Fallback (language-independent structural cues; skipped when category detected) ──
+    if (
+      !isExplicitSpatial &&
+      rawKeyword &&
+      (parsed?.categorySlugs.length ?? 0) === 0 &&
+      hasStructuralAddressCue(rawKeyword, { allowCommaHierarchy: true })
+    ) {
       const geocoded = await this.nominatim.geocode(rawKeyword);
       if (geocoded) {
         return {
@@ -325,22 +364,34 @@ export class PlacesService {
           geocoded,
           categoryCounts,
           ...(queryAnalysis ? { queryAnalysis } : {}),
+          ...(appliedFilters ? { appliedFilters } : {}),
         };
       }
     }
 
-    // ── Tier 4: NLP Semantic Search Fallback (for non-spatial keyword queries) ──
-    const fallbackQuery = effectiveKeyword || rawKeyword;
-    if (fallbackQuery) {
+    // ── Tier 4: Hybrid Semantic Search Fallback (PostGIS ST_DWithin when GPS active) ──
+    const semanticQuery = isExplicitSpatial
+      ? effectiveKeyword
+      : effectiveKeyword || rawKeyword;
+    if (semanticQuery) {
       this.logger.log(
-        `Keyword "${fallbackQuery}" not found in DB — falling back to semantic search`,
+        `Keyword "${semanticQuery}" not found in DB — falling back to semantic search`,
       );
+      const spatial = isExplicitSpatial
+        ? {
+            lat: dto.lat!,
+            lng: dto.lng!,
+            radiusMeters:
+              dto.radiusMeters || PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS,
+          }
+        : undefined;
       const semantic = await this.searchSemantic({
-        query: fallbackQuery,
-        areaId: effectiveAreaId ?? dto.areaId,
+        query: semanticQuery,
+        areaId: isExplicitSpatial ? undefined : effectiveAreaId ?? dto.areaId,
         categorySlugs: effectiveCategorySlugs,
         limit,
         minSimilarity: 0.25,
+        ...(spatial ? { spatial } : {}),
       });
       return {
         items: semantic,
@@ -348,6 +399,7 @@ export class PlacesService {
         isFallback: true,
         categoryCounts,
         ...(queryAnalysis ? { queryAnalysis } : {}),
+        ...(appliedFilters ? { appliedFilters } : {}),
       };
     }
 
@@ -356,6 +408,7 @@ export class PlacesService {
       meta: { totalItems: 0, page, limit, totalPages: 0 },
       categoryCounts,
       ...(queryAnalysis ? { queryAnalysis } : {}),
+      ...(appliedFilters ? { appliedFilters } : {}),
     };
   }
 
@@ -413,17 +466,30 @@ export class PlacesService {
   /**
    * Natural language semantic search using Gemini Vector Embeddings & pgvector.
    */
-  async searchSemantic(dto: SemanticSearchDto): Promise<PlaceItemDto[]> {
+  async searchSemantic(
+    dto: SemanticSearchDto & {
+      spatial?: { lat: number; lng: number; radiusMeters: number };
+    },
+  ): Promise<PlaceItemDto[]> {
     this.logger.log(`Generating embedding for semantic query: "${dto.query}"`);
     const vector = await this.embeddingService.generateEmbedding(dto.query);
 
-    const rawItems = await this.placeRepo.searchSemantic(
-      vector,
-      dto.limit || 10,
-      dto.areaId,
-      dto.minSimilarity || 0.3,
-      dto.categorySlugs,
-    );
+    const rawItems = dto.spatial
+      ? await this.placeRepo.searchSemantic(
+          vector,
+          dto.limit || 10,
+          dto.areaId,
+          dto.minSimilarity || 0.3,
+          dto.categorySlugs,
+          dto.spatial,
+        )
+      : await this.placeRepo.searchSemantic(
+          vector,
+          dto.limit || 10,
+          dto.areaId,
+          dto.minSimilarity || 0.3,
+          dto.categorySlugs,
+        );
 
     return rawItems.map((row) => {
       const dtoItem = this.mapToPlaceItemDto(row);
@@ -436,50 +502,110 @@ export class PlacesService {
    * Generates and stores vector embeddings for places without embeddings.
    */
   async syncEmbeddings(
-    dto: SyncEmbeddingsDto,
+    dto: SyncEmbeddingsDto & { placeIds?: string[] },
   ): Promise<{ processed: number; succeeded: number; failed: number }> {
     const limit = dto.limit || 50;
-    const places = await this.placeRepo.findPlacesWithoutEmbedding(
-      limit,
-      dto.areaId,
-    );
+    const places = dto.placeIds?.length
+      ? await this.placeRepo.findPlacesWithoutEmbedding(
+          limit,
+          dto.areaId,
+          dto.placeIds,
+        )
+      : await this.placeRepo.findPlacesWithoutEmbedding(limit, dto.areaId);
 
     this.logger.log(`Syncing vector embeddings for ${places.length} places...`);
     let succeeded = 0;
     let failed = 0;
 
-    for (const place of places) {
-      try {
-        const categoryName =
-          place.category?.nameVi || place.category?.name || '';
-        const areaName = place.area?.nameVi || place.area?.name || '';
-        const address = place.address || '';
-        const tags =
-          Array.isArray(place.tags) && place.tags.length > 0
-            ? `Đặc trưng: ${place.tags.join(', ')}.`
-            : '';
-        const desc = place.description ? `Mô tả: ${place.description}.` : '';
-        const areaPart = areaName ? `Khu vực: ${areaName}.` : '';
-        const contentText =
-          `${place.name}. Danh mục: ${categoryName}. Địa chỉ: ${address}. ${areaPart} ${desc} ${tags}`
-            .trim()
-            .replace(/\s+/g, ' ');
+    if (places.length === 0) {
+      return { processed: 0, succeeded: 0, failed: 0 };
+    }
 
-        const vector =
-          await this.embeddingService.generateEmbedding(contentText);
-        await this.placeRepo.upsertPlaceEmbedding(
-          place.id,
-          contentText,
-          vector,
-          this.embeddingService.getModelName(),
-        );
-        succeeded++;
-      } catch (err) {
-        failed++;
-        this.logger.warn(
-          `Failed to sync embedding for place "${place.name}": ${err instanceof Error ? err.message : String(err)}`,
-        );
+    const batchEmbed = this.embeddingService.generateEmbeddingsBatch?.bind(
+      this.embeddingService,
+    );
+    const modelName = this.embeddingService.getModelName();
+
+    if (batchEmbed) {
+      const batchSize = PLACE_ENRICHMENT_CONFIG.EMBEDDING_BATCH_SIZE;
+      for (let i = 0; i < places.length; i += batchSize) {
+        const chunk = places.slice(i, i + batchSize);
+        const texts = chunk.map((p) => this.buildPlaceEmbeddingText(p));
+        try {
+          const vectors = await batchEmbed(texts);
+          let idxCursor = 0;
+          const workerCount = Math.min(
+            PLACE_ENRICHMENT_CONFIG.EMBEDDING_CONCURRENCY,
+            chunk.length,
+          );
+          await Promise.all(
+            Array.from({ length: workerCount }, async () => {
+              while (true) {
+                const idx = idxCursor++;
+                if (idx >= chunk.length) break;
+                try {
+                  await this.placeRepo.upsertPlaceEmbedding(
+                    chunk[idx].id,
+                    texts[idx],
+                    vectors[idx],
+                    modelName,
+                  );
+                  succeeded++;
+                } catch (err) {
+                  failed++;
+                  this.logger.warn(
+                    `Failed to upsert embedding for place "${chunk[idx].name}": ${err instanceof Error ? err.message : String(err)}`,
+                  );
+                }
+              }
+            }),
+          );
+        } catch (err) {
+          failed += chunk.length;
+          this.logger.warn(
+            `Batch embedding failed for ${chunk.length} places: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+
+        if (i + batchSize < places.length) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, PLACE_ENRICHMENT_CONFIG.EMBEDDING_BATCH_DELAY_MS),
+          );
+        }
       }
+    } else {
+      let cursor = 0;
+      const workerCount = Math.min(
+        PLACE_ENRICHMENT_CONFIG.EMBEDDING_CONCURRENCY,
+        places.length,
+      );
+
+      await Promise.all(
+        Array.from({ length: workerCount }, async () => {
+          while (true) {
+            const idx = cursor++;
+            if (idx >= places.length) break;
+            const place = places[idx];
+            try {
+              const contentText = this.buildPlaceEmbeddingText(place);
+              const vector =
+                await this.embeddingService.generateEmbedding(contentText);
+              await this.placeRepo.upsertPlaceEmbedding(
+                place.id,
+                contentText,
+                vector,
+                modelName,
+              );
+              succeeded++;
+            } catch (err) {
+              failed++;
+              this.logger.warn(
+                `Failed to sync embedding for place "${place.name}": ${err instanceof Error ? err.message : String(err)}`,
+              );
+            }
+          }
+        }),
+      );
     }
 
     return {
@@ -487,6 +613,40 @@ export class PlacesService {
       succeeded,
       failed,
     };
+  }
+
+  private buildPlaceEmbeddingText(
+    place: Awaited<
+      ReturnType<IPlaceRepository['findPlacesWithoutEmbedding']>
+    >[number],
+  ): string {
+    const categoryName = place.category?.nameVi || place.category?.name || '';
+    const areaName = place.area?.nameVi || place.area?.name || '';
+    const address = place.address || '';
+    const tags =
+      Array.isArray(place.tags) && place.tags.length > 0
+        ? `Đặc trưng: ${place.tags.join(', ')}.`
+        : '';
+    const desc = place.description ? `Mô tả: ${place.description}.` : '';
+    const areaPart = areaName ? `Khu vực: ${areaName}.` : '';
+    const placeTranslations = parsePlaceTranslations(
+      (place as { translations?: unknown }).translations,
+    );
+    const altNames = placeTranslations
+      ? Array.from(
+          new Set(
+            Object.values(placeTranslations)
+              .map((t) => t.name)
+              .filter((n): n is string => Boolean(n && n !== place.name)),
+          ),
+        )
+      : [];
+    const altNamesPart =
+      altNames.length > 0 ? `Tên khác: ${altNames.join(', ')}.` : '';
+
+    return `${place.name}. ${altNamesPart} Danh mục: ${categoryName}. Địa chỉ: ${address}. ${areaPart} ${desc} ${tags}`
+      .trim()
+      .replace(/\s+/g, ' ');
   }
 
   /**
@@ -515,6 +675,7 @@ export class PlacesService {
       id: place.id,
       name: place.name,
       description: place.description,
+      translations: (place as { translations?: unknown }).translations,
       address: place.address,
       district: null,
       city: place.area?.nameVi || place.area?.name || null,
@@ -530,11 +691,13 @@ export class PlacesService {
       category_id: place.category?.id,
       category_name: place.category?.name,
       category_name_vi: place.category?.nameVi,
+      category_translations: (place.category as { translations?: unknown } | null)?.translations,
       category_slug: place.category?.slug,
       category_icon_url: place.category?.iconUrl,
       area_id: place.area?.id,
       area_name: place.area?.name,
       area_name_vi: place.area?.nameVi,
+      area_translations: (place.area as { translations?: unknown } | null)?.translations,
       area_slug: place.area?.slug,
       primary_image: approvedImages[0]?.imageUrl || null,
       distance_meters: null,
@@ -655,6 +818,7 @@ export class PlacesService {
       openingHours: (row.opening_hours as Record<string, unknown>) || null,
       isOpenNow: checkIsOpenNow(row.opening_hours),
       primaryImage: row.primary_image || null,
+      translations: parsePlaceTranslations(row.translations),
       similarityScore:
         row.similarity_score !== null && row.similarity_score !== undefined
           ? Number(row.similarity_score)
@@ -664,6 +828,7 @@ export class PlacesService {
             id: row.category_id,
             name: row.category_name as string,
             nameVi: row.category_name_vi as string,
+            translations: parseTranslationsMap(row.category_translations),
             slug: row.category_slug as string,
             iconUrl: row.category_icon_url ?? null,
           }
@@ -673,6 +838,7 @@ export class PlacesService {
             id: row.area_id,
             name: row.area_name as string,
             nameVi: row.area_name_vi as string,
+            translations: parseTranslationsMap(row.area_translations),
             slug: row.area_slug as string,
           }
         : null,

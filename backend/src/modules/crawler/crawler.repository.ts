@@ -12,7 +12,6 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { QueryCrawlJobsDto } from './dto/query-crawl-jobs.dto';
 import { QueryCandidatesDto } from './dto/query-candidates.dto';
-import { normalizeVietnamese } from './crawler.utils';
 import {
   CRAWLER_LIMITS,
   CRAWLER_PROVIDER,
@@ -513,6 +512,7 @@ export class CrawlerRepository {
     imported: number;
     duplicate: number;
     error: number;
+    importedPlaceIds: string[];
   }> {
     const job = await this.prisma.crawlJob.findUnique({
       where: { id: jobId },
@@ -544,6 +544,7 @@ export class CrawlerRepository {
     let imported = 0;
     let duplicate = 0;
     let error = 0;
+    const importedPlaceIds: string[] = [];
 
     for (const candidate of candidates) {
       try {
@@ -594,7 +595,7 @@ export class CrawlerRepository {
                 importError: null,
               },
             });
-            return CandidateImportStatus.DUPLICATE;
+            return { status: CandidateImportStatus.DUPLICATE } as const;
           }
 
           const raw = current.rawData as Prisma.JsonObject;
@@ -658,7 +659,6 @@ export class CrawlerRepository {
           const place = await tx.place.create({
             data: {
               name,
-              nameNormalized: normalizeVietnamese(name),
               address,
               description:
                 typeof raw.description === 'string' ? raw.description : null,
@@ -732,10 +732,16 @@ export class CrawlerRepository {
             where: { id: jobId },
             data: { insertedCount: { increment: 1 } },
           });
-          return CandidateImportStatus.IMPORTED;
+          return {
+            status: CandidateImportStatus.IMPORTED,
+            placeId: place.id,
+          } as const;
         });
-        if (outcome === CandidateImportStatus.IMPORTED) imported++;
-        if (outcome === CandidateImportStatus.DUPLICATE) duplicate++;
+        if (outcome?.status === CandidateImportStatus.IMPORTED) {
+          imported++;
+          importedPlaceIds.push(outcome.placeId);
+        }
+        if (outcome?.status === CandidateImportStatus.DUPLICATE) duplicate++;
       } catch (err: unknown) {
         const message =
           err instanceof Error
@@ -768,6 +774,7 @@ export class CrawlerRepository {
       imported,
       duplicate,
       error,
+      importedPlaceIds,
     };
   }
 }

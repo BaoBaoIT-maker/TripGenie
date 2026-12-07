@@ -4,6 +4,7 @@ export class PlaceCategoryDto {
   id: number;
   name: string;
   nameVi: string | null;
+  translations?: Record<string, string> | null;
   slug: string;
   iconUrl: string | null;
 }
@@ -12,7 +13,14 @@ export class PlaceAreaDto {
   id: number;
   name: string;
   nameVi: string | null;
+  translations?: Record<string, string> | null;
   slug: string;
+}
+
+export class PlaceTranslationFieldsDto {
+  name?: string;
+  description?: string;
+  address?: string;
 }
 
 export class PlaceImageDto {
@@ -50,6 +58,7 @@ export class PlaceItemDto {
   openingHours: Record<string, unknown> | null;
   isOpenNow: boolean | null;
   primaryImage: string | null;
+  translations?: Record<string, PlaceTranslationFieldsDto> | null;
   category: PlaceCategoryDto | null;
   area: PlaceAreaDto | null;
   similarityScore?: number | null;
@@ -88,6 +97,12 @@ export class SearchQueryAnalysisDto {
   alternativeIntents: AlternativeSearchIntentDto[];
 }
 
+export class AppliedSearchFiltersDto {
+  areaId?: number;
+  radiusMeters?: number;
+  isNearbyIntent?: boolean;
+}
+
 export class PaginatedPlacesResponseDto {
   items: PlaceItemDto[];
   meta: PaginationMetaDto;
@@ -99,6 +114,8 @@ export class PaginatedPlacesResponseDto {
   categoryCounts?: Record<string, number>;
   /** Multi-intent analysis metadata when user query includes conflicting spatial intents. */
   queryAnalysis?: SearchQueryAnalysisDto;
+  /** Backend-resolved filters so Frontend stays a thin client synced to Single-Brain analysis. */
+  appliedFilters?: AppliedSearchFiltersDto;
 }
 
 export class CategoryItemDto {

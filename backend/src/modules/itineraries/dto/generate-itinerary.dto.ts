@@ -49,7 +49,6 @@ export interface TravelPaceFallbackSlot {
   start: string;
   end: string;
   dur: number;
-  note: string;
   isMeal?: boolean;
 }
 
@@ -74,32 +73,10 @@ export const TRAVEL_PACE_CONFIG: Readonly<
     promptRule:
       'Mức Thư thả (RELAXED): sắp xếp CHÍNH XÁC 4–5 hoạt động/ngày (bao gồm các bữa ăn chính, ưu tiên nhịp chậm rãi, có khoảng nghỉ giữa các buổi, không chạy sô).',
     fallbackSlots: [
-      {
-        start: '09:00',
-        end: '11:00',
-        dur: 120,
-        note: 'Tham quan thư thả buổi sáng',
-      },
-      {
-        start: '11:45',
-        end: '13:15',
-        dur: 90,
-        note: 'Ăn trưa đặc sản và nghỉ trưa',
-        isMeal: true,
-      },
-      {
-        start: '15:00',
-        end: '17:00',
-        dur: 120,
-        note: 'Dạo cảnh hoặc cà phê thư giãn buổi chiều',
-      },
-      {
-        start: '18:30',
-        end: '20:00',
-        dur: 90,
-        note: 'Thưởng thức bữa tối đặc sản địa phương',
-        isMeal: true,
-      },
+      { start: '09:00', end: '11:00', dur: 120 },
+      { start: '11:45', end: '13:15', dur: 90, isMeal: true },
+      { start: '15:00', end: '17:00', dur: 120 },
+      { start: '18:30', end: '20:00', dur: 90, isMeal: true },
     ],
   },
   [TravelPaceEnum.BALANCED]: {
@@ -110,35 +87,12 @@ export const TRAVEL_PACE_CONFIG: Readonly<
     promptRule:
       'Mức Cân bằng (BALANCED): sắp xếp CHÍNH XÁC 6–7 hoạt động/ngày (bao gồm 3 bữa ăn và các điểm tham quan sáng/chiều/tối hài hòa).',
     fallbackSlots: [
-      {
-        start: '07:30',
-        end: '08:30',
-        dur: 60,
-        note: 'Ăn sáng đặc sản truyền thống',
-        isMeal: true,
-      },
-      { start: '09:00', end: '11:00', dur: 120, note: 'Khám phá buổi sáng' },
-      {
-        start: '11:30',
-        end: '13:00',
-        dur: 90,
-        note: 'Ăn trưa đặc sản',
-        isMeal: true,
-      },
-      { start: '14:00', end: '16:00', dur: 120, note: 'Tham quan chiều' },
-      {
-        start: '16:30',
-        end: '17:45',
-        dur: 75,
-        note: 'Cà phê thư giãn & ngắm hoàng hôn',
-      },
-      {
-        start: '18:30',
-        end: '20:30',
-        dur: 120,
-        note: 'Ăn tối và dạo phố đêm',
-        isMeal: true,
-      },
+      { start: '07:30', end: '08:30', dur: 60, isMeal: true },
+      { start: '09:00', end: '11:00', dur: 120 },
+      { start: '11:30', end: '13:00', dur: 90, isMeal: true },
+      { start: '14:00', end: '16:00', dur: 120 },
+      { start: '16:30', end: '17:45', dur: 75 },
+      { start: '18:30', end: '20:30', dur: 120, isMeal: true },
     ],
   },
   [TravelPaceEnum.PACKED]: {
@@ -149,51 +103,13 @@ export const TRAVEL_PACE_CONFIG: Readonly<
     promptRule:
       'Mức Khám phá nhiều (PACKED): sắp xếp CHÍNH XÁC 7–8 hoạt động/ngày (tối ưu từ sáng sớm tới tối muộn, bao gồm 3 bữa ăn, điểm tham quan, café check-in và trải nghiệm đêm hợp tuyến).',
     fallbackSlots: [
-      {
-        start: '07:15',
-        end: '08:15',
-        dur: 60,
-        note: 'Ăn sáng đặc sản địa phương',
-        isMeal: true,
-      },
-      {
-        start: '08:30',
-        end: '10:00',
-        dur: 90,
-        note: 'Điểm tham quan buổi sáng sớm',
-      },
-      {
-        start: '10:15',
-        end: '11:30',
-        dur: 75,
-        note: 'Khám phá điểm nổi bật buổi sáng',
-      },
-      {
-        start: '11:45',
-        end: '13:00',
-        dur: 75,
-        note: 'Ăn trưa đặc sản địa phương',
-        isMeal: true,
-      },
-      {
-        start: '13:45',
-        end: '15:30',
-        dur: 105,
-        note: 'Tham quan & trải nghiệm buổi chiều',
-      },
-      {
-        start: '16:00',
-        end: '17:30',
-        dur: 90,
-        note: 'Cà phê check-in & ngắm hoàng hôn',
-      },
-      {
-        start: '18:30',
-        end: '20:30',
-        dur: 120,
-        note: 'Ăn tối, chợ đêm và dạo phố',
-        isMeal: true,
-      },
+      { start: '07:15', end: '08:15', dur: 60, isMeal: true },
+      { start: '08:30', end: '10:00', dur: 90 },
+      { start: '10:15', end: '11:30', dur: 75 },
+      { start: '11:45', end: '13:00', dur: 75, isMeal: true },
+      { start: '13:45', end: '15:30', dur: 105 },
+      { start: '16:00', end: '17:30', dur: 90 },
+      { start: '18:30', end: '20:30', dur: 120, isMeal: true },
     ],
   },
 };

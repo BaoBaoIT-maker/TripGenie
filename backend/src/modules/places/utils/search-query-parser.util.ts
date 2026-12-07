@@ -6,13 +6,15 @@ import {
 } from '../places.constants';
 import {
   buildNormalizedSpanIndex,
-  buildPhraseRegex,
+  type CompiledPhrase,
+  compilePhrase,
   dedupeLongestFirst,
   escapeRegex,
   normalizeFullWidthPunct,
   normalizeSearchText,
+  type NormalizedSpanIndex,
   splitAtLastConnector,
-  stripNormalizedPhrase,
+  stripCompiledPhrase,
   stripOriginalRanges,
 } from './unicode-span.util';
 import {
@@ -21,6 +23,7 @@ import {
   type GazetteerAreaEntry,
   type GazetteerCoords,
   isDescendantArea,
+  isToneCompatibleWithArea,
   resolveAreaFromGazetteer,
   type SearchEntityGazetteer,
 } from './search-gazetteer.util';
@@ -67,10 +70,12 @@ export interface AnalyzeSearchQueryOptions {
 
 export interface CompiledLocaleGrammar {
   nearbyPhrases: string[];
+  nearbyEntries: CompiledPhrase[];
   conjunctions: string[];
   landmarkConnectors: string[];
   areaConnectors: string[];
   stopWords: string[];
+  stopWordEntries: CompiledPhrase[];
   distanceUnits: Readonly<Record<string, DistanceUnitKind>>;
   distanceRegex: RegExp | null;
   clauseDelimiterRegex: RegExp;
@@ -84,7 +89,7 @@ const compiledGrammarCache = new Map<string, CompiledLocaleGrammar>();
 
 /**
  * Compiles and caches prepositional search grammar strictly for the specified active locales.
- * Scoping locales prevents cross-language short-word collisions as more languages are added.
+ * Pre-compiles phrase regexes once so query parsing runs with zero per-request regex compilation.
  */
 export function compileLocaleGrammar(
   locales?: readonly AppLocale[],
@@ -148,10 +153,12 @@ export function compileLocaleGrammar(
 
   const compiled: CompiledLocaleGrammar = {
     nearbyPhrases,
+    nearbyEntries: nearbyPhrases.map(compilePhrase),
     conjunctions,
     landmarkConnectors,
     areaConnectors,
     stopWords,
+    stopWordEntries: stopWords.map(compilePhrase),
     distanceUnits,
     distanceRegex,
     clauseDelimiterRegex: new RegExp(delimiterPattern, 'gi'),
@@ -166,8 +173,8 @@ function isNearbyPhraseOnly(
   grammar: CompiledLocaleGrammar,
 ): boolean {
   const norm = normalizeSearchText(text);
-  return grammar.nearbyPhrases.some((phrase) =>
-    buildPhraseRegex(phrase).test(norm),
+  return grammar.nearbyEntries.some(
+    (entry) => norm.includes(entry.phrase) && entry.testRegex.test(norm),
   );
 }
 
@@ -176,11 +183,11 @@ function stripConnectorStopWords(
   grammar: CompiledLocaleGrammar,
 ): string {
   let working = text.replace(/^[\s,;|\-\/]+|[\s,;|\-\/]+$/g, '').trim();
-  for (const stop of grammar.stopWords) {
-    const res = stripNormalizedPhrase(working, stop);
-    if (res.matched) {
-      working = res.remaining;
-    }
+  let spanIdx: NormalizedSpanIndex | undefined;
+  for (const stopEntry of grammar.stopWordEntries) {
+    const res = stripCompiledPhrase(working, stopEntry, spanIdx);
+    working = res.remaining;
+    spanIdx = res.nextIdx;
   }
   return working
     .replace(/^[\s,;|\-\/]+|[\s,;|\-\/]+$/g, '')
@@ -220,9 +227,13 @@ function parseSingleClause(
   let matchedAreaCoords: GazetteerCoords | undefined;
   let matchedAreaFromAreaLandmark = false;
 
+  // Lazy span index shared across all phrase passes and invalidated only on string mutation.
+  let spanIdx: NormalizedSpanIndex | undefined = working
+    ? buildNormalizedSpanIndex(working)
+    : undefined;
+
   // 1. Extract Distance / Radius from locale grammar config
-  if (grammar.distanceRegex) {
-    const spanIdx = buildNormalizedSpanIndex(working);
+  if (grammar.distanceRegex && spanIdx) {
     const distMatch = spanIdx.norm.match(grammar.distanceRegex);
     if (distMatch && distMatch.index !== undefined) {
       const rawVal = parseFloat(distMatch[1]);
@@ -236,16 +247,18 @@ function parseSingleClause(
         working = stripOriginalRanges(working, [
           [spanIdx.origStart[startNorm], spanIdx.origEnd[endNorm - 1]],
         ]);
+        spanIdx = undefined;
       }
     }
   }
 
   // 2. Detect Nearby Device Intent
-  for (const phrase of grammar.nearbyPhrases) {
-    const stripped = stripNormalizedPhrase(working, phrase);
+  for (const nearbyEntry of grammar.nearbyEntries) {
+    const stripped = stripCompiledPhrase(working, nearbyEntry, spanIdx);
+    working = stripped.remaining;
+    spanIdx = stripped.nextIdx;
     if (stripped.matched) {
       isNearbyIntent = true;
-      working = stripped.remaining;
     }
   }
 
@@ -272,6 +285,7 @@ function parseSingleClause(
       areaName = areaSplit.after;
     }
     working = areaSplit.before;
+    spanIdx = undefined;
     const areaEntry = resolveAreaFromGazetteer(areaName, gazetteer);
     if (areaEntry) {
       matchedAreaId = areaEntry.id;
@@ -293,6 +307,7 @@ function parseSingleClause(
     ) {
       landmarkAnchor = landmarkSplit.after;
       working = landmarkSplit.before;
+      spanIdx = undefined;
       const exactLandmarkArea = resolveAreaFromGazetteer(
         landmarkAnchor,
         gazetteer,
@@ -316,13 +331,18 @@ function parseSingleClause(
 
   // 5. Fallback Gazetteer match when user omits prepositions (e.g., "cafe đà nẵng", "ホイアン カフェ")
   if (gazetteer && matchedAreaId === undefined && !landmarkAnchor) {
-    for (const { alias, area } of gazetteer.areaAliases) {
-      const stripped = stripNormalizedPhrase(working, alias);
-      if (stripped.matched) {
-        areaName = area.displayName;
-        matchedAreaId = area.id;
-        matchedAreaCoords = area.coords;
+    for (const entry of gazetteer.areaAliases) {
+      const stripped = stripCompiledPhrase(working, entry.compiled, spanIdx);
+      spanIdx = stripped.nextIdx;
+      if (
+        stripped.matched &&
+        isToneCompatibleWithArea(stripped.matchedOrig ?? '', entry.area)
+      ) {
+        areaName = entry.area.displayName;
+        matchedAreaId = entry.area.id;
+        matchedAreaCoords = entry.area.coords;
         working = stripped.remaining;
+        spanIdx = undefined;
         break;
       }
     }
@@ -339,11 +359,12 @@ function parseSingleClause(
     gazetteer?.categoryAliases ?? DEFAULT_CATEGORY_ALIASES;
   const matchedSlugs = new Set<string>();
   if (!isHyphenatedProperTitle) {
-    for (const { alias, slug } of categoryAliases) {
-      const stripped = stripNormalizedPhrase(working, alias);
+    for (const entry of categoryAliases) {
+      const stripped = stripCompiledPhrase(working, entry.compiled, spanIdx);
+      working = stripped.remaining;
+      spanIdx = stripped.nextIdx;
       if (stripped.matched) {
-        matchedSlugs.add(slug);
-        working = stripped.remaining;
+        matchedSlugs.add(entry.slug);
       }
     }
   }
@@ -444,9 +465,11 @@ function extractTargetPrefix(
     return stripConnectorStopWords(landmarkOrAreaSplit.before, grammar);
   }
   let working = clauseText;
-  for (const phrase of grammar.nearbyPhrases) {
-    const res = stripNormalizedPhrase(working, phrase);
-    if (res.matched) working = res.remaining;
+  let spanIdx: NormalizedSpanIndex | undefined;
+  for (const nearbyEntry of grammar.nearbyEntries) {
+    const res = stripCompiledPhrase(working, nearbyEntry, spanIdx);
+    working = res.remaining;
+    spanIdx = res.nextIdx;
   }
   return stripConnectorStopWords(working, grammar);
 }

@@ -61,10 +61,7 @@
   "planner": {
     "fallback": {
       "title": "Hành trình khám phá {dest} {days} ngày",
-      "description": "Lịch trình được tối ưu hóa theo các địa điểm nổi bật tại {dest}.",
-      "dayTheme": "Khám phá các điểm nổi bật {dest} - Ngày {day}",
-      "emptyDayTheme": "Khám phá {dest} - Ngày {day}",
-      "activityNote": "Tham quan và trải nghiệm {placeName}"
+      "description": "Lịch trình được tối ưu hóa theo các địa điểm nổi bật tại {dest}."
     }
   },
   "weather": {

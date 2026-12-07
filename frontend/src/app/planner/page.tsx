@@ -40,7 +40,7 @@ import {
   DEFAULT_TRIP_DAYS,
   type ItineraryScope,
 } from '@/features/planner/constants/itinerary.constants';
-import { useI18n } from '@/i18n';
+import { getActivityDisplayName, pickLocalizedName, useI18n } from '@/i18n';
 import type { ItineraryDetail } from '@/types/itinerary';
 
 function isPastTrip(endDate?: string | null, startDate?: string | null): boolean {
@@ -319,9 +319,8 @@ export default function PlannerListPage() {
                   alt={spotlightTrip.title}
                   className="w-full h-full object-cover object-center group-hover:scale-102 transition-transform duration-700 ease-out"
                 />
-                {/* Natural, breathable scrim gradient: deeper on mobile to guarantee crystal-clear text readability */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/30" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/25 to-transparent" />
+                {/* Breathable Deep Travel Navy scrim: brightens photography while keeping bottom text WCAG 2.2 AA readable */}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#10243A]/80 via-[#10243A]/25 to-transparent" />
               </div>
 
               {/* Spotlight Content Container (Relative z-10 for natural flex flow without height-clipping) */}
@@ -336,7 +335,7 @@ export default function PlannerListPage() {
                         className={`size-8 rounded-xl backdrop-blur-md flex items-center justify-center transition-all shadow-xs cursor-pointer ${
                           selectedIds.includes(spotlightTrip.id)
                             ? 'bg-[#0194F3] text-white ring-2 ring-white'
-                            : 'bg-black/50 text-white hover:bg-black/70 border border-white/20'
+                            : 'bg-[#10243A]/45 text-white hover:bg-[#10243A]/65 border border-white/20'
                         }`}
                       >
                         {selectedIds.includes(spotlightTrip.id) ? (
@@ -347,7 +346,7 @@ export default function PlannerListPage() {
                       </button>
                     )}
 
-                    <span className="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-semibold backdrop-blur-md border border-white/15">
+                    <span className="px-3 py-1 rounded-full bg-[#10243A]/45 text-white text-xs font-semibold backdrop-blur-md border border-white/20">
                       {t('planner.common.durationCompact', {
                         days: spotlightTrip.totalDays || spotlightTrip.days?.length || DEFAULT_TRIP_DAYS,
                         nights: Math.max(
@@ -374,7 +373,16 @@ export default function PlannerListPage() {
                             className="w-4 h-4 object-contain shrink-0"
                           />
                           <span>
-                            {spotlightTrip.destination || t('planner.common.destinationFallback')} • {weather.label}
+                            {pickLocalizedName(
+                              {
+                                name: spotlightTrip.areaName,
+                                nameVi: spotlightTrip.areaNameVi,
+                                translations: spotlightTrip.areaTranslations,
+                              },
+                              locale,
+                              spotlightTrip.destination || t('planner.common.destinationFallback'),
+                            )}{' '}
+                            • {weather.label}
                           </span>
                         </span>
                       );
@@ -478,7 +486,9 @@ export default function PlannerListPage() {
                         ) || 0;
                       const samplePlaces =
                         spotlightTrip.days
-                          ?.flatMap((d) => d.activities?.map((a) => a.placeName) || [])
+                          ?.flatMap((d) =>
+                            d.activities?.map((a) => getActivityDisplayName(a, locale)) || [],
+                          )
                           .slice(0, 4) || [];
                       if (totalActivities === 0) return null;
                       return (

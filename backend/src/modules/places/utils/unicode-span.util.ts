@@ -10,6 +10,13 @@ export interface NormalizedSpanIndex {
   origEnd: number[];
 }
 
+export interface CompiledPhrase {
+  phrase: string;
+  regex: RegExp;
+  testRegex: RegExp;
+  isCjk: boolean;
+}
+
 export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -81,6 +88,15 @@ export function buildPhraseRegex(phrase: string, global = false): RegExp {
   return new RegExp(pattern, global ? 'gi' : 'i');
 }
 
+export function compilePhrase(phrase: string): CompiledPhrase {
+  return {
+    phrase,
+    regex: buildPhraseRegex(phrase, true),
+    testRegex: buildPhraseRegex(phrase, false),
+    isCjk: CJK_CHAR_REGEX.test(phrase),
+  };
+}
+
 export function stripOriginalRanges(
   text: string,
   ranges: Array<[number, number]>,
@@ -102,21 +118,33 @@ export function stripOriginalRanges(
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
-export function stripNormalizedPhrase(
+/**
+ * Strips a pre-compiled phrase using an optional pre-computed span index.
+ * Returns `nextIdx` intact when unmatched so callers avoid redundant NFD normalization in loops.
+ */
+export function stripCompiledPhrase(
   originalText: string,
-  phrase: string,
-): { matched: boolean; remaining: string } {
-  if (!originalText || !phrase) {
-    return { matched: false, remaining: originalText };
+  compiled: CompiledPhrase,
+  existingIdx?: NormalizedSpanIndex,
+): {
+  matched: boolean;
+  remaining: string;
+  matchedOrig?: string;
+  nextIdx?: NormalizedSpanIndex;
+} {
+  if (!originalText || !compiled.phrase) {
+    return { matched: false, remaining: originalText, nextIdx: existingIdx };
   }
-  const idx = buildNormalizedSpanIndex(originalText);
-  const regex = buildPhraseRegex(phrase, true);
-  const ranges: Array<[number, number]> = [];
+  const idx = existingIdx ?? buildNormalizedSpanIndex(originalText);
+  if (!idx.norm.includes(compiled.phrase)) {
+    return { matched: false, remaining: originalText, nextIdx: idx };
+  }
 
-  for (const m of idx.norm.matchAll(regex)) {
+  const ranges: Array<[number, number]> = [];
+  for (const m of idx.norm.matchAll(compiled.regex)) {
     const matchIndex = m.index ?? 0;
     const matchedStr = m[0];
-    const leadingDelimMatch = !CJK_CHAR_REGEX.test(phrase)
+    const leadingDelimMatch = !compiled.isCjk
       ? matchedStr.match(/^[\s,.;:!?()|+\-]+/)
       : null;
     const offset = leadingDelimMatch ? leadingDelimMatch[0].length : 0;
@@ -128,9 +156,23 @@ export function stripNormalizedPhrase(
   }
 
   if (ranges.length === 0) {
-    return { matched: false, remaining: originalText };
+    return { matched: false, remaining: originalText, nextIdx: idx };
   }
-  return { matched: true, remaining: stripOriginalRanges(originalText, ranges) };
+  const [firstStart, firstEnd] = ranges[0];
+  return {
+    matched: true,
+    matchedOrig: originalText.slice(firstStart, firstEnd),
+    remaining: stripOriginalRanges(originalText, ranges),
+    nextIdx: undefined,
+  };
+}
+
+export function stripNormalizedPhrase(
+  originalText: string,
+  phrase: string,
+): { matched: boolean; remaining: string } {
+  const res = stripCompiledPhrase(originalText, compilePhrase(phrase));
+  return { matched: res.matched, remaining: res.remaining };
 }
 
 export function splitAtLastConnector(

@@ -13,6 +13,31 @@ export const PLACE_SEARCH_CONFIG = {
   MAX_COMMA_LOCATION_WORDS: 4,
   METERS_PER_KM: 1000,
   METERS_PER_MILE: 1609.34,
+  EMBEDDING_CACHE_MAX_SIZE: 200,
+  EMBEDDING_TIMEOUT_MS: 5000,
+} as const;
+
+export const PLACE_ENRICHMENT_CONFIG = {
+  TARGET_LOCALES: ['en'] as readonly AppLocale[],
+  LOCALE_LABELS: {
+    vi: 'Vietnamese',
+    en: 'English',
+  } as Readonly<Record<AppLocale, string>>,
+  DEFAULT_BATCH_SIZE: 20,
+  BATCH_CONCURRENCY: 4,
+  EMBEDDING_CONCURRENCY: 5,
+  EMBEDDING_CHUNK_SIZE: 100,
+  EMBEDDING_BATCH_SIZE: 50,
+  EMBEDDING_BATCH_DELAY_MS: 600,
+  MAX_HTTP_LIMIT: 200,
+  DEFAULT_HTTP_LIMIT: 40,
+  MAX_SAMPLE_ITEMS: 25,
+  REQUEST_TIMEOUT_MS: 45_000,
+  BATCH_DELAY_MS: 500,
+  MAX_RETRIES: 3,
+  RETRY_BASE_DELAY_MS: 1_500,
+  GEMINI_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta',
+  DEFAULT_GEMINI_MODEL: 'gemini-2.5-flash',
 } as const;
 
 export interface LocaleSearchGrammar {

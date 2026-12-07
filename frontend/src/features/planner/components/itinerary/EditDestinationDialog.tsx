@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AppModalPortal } from '@/components/common/AppModalPortal';
-import { useI18n } from '@/i18n';
+import { getActivityDisplayName, useI18n } from '@/i18n';
 import { ModalCopilotAssist } from './ModalCopilotAssist';
 import { DESTINATION_TIME_DEFAULTS } from '../../constants/itinerary.constants';
 import type { ItineraryActivity, ItineraryDay, UpdateDestinationRequest } from '@/types/itinerary';
@@ -46,7 +46,8 @@ function EditDestinationForm({
   canEdit = true,
   onAskCopilot,
 }: EditDestinationFormProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const displayActivityName = getActivityDisplayName(activity, locale);
   const [dayNumber, setDayNumber] = useState<number>(() => findInitialDayNumber(activity, days));
   const [startTime, setStartTime] = useState(
     activity.startTime || DESTINATION_TIME_DEFAULTS.DEFAULT_START,
@@ -97,7 +98,7 @@ function EditDestinationForm({
             <h2 id="edit-destination-title" className="text-sm font-bold text-slate-900">
               {t('planner.editDestination.title')}
             </h2>
-            <p className="text-xs text-slate-500 truncate mt-0.5">{activity.placeName}</p>
+            <p className="text-xs text-slate-500 truncate mt-0.5">{displayActivityName}</p>
           </div>
         </div>
         <button
@@ -138,7 +139,6 @@ function EditDestinationForm({
               {days.map((d) => (
                 <option key={d.dayNumber} value={d.dayNumber}>
                   {t('planner.common.day', { n: d.dayNumber })}
-                  {d.theme ? ` — ${d.theme}` : ''}
                 </option>
               ))}
             </select>
@@ -202,7 +202,7 @@ function EditDestinationForm({
           <div className="pt-1">
             <ModalCopilotAssist
               context="edit"
-              placeName={activity.placeName}
+              placeName={displayActivityName}
               dayNumber={dayNumber}
               canEdit={canEdit}
               onAskCopilot={(prompt) => {

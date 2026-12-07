@@ -1,3 +1,5 @@
+import type { PlaceTranslationFields } from './place';
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Types mirroring backend contract (itinerary-planner.service.ts)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -143,6 +145,7 @@ export interface ItineraryActivity {
   id?: string;
   placeId: string;
   placeName: string;
+  placeTranslations?: Record<string, PlaceTranslationFields> | null;
   startTime: string | null; // "HH:mm"
   endTime: string | null;
   durationMinutes: number | null;
@@ -154,6 +157,8 @@ export interface ItineraryActivity {
   imageUrl: string | null;
   thumbnailUrl?: string | null;
   categoryName: string | null;
+  categoryNameEn?: string | null;
+  categoryTranslations?: Record<string, string> | null;
   distanceToNextKm: number | null;
   durationToNextMinutes?: number | null;
   travelModeToNext?: 'WALK' | 'BIKE' | 'CAR' | null;
@@ -173,6 +178,7 @@ export interface ItineraryDayLodging {
   isAutoSuggested: boolean;
   placeId: string;
   name: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address: string | null;
   latitude: number;
   longitude: number;
@@ -188,6 +194,7 @@ export interface ItineraryDayLodging {
 export interface ItineraryLodgingSuggestionItem {
   placeId: string;
   name: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address: string | null;
   latitude: number;
   longitude: number;
@@ -229,7 +236,6 @@ export interface UpdateItineraryLodgingRequest {
 
 export interface ItineraryDay {
   dayNumber: number;
-  theme: string;
   lodging?: ItineraryDayLodging | null;
   activities: ItineraryActivity[];
 }
@@ -329,6 +335,7 @@ export interface CopilotChatResponse {
 export interface AlternativePlaceItem {
   id: string;
   name: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address: string;
   latitude: number;
   longitude: number;
@@ -337,6 +344,8 @@ export interface AlternativePlaceItem {
   priceLevel: string | null;
   imageUrl: string | null;
   categoryName: string;
+  categoryNameEn?: string | null;
+  categoryTranslations?: Record<string, string> | null;
   distanceKm?: number;
 }
 

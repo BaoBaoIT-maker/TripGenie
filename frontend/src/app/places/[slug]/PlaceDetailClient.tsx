@@ -31,6 +31,8 @@ import { useI18n } from "@/i18n";
 import {
   getPlaceCityLabel,
   getPlaceDescription,
+  getPlaceDisplayAddress,
+  getPlaceDisplayName,
   getPlaceOpenStatusText,
   getPlacePriceRangeText,
 } from "@/i18n";
@@ -62,6 +64,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [mainImgError, setMainImgError] = useState(false);
   const [failedThumbnails, setFailedThumbnails] = useState<Record<number, boolean>>({});
+  const displayName = place ? getPlaceDisplayName(place, locale) : "";
 
   const toggleMutation = useToggleFavorite({
     onSaved: (data) => {
@@ -69,7 +72,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
       if (data.isSaved) {
         toast.success(
           t("place.savedToCollection", {
-            name: place.name,
+            name: displayName,
             collection: DEFAULT_COLLECTION_TITLE,
           }),
           {
@@ -80,7 +83,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
           }
         );
       } else {
-        toast.info(t("place.unsavedPlace", { name: place.name }));
+        toast.info(t("place.unsavedPlace", { name: displayName }));
       }
     },
   });
@@ -260,7 +263,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
           </Link>
           <span className="text-slate-300">/</span>
           <span className="font-semibold text-[#10243A] truncate max-w-[220px]">
-            {place.name}
+            {displayName}
           </span>
         </nav>
       </div>
@@ -282,7 +285,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
             <>
               <Image
                 src={displayedCover}
-                alt={place.name}
+                alt={displayName}
                 fill
                 priority
                 unoptimized={
@@ -317,7 +320,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                 <i className="fa-solid fa-camera text-xl" aria-hidden="true" />
               </div>
               <h2 className="text-base font-bold text-[#10243A]">
-                {t("place.detail.noPhotoHeading", { name: place.name })}
+                {t("place.detail.noPhotoHeading", { name: displayName })}
               </h2>
               <p className="text-xs text-slate-500 mt-1 max-w-sm">
                 {pd.noPhotoDesc}
@@ -362,7 +365,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                     <>
                       <Image
                         src={img}
-                        alt={`${place.name} - ${galleryIdx + 1}`}
+                        alt={`${displayName} - ${galleryIdx + 1}`}
                         fill
                         unoptimized={
                           img.includes("wikimedia.org") ||
@@ -424,7 +427,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
 
       {/* 3. Owner-Only Contributed Photos Strip (Uploading / Pending / Error with Retry) */}
       <PendingContributedPhotosStrip
-        placeName={place.name}
+        placeName={displayName}
         photos={contributedPhotos}
         onRetry={retryPhotoUpload}
         onDismiss={dismissPhotoUpload}
@@ -435,7 +438,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2.5 min-w-0">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#10243A] leading-tight">
-              {place.name}
+              {displayName}
             </h1>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-600">
@@ -482,7 +485,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                   aria-hidden="true"
                 />
                 <span className="underline decoration-slate-300 underline-offset-4 hover:decoration-[#0194F3]">
-                  {place.address}
+                  {getPlaceDisplayAddress(place, locale)}
                 </span>
               </Link>
             </div>
@@ -651,7 +654,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
           {/* Community Reviews & Ratings Section */}
           <PlaceReviewsSection
             placeId={place.id}
-            placeName={place.name}
+            placeName={displayName}
             placeSlug={initialSlug || place.slug}
             initialRating={place.rating}
             initialReviewCount={place.reviewCount}
@@ -802,7 +805,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
 
       {/* Full-Screen Photo Gallery Lightbox Modal */}
       <PlacePhotoLightboxModal
-        placeName={place.name}
+        placeName={displayName}
         images={galleryImages}
         open={lightboxIndex !== null}
         activeIndex={lightboxIndex ?? 0}

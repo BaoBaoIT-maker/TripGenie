@@ -2,7 +2,11 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { TripGenieMark } from '@/components/common/TripGenieMark';
-import { useI18n } from '@/i18n';
+import {
+  getActivityCategoryLabel,
+  getActivityDisplayName,
+  useI18n,
+} from '@/i18n';
 import { placeService } from '@/services/place.service';
 import { CopilotProposal, ItineraryDay } from '@/types/itinerary';
 import { AiThinkingIndicator } from './AiThinkingIndicator';
@@ -160,8 +164,11 @@ interface CopilotRecommendationCardProps {
     dayNumber: number;
     placeId?: string;
     placeName: string;
+    placeTranslations?: ItineraryDay['activities'][number]['placeTranslations'];
     startTime?: string | null;
     categoryName?: string | null;
+    categoryNameEn?: string | null;
+    categoryTranslations?: Record<string, string> | null;
     imageUrl?: string | null;
   }>;
   isPending: boolean;
@@ -185,7 +192,7 @@ function CopilotRecommendationCard({
   onLocatePlaceOnMap,
   onSendAction,
 }: CopilotRecommendationCardProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const isAddOpen =
     activeActionMenu?.msgIndex === msgIndex &&
     activeActionMenu?.recIndex === recIdx &&
@@ -198,10 +205,16 @@ function CopilotRecommendationCard({
 
   const matchedActivity = useMemo(() => {
     const clean = rec.name.toLowerCase().trim();
-    return existingActivities.find(
-      (a) => a.placeName.toLowerCase().includes(clean) || clean.includes(a.placeName.toLowerCase())
-    );
-  }, [existingActivities, rec.name]);
+    return existingActivities.find((a) => {
+      const display = getActivityDisplayName(a, locale).toLowerCase();
+      return (
+        a.placeName.toLowerCase().includes(clean) ||
+        clean.includes(a.placeName.toLowerCase()) ||
+        display.includes(clean) ||
+        clean.includes(display)
+      );
+    });
+  }, [existingActivities, locale, rec.name]);
 
   const [resolvedInfo, setResolvedInfo] = useState<PlaceResolvedInfo | null>(() => {
     if (matchedActivity?.imageUrl) {
@@ -461,7 +474,10 @@ function CopilotRecommendationCard({
 
           {existingActivities.length > 0 && (
             <div className="max-h-40 overflow-y-auto space-y-1 pr-0.5">
-              {existingActivities.map((act) => (
+              {existingActivities.map((act) => {
+                const actDisplayName = getActivityDisplayName(act, locale);
+                const actCategoryLabel = getActivityCategoryLabel(act, locale);
+                return (
                 <button
                   key={`${act.dayNumber}-${act.placeId || act.placeName}`}
                   type="button"
@@ -469,7 +485,7 @@ function CopilotRecommendationCard({
                   onClick={() => {
                     onSendAction(
                       t('planner.copilot.promptSwapSpecific', {
-                        oldPlace: act.placeName,
+                        oldPlace: actDisplayName,
                         newPlace: rec.name,
                       })
                     );
@@ -481,17 +497,18 @@ function CopilotRecommendationCard({
                     <span className="text-[10px] text-[#0194F3] font-semibold block">
                       {t('planner.common.day', { n: act.dayNumber })}
                       {act.startTime ? ` • ${act.startTime}` : ''}
-                      {act.categoryName ? ` • ${act.categoryName}` : ''}
+                      {actCategoryLabel ? ` • ${actCategoryLabel}` : ''}
                     </span>
                     <span className="font-medium text-slate-800 truncate block group-hover:text-slate-900">
-                      {act.placeName}
+                      {actDisplayName}
                     </span>
                   </div>
                   <span className="text-xs font-medium text-[#0194F3] bg-sky-50 group-hover:bg-[#0194F3] group-hover:text-white px-2 py-0.5 rounded-md border border-sky-200/80 shrink-0 transition-colors">
                     {t('planner.copilot.recReplaceThis')}
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -549,7 +566,7 @@ export default function CopilotDrawer({
   onLocatePlaceOnMap,
   canEdit = true,
 }: CopilotDrawerProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [inputValue, setInputValue] = useState('');
   const [activeActionMenu, setActiveActionMenu] = useState<{
     msgIndex: number;

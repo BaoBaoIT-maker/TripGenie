@@ -12,6 +12,8 @@ import { AdminCrawlerService } from './admin-crawler.service';
 import { CrawlerRepository, CreateJobRecordParams } from './crawler.repository';
 import { REDIS_CLIENT_TOKEN } from '../../database/redis.module';
 import { AdminEventsService } from '../admin/events/admin-events.service';
+import { PlaceEnrichmentService } from '../places/services/place-enrichment.service';
+import { PlacesService } from '../places/places.service';
 import { CRAWLER_QUEUE_NAME, CRAWLER_REDIS_KEYS } from './crawler.constants';
 
 describe('AdminCrawlerService', () => {
@@ -27,6 +29,12 @@ describe('AdminCrawlerService', () => {
   };
   let adminEventsService: {
     emit: jest.Mock;
+  };
+  let placeEnrichmentService: {
+    enrichMissingTranslations: jest.Mock;
+  };
+  let placesService: {
+    syncEmbeddings: jest.Mock;
   };
 
   const mockJob = {
@@ -106,6 +114,13 @@ describe('AdminCrawlerService', () => {
       upsertCandidateBatch: jest.fn().mockResolvedValue(1),
       verifyAttemptOwnership: jest.fn().mockResolvedValue(true),
       findStaleRunningJobs: jest.fn().mockResolvedValue([]),
+      importApprovedCandidates: jest.fn().mockResolvedValue({
+        totalProcessed: 0,
+        imported: 0,
+        duplicate: 0,
+        error: 0,
+        importedPlaceIds: [],
+      }),
     } as unknown as jest.Mocked<CrawlerRepository>;
 
     crawlQueue = {
@@ -126,6 +141,23 @@ describe('AdminCrawlerService', () => {
       emit: jest.fn().mockResolvedValue(true),
     };
 
+    placeEnrichmentService = {
+      enrichMissingTranslations: jest.fn().mockResolvedValue({
+        processed: 2,
+        enriched: 2,
+        skipped: 0,
+        failed: 0,
+      }),
+    };
+
+    placesService = {
+      syncEmbeddings: jest.fn().mockResolvedValue({
+        processed: 2,
+        succeeded: 2,
+        failed: 0,
+      }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AdminCrawlerService,
@@ -133,6 +165,8 @@ describe('AdminCrawlerService', () => {
         { provide: getQueueToken(CRAWLER_QUEUE_NAME), useValue: crawlQueue },
         { provide: REDIS_CLIENT_TOKEN, useValue: redis },
         { provide: AdminEventsService, useValue: adminEventsService },
+        { provide: PlaceEnrichmentService, useValue: placeEnrichmentService },
+        { provide: PlacesService, useValue: placesService },
       ],
     }).compile();
 
@@ -502,6 +536,123 @@ describe('AdminCrawlerService', () => {
       );
       expect(logs.length).toBe(2);
       expect(logs[0]).toBe('[LOG] Started crawler');
+    });
+  });
+
+  describe('importCandidates', () => {
+    const flushAsyncChain = async () => {
+      for (let i = 0; i < 6; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    };
+
+    it('queues translation enrichment before embedding sync for newly imported place IDs', async () => {
+      crawlerRepo.findById.mockResolvedValueOnce(mockJob as never);
+      crawlerRepo.importApprovedCandidates.mockResolvedValueOnce({
+        totalProcessed: 2,
+        imported: 2,
+        duplicate: 0,
+        error: 0,
+        importedPlaceIds: ['place-uuid-1', 'place-uuid-2'],
+      });
+
+      const callOrder: string[] = [];
+      placeEnrichmentService.enrichMissingTranslations.mockImplementation(
+        () => {
+          callOrder.push('translate');
+          return Promise.resolve({
+            processed: 2,
+            enriched: 2,
+            skipped: 0,
+            failed: 0,
+          });
+        },
+      );
+      placesService.syncEmbeddings.mockImplementation(() => {
+        callOrder.push('embed');
+        return Promise.resolve({ processed: 2, succeeded: 2, failed: 0 });
+      });
+
+      const res = await service.importCandidates('job-uuid-1', {});
+      expect(res.success).toBe(true);
+      expect(res.enrichmentQueued).toBe(true);
+      expect(res.imported).toBe(2);
+
+      await flushAsyncChain();
+
+      expect(callOrder).toEqual(['translate', 'embed']);
+      expect(
+        placeEnrichmentService.enrichMissingTranslations,
+      ).toHaveBeenCalledWith({
+        placeIds: ['place-uuid-1', 'place-uuid-2'],
+        limit: 2,
+        areaId: 5,
+        syncEmbeddings: false,
+      });
+      expect(placesService.syncEmbeddings).toHaveBeenCalledWith({
+        placeIds: ['place-uuid-1', 'place-uuid-2'],
+        limit: 2,
+        areaId: 5,
+      });
+      expect(adminEventsService.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            jobId: 'job-uuid-1',
+            action: 'POST_IMPORT_ENRICHED',
+            placeCount: 2,
+            translationEnriched: 2,
+            embeddingsSynced: 2,
+          }),
+        }),
+      );
+    });
+
+    it('still syncs embeddings if translation enrichment throws', async () => {
+      crawlerRepo.findById.mockResolvedValueOnce(mockJob as never);
+      crawlerRepo.importApprovedCandidates.mockResolvedValueOnce({
+        totalProcessed: 1,
+        imported: 1,
+        duplicate: 0,
+        error: 0,
+        importedPlaceIds: ['place-uuid-9'],
+      });
+      placeEnrichmentService.enrichMissingTranslations.mockRejectedValueOnce(
+        new Error('GEMINI_API_KEY missing'),
+      );
+
+      const res = await service.importCandidates('job-uuid-1', {});
+      expect(res.success).toBe(true);
+      expect(res.enrichmentQueued).toBe(true);
+
+      await flushAsyncChain();
+
+      expect(placesService.syncEmbeddings).toHaveBeenCalledWith({
+        placeIds: ['place-uuid-9'],
+        limit: 1,
+        areaId: 5,
+      });
+    });
+
+    it('skips enrichment when zero new places are imported', async () => {
+      crawlerRepo.findById.mockResolvedValueOnce(mockJob as never);
+      crawlerRepo.importApprovedCandidates.mockResolvedValueOnce({
+        totalProcessed: 3,
+        imported: 0,
+        duplicate: 3,
+        error: 0,
+        importedPlaceIds: [],
+      });
+
+      const res = await service.importCandidates('job-uuid-1', {});
+      expect(res.success).toBe(true);
+      expect(res.enrichmentQueued).toBe(false);
+
+      await flushAsyncChain();
+
+      expect(
+        placeEnrichmentService.enrichMissingTranslations,
+      ).not.toHaveBeenCalled();
+      expect(placesService.syncEmbeddings).not.toHaveBeenCalled();
     });
   });
 });

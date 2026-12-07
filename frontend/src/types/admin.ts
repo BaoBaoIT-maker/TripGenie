@@ -132,7 +132,6 @@ export interface AdminPlaceImageItem {
 export interface AdminPlaceItem {
   id: string;
   name: string;
-  nameNormalized: string | null;
   description: string | null;
   categoryId: number | null;
   areaId: number | null;

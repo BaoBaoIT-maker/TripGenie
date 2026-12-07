@@ -11,9 +11,11 @@ import { PrismaService } from '../../../database/prisma.service';
 import {
   AppLocale,
   DEFAULT_LOCALE,
+  PlaceTranslationFields,
+  TranslationsMap,
+  parsePlaceTranslations,
   parseTranslationsMap,
 } from '../../../common/i18n/locale.util';
-import { t } from '../../../common/i18n/t.util';
 import {
   TransitService,
   IntercityTransitResult,
@@ -93,7 +95,6 @@ const MS_PER_DAY = 86_400_000;
 /** One planned day while the plan is being assembled (before persistence). */
 interface PlannedDay {
   dayNumber: number;
-  theme: string;
   activities: Array<{
     placeId: string | null;
     placeName: string;
@@ -126,6 +127,7 @@ export interface ItineraryActivity {
   id?: string;
   placeId: string;
   placeName: string;
+  placeTranslations?: Record<string, PlaceTranslationFields> | null;
   startTime: string | null; // "HH:mm"
   endTime: string | null;
   durationMinutes: number | null;
@@ -137,6 +139,8 @@ export interface ItineraryActivity {
   imageUrl: string | null;
   thumbnailUrl?: string | null;
   categoryName: string | null;
+  categoryNameEn?: string | null;
+  categoryTranslations?: TranslationsMap | null;
   distanceToNextKm: number | null; // straight-line to the next stop of the same day
   durationToNextMinutes?: number | null; // realistic travel duration to next stop
   travelModeToNext?: 'WALK' | 'BIKE' | 'CAR' | null;
@@ -155,6 +159,7 @@ export interface ItineraryDayLodging {
   isAutoSuggested: boolean;
   placeId: string;
   name: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address: string | null;
   latitude: number;
   longitude: number;
@@ -170,6 +175,7 @@ export interface ItineraryDayLodging {
 export interface ItineraryLodgingSuggestionItem {
   placeId: string;
   name: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address: string | null;
   latitude: number;
   longitude: number;
@@ -194,7 +200,6 @@ export interface ItineraryLodgingSuggestionsResponse {
 
 export interface ItineraryDay {
   dayNumber: number;
-  theme: string;
   lodging?: ItineraryDayLodging | null;
   activities: ItineraryActivity[];
 }
@@ -255,7 +260,6 @@ interface StoredPlan {
   baseBudgetBreakdown?: UnitBudgetBreakdownInput;
   budgetBreakdown: BudgetBreakdown;
   pace?: string;
-  dayThemes: string[];
   plannedDays?: PlannedDay[];
   tourBriefing?: TourBriefing | null;
 }
@@ -284,6 +288,7 @@ const DETAIL_INCLUDE = {
         select: {
           id: true,
           name: true,
+          translations: true,
           address: true,
           latitude: true,
           longitude: true,
@@ -292,7 +297,9 @@ const DETAIL_INCLUDE = {
           priceLevel: true,
           priceRange: true,
           openingHours: true,
-          category: { select: { name: true, nameVi: true, slug: true } },
+          category: {
+            select: { name: true, nameVi: true, translations: true, slug: true },
+          },
           images: {
             where: { status: 'APPROVED' },
             orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }],
@@ -310,6 +317,7 @@ const DETAIL_INCLUDE = {
         select: {
           id: true,
           name: true,
+          translations: true,
           address: true,
           latitude: true,
           longitude: true,
@@ -317,7 +325,9 @@ const DETAIL_INCLUDE = {
           reviewCount: true,
           priceLevel: true,
           priceRange: true,
-          category: { select: { name: true, nameVi: true, slug: true } },
+          category: {
+            select: { name: true, nameVi: true, translations: true, slug: true },
+          },
           images: {
             where: { status: 'APPROVED' },
             orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }],
@@ -597,6 +607,7 @@ function computeScaledPartyBudget(params: {
 interface CachedLodgingPlace {
   id: string;
   name: string;
+  translations?: Record<string, PlaceTranslationFields> | null;
   address: string | null;
   latitude: number;
   longitude: number;
@@ -759,7 +770,6 @@ export class ItineraryPlannerService {
     const candidateSelect = {
       id: true,
       name: true,
-      nameNormalized: true,
       address: true,
       latitude: true,
       longitude: true,
@@ -998,10 +1008,6 @@ export class ItineraryPlannerService {
 
       const dayRaw = planJson.days?.find((item) => item.dayNumber === d) || {
         dayNumber: d,
-        theme: t(locale, 'planner.fallback.emptyDayTheme', {
-          dest: dto.destinationCity,
-          day: d,
-        }),
         activities: [],
       };
 
@@ -1014,7 +1020,6 @@ export class ItineraryPlannerService {
               startTime: slot.start,
               endTime: slot.end,
               durationMinutes: slot.dur,
-              notes: slot.note,
             }));
 
       const validatedActivities: Array<
@@ -1089,7 +1094,6 @@ export class ItineraryPlannerService {
           endTime: act.endTime || '10:30',
           durationMinutes: act.durationMinutes || 90,
           visitOrder: validatedActivities.length + 1,
-          notes: act.notes || '',
           latitude: Number(resolvedPlace.latitude),
           longitude: Number(resolvedPlace.longitude),
           address: resolvedPlace.address,
@@ -1114,7 +1118,6 @@ export class ItineraryPlannerService {
 
       days.push({
         dayNumber: d,
-        theme: dayRaw.theme || `Ngày ${d}`,
         activities: optimizedActivities,
       });
     }
@@ -1181,7 +1184,6 @@ export class ItineraryPlannerService {
             intercityTransit,
             baseBudgetBreakdown,
             budgetBreakdown,
-            dayThemes: days.map((d) => d.theme),
             plannedDays: days,
           } as unknown as Prisma.InputJsonValue,
         },
@@ -1205,7 +1207,7 @@ export class ItineraryPlannerService {
                 act.estimatedCost != null
                   ? new Prisma.Decimal(act.estimatedCost)
                   : null,
-              notes: act.notes,
+              notes: act.notes?.trim() || null,
             });
           }
         }
@@ -1420,6 +1422,9 @@ export class ItineraryPlannerService {
         id: dest.id,
         placeId: dest.place.id,
         placeName: dest.place.name,
+        placeTranslations: parsePlaceTranslations(
+          (dest.place as { translations?: unknown }).translations,
+        ),
         startTime: startTimeStr,
         endTime: formatTimeOfDay(dest.endTime),
         durationMinutes: dest.estimatedDurationMinutes,
@@ -1432,6 +1437,11 @@ export class ItineraryPlannerService {
         thumbnailUrl: image?.thumbnailUrl ?? null,
         categoryName:
           dest.place.category?.nameVi ?? dest.place.category?.name ?? null,
+        categoryNameEn: dest.place.category?.name ?? null,
+        categoryTranslations: parseTranslationsMap(
+          (dest.place.category as { translations?: unknown } | null)
+            ?.translations,
+        ),
         distanceToNextKm,
         durationToNextMinutes: transitInfo.durationMinutes,
         travelModeToNext: transitInfo.travelMode,
@@ -1568,6 +1578,9 @@ export class ItineraryPlannerService {
           isAutoSuggested: Boolean(lodgingRow.isAutoSuggested),
           placeId: lp.id,
           name: lp.name,
+          translations: parsePlaceTranslations(
+            (lp as { translations?: unknown }).translations,
+          ),
           address: lp.address ?? null,
           latitude: Number(lp.latitude),
           longitude: Number(lp.longitude),
@@ -1589,7 +1602,6 @@ export class ItineraryPlannerService {
 
       return {
         dayNumber,
-        theme: stored.dayThemes?.[i] ?? `Ngày ${dayNumber}`,
         lodging,
         activities: dayActivities,
       };
@@ -2342,6 +2354,7 @@ export class ItineraryPlannerService {
       select: {
         id: true,
         name: true,
+        translations: true,
         address: true,
         latitude: true,
         longitude: true,
@@ -2358,6 +2371,9 @@ export class ItineraryPlannerService {
     const items: CachedLodgingPlace[] = rows.map((r) => ({
       id: r.id,
       name: r.name,
+      translations: parsePlaceTranslations(
+        (r as { translations?: unknown }).translations,
+      ),
       address: r.address ?? null,
       latitude: Number(r.latitude),
       longitude: Number(r.longitude),
@@ -2581,6 +2597,7 @@ export class ItineraryPlannerService {
       return {
         placeId: p.id,
         name: p.name,
+        translations: p.translations ?? null,
         address: p.address,
         latitude: p.latitude,
         longitude: p.longitude,

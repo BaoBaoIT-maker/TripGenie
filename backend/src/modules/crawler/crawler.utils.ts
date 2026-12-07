@@ -1,14 +1,7 @@
 /**
  * Utility helpers cho Crawler & Import module
  */
+import { normalizeVietnamese as normalizeBase } from '../../common/utils/string.util';
 
-export function normalizeVietnamese(str: string): string {
-  if (!str) return '';
-  return str
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .trim();
-}
+export const normalizeVietnamese = (str: string): string =>
+  normalizeBase(str).replace(/đ/g, 'd');

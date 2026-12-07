@@ -210,16 +210,7 @@ export function CloneItineraryPreviewModal({
                     className="fa-solid fa-circle-dot text-[#0194F3] text-[12px]"
                     aria-hidden="true"
                   />
-                  <span>
-                    {t("community.cloneModal.dayHeader", {
-                      day: day.dayNumber,
-                      theme:
-                        day.theme ||
-                        t("community.cloneModal.exploreTheme", {
-                          destination: destinationLabel,
-                        }),
-                    })}
-                  </span>
+                  <span>{t("planner.common.day", { n: day.dayNumber })}</span>
                 </div>
 
                 {day.activities.length === 0 ? (

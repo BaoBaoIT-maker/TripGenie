@@ -17,6 +17,7 @@ import { useI18n } from "@/i18n";
 import {
   getPlaceCategoryLabel,
   getPlaceCityLabel,
+  getPlaceDisplayName,
   getPlacePriceRangeText,
 } from "@/i18n";
 
@@ -48,16 +49,26 @@ export const PlaceCard = memo(function PlaceCard({
   const { data: savedIdsSet } = useSavedPlaceIds({ enabled: isAuthenticated });
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isCheckingCollections, setIsCheckingCollections] = useState(false);
+  const displayName = getPlaceDisplayName(place, locale);
   const categoryDisplay = getPlaceCategoryLabel(place, locale);
   const cityDisplay = getPlaceCityLabel(place, locale);
   const priceDisplay = getPlacePriceRangeText(place.priceLevel, locale, place.priceRangeText);
+  const localizedDesc =
+    place.translations?.[locale]?.description?.trim() ||
+    (locale !== "vi" ? place.translations?.en?.description?.trim() : "") ||
+    (locale === "en" && typeof place.attributes?.descriptionEn === "string"
+      ? place.attributes.descriptionEn.trim()
+      : "");
+  const displayTagline = localizedDesc
+    ? localizedDesc.slice(0, 110) + (localizedDesc.length > 110 ? "..." : "")
+    : place.tagline;
 
   const toggleMutation = useToggleFavorite({
     onSaved: (data) => {
       if (data.isSaved) {
         toast.success(
           t("place.savedToCollection", {
-            name: place.name,
+            name: displayName,
             collection: collectionName || DEFAULT_COLLECTION_TITLE,
           }),
           {
@@ -71,10 +82,10 @@ export const PlaceCard = memo(function PlaceCard({
         toast.info(
           collectionName
             ? t("place.removedFromCollection", {
-                name: place.name,
+                name: displayName,
                 collection: collectionName,
               })
-            : t("place.unsavedPlace", { name: place.name })
+            : t("place.unsavedPlace", { name: displayName })
         );
       }
     },
@@ -159,13 +170,13 @@ export const PlaceCard = memo(function PlaceCard({
           href={`/places/${place.slug}`}
           onClick={handleCardInteraction}
           className="absolute inset-0 z-0"
-          aria-label={t("place.viewDetailsAria", { name: place.name })}
+          aria-label={t("place.viewDetailsAria", { name: displayName })}
         >
           {hasValidImage ? (
             <>
               <Image
                 src={place.coverImage}
-                alt={place.name}
+                alt={displayName}
                 fill
                 unoptimized={
                   place.coverImage.includes("wikimedia.org") ||
@@ -296,13 +307,13 @@ export const PlaceCard = memo(function PlaceCard({
         <div className="space-y-1.5">
           <Link href={`/places/${place.slug}`} onClick={handleCardInteraction}>
             <h3 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-[#0194F3] line-clamp-1">
-              {place.name}
+              {displayName}
             </h3>
           </Link>
 
-          {place.tagline && (
+          {displayTagline && (
             <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-              {place.tagline}
+              {displayTagline}
             </p>
           )}
         </div>

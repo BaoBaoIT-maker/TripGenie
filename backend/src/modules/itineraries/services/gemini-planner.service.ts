@@ -45,7 +45,6 @@ export interface PlannerActivity {
 
 export interface PlannerDay {
   dayNumber: number;
-  theme?: string;
   activities?: PlannerActivity[];
 }
 
@@ -168,8 +167,8 @@ export class GeminiPlannerService {
 
     const outputLanguageRule =
       locale === 'en'
-        ? `7. OUTPUT LANGUAGE & TONE (English): Write "title", "description", each day's "theme", and every activity's "notes" in natural, concise English (local Vietnam travel expert tone). Keep exact "placeId" and "placeName" values from the candidate pool.`
-        : `7. OUTPUT LANGUAGE & TONE (Vietnamese): Write "title", "description", each day's "theme", and every activity's "notes" in warm, natural, concise Vietnamese (local travel companion tone; avoid stiff translated phrasing). Keep exact "placeId" and "placeName" values from the candidate pool.`;
+        ? `7. OUTPUT LANGUAGE & TONE (English): Write "title" and "description" in natural, concise English (local Vietnam travel expert tone). Keep exact "placeId" and "placeName" values from the candidate pool, and do not generate per-activity filler notes.`
+        : `7. OUTPUT LANGUAGE & TONE (Vietnamese): Write "title" and "description" in warm, natural, concise Vietnamese (local travel companion tone; avoid stiff translated phrasing). Keep exact "placeId" and "placeName" values from the candidate pool, and do not generate per-activity filler notes.`;
 
     return `You are TripGenie — an expert AI travel itinerary designer for Vietnam.
 Task: Plan a ${params.totalDays}-day itinerary in ${params.destCity}, departing from ${params.originCity}.
@@ -206,15 +205,13 @@ RETURN STRICT JSON ONLY (NO markdown code fences \`\`\`json):
   "days": [
     {
       "dayNumber": 1,
-      "theme": "Day theme",
       "activities": [
         {
           "placeId": "exact-uuid-from-day-pool",
           "placeName": "Exact place name from pool",
           "startTime": "08:30",
           "endTime": "10:30",
-          "durationMinutes": 120,
-          "notes": "Actionable local tip for this stop"
+          "durationMinutes": 120
         }
       ]
     }
@@ -261,21 +258,11 @@ RETURN STRICT JSON ONLY (NO markdown code fences \`\`\`json):
           startTime: slot.start,
           endTime: slot.end,
           durationMinutes: slot.dur,
-          notes:
-            locale === 'vi'
-              ? slot.note
-              : t(locale, 'planner.fallback.activityNote', {
-                  placeName: picked.name,
-                }),
         });
       }
 
       days.push({
         dayNumber: d,
-        theme: t(locale, 'planner.fallback.dayTheme', {
-          dest: params.destCity,
-          day: d,
-        }),
         activities,
       });
     }

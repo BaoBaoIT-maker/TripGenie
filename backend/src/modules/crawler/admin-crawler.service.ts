@@ -2,6 +2,7 @@ import {
   Injectable,
   Inject,
   Logger,
+  Optional,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -44,18 +45,27 @@ import {
 } from './dto/admin-crawler-response.dto';
 import { AdminEventsService } from '../admin/events/admin-events.service';
 import { AdminLiveEventType } from '../admin/events/admin-events.constants';
+import { PlaceEnrichmentService } from '../places/services/place-enrichment.service';
+import { PlacesService } from '../places/places.service';
 
 @Injectable()
 export class AdminCrawlerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AdminCrawlerService.name);
   private reconcileTimer?: NodeJS.Timeout;
   private reconciling = false;
+  private destroyed = false;
+  // ponytail: serialize post-import enrichment bursts in-process without adding queue boilerplate;
+  // upgrade path: dispatch CrawlJobType.PLACE_SYNC to BullMQ if single import batches exceed ~500 places.
+  private enrichmentChain: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly crawlerRepo: CrawlerRepository,
     @InjectQueue(CRAWLER_QUEUE_NAME) private readonly crawlQueue: Queue,
     @Inject(REDIS_CLIENT_TOKEN) private readonly redis: Redis,
     private readonly adminEventsService: AdminEventsService,
+    @Optional()
+    private readonly placeEnrichmentService?: PlaceEnrichmentService,
+    @Optional() private readonly placesService?: PlacesService,
   ) {}
 
   async onModuleInit() {
@@ -69,6 +79,7 @@ export class AdminCrawlerService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy() {
+    this.destroyed = true;
     clearInterval(this.reconcileTimer);
   }
 
@@ -671,26 +682,126 @@ export class AdminCrawlerService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    const result = await this.crawlerRepo.importApprovedCandidates(
-      jobId,
-      dto.candidateIds,
-    );
+    const { importedPlaceIds = [], ...summary } =
+      await this.crawlerRepo.importApprovedCandidates(jobId, dto.candidateIds);
 
     await this.adminEventsService.emit({
       type: AdminLiveEventType.CRAWLER_JOB_UPDATED,
       payload: {
         jobId,
         action: 'IMPORT_CANDIDATES',
-        ...result,
+        ...summary,
       },
       timestamp: new Date().toISOString(),
     });
 
+    const enrichmentQueued =
+      importedPlaceIds.length > 0 &&
+      Boolean(this.placeEnrichmentService || this.placesService);
+
+    if (enrichmentQueued) {
+      this.enqueuePostImportEnrichment(
+        jobId,
+        job.areaId ?? undefined,
+        importedPlaceIds,
+      );
+    }
+
     return {
       success: true,
-      ...result,
-      message: `Đã xử lý nhập: ${result.imported} thành công, ${result.duplicate} trùng, ${result.error} lỗi.`,
+      ...summary,
+      enrichmentQueued,
+      message: enrichmentQueued
+        ? `Đã xử lý nhập: ${summary.imported} thành công, ${summary.duplicate} trùng, ${summary.error} lỗi. Đang tự động dịch đa ngôn ngữ và tạo vector ở nền.`
+        : `Đã xử lý nhập: ${summary.imported} thành công, ${summary.duplicate} trùng, ${summary.error} lỗi.`,
     };
+  }
+
+  private enqueuePostImportEnrichment(
+    jobId: string,
+    areaId: number | undefined,
+    placeIds: string[],
+  ): void {
+    this.enrichmentChain = this.enrichmentChain
+      .catch(() => undefined)
+      .then(() => this.runPostImportEnrichment(jobId, areaId, placeIds));
+  }
+
+  private async runPostImportEnrichment(
+    jobId: string,
+    areaId: number | undefined,
+    placeIds: string[],
+  ): Promise<void> {
+    if (this.destroyed || placeIds.length === 0) return;
+
+    let translationEnriched = 0;
+    let embeddingsSynced = 0;
+
+    if (this.placeEnrichmentService) {
+      try {
+        const translationRes =
+          await this.placeEnrichmentService.enrichMissingTranslations({
+            placeIds,
+            limit: placeIds.length,
+            areaId,
+            syncEmbeddings: false,
+          });
+        translationEnriched = translationRes.enriched;
+        this.logger.log(
+          `[PostImport:${jobId}] Translations: enriched=${translationRes.enriched}, failed=${translationRes.failed}`,
+        );
+      } catch (err) {
+        this.logger.warn(
+          `[PostImport:${jobId}] Translation enrichment skipped/failed: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    }
+
+    if (this.destroyed) return;
+
+    if (this.placesService) {
+      try {
+        const embeddingRes = await this.placesService.syncEmbeddings({
+          placeIds,
+          limit: placeIds.length,
+          areaId,
+        });
+        embeddingsSynced = embeddingRes.succeeded;
+        this.logger.log(
+          `[PostImport:${jobId}] Embeddings: succeeded=${embeddingRes.succeeded}, failed=${embeddingRes.failed}`,
+        );
+      } catch (err) {
+        this.logger.warn(
+          `[PostImport:${jobId}] Embedding sync failed: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    }
+
+    if (this.destroyed) return;
+
+    try {
+      await this.adminEventsService.emit({
+        type: AdminLiveEventType.CRAWLER_JOB_UPDATED,
+        payload: {
+          jobId,
+          action: 'POST_IMPORT_ENRICHED',
+          placeCount: placeIds.length,
+          translationEnriched,
+          embeddingsSynced,
+        },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      this.logger.warn(
+        `[PostImport:${jobId}] Failed to emit completion SSE event: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
   }
 
   private async mapToJobSummary(

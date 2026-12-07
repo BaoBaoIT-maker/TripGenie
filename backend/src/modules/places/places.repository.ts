@@ -12,12 +12,17 @@ import {
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
 import { PlaceSortBy, SortOrder } from '../../common/enums/places.enum';
+import {
+  toFoldedLikePattern,
+  toRawLikePattern,
+} from '../../common/utils/place-search-sql.util';
 
 /** Columns shared by every place listing query. district/city come from the area and its parent. */
 const PLACE_COLUMNS = `
         p.id,
         p.name,
         p.description,
+        p.translations,
         p.address,
         CASE WHEN a.type::text = 'DISTRICT' THEN a.name END AS district,
         COALESCE(pa.name, a.name) AS city,
@@ -33,11 +38,13 @@ const PLACE_COLUMNS = `
         c.id AS category_id,
         c.name AS category_name,
         c.name_vi AS category_name_vi,
+        c.translations AS category_translations,
         c.slug AS category_slug,
         c.icon_url AS category_icon_url,
         a.id AS area_id,
         a.name AS area_name,
         a.name_vi AS area_name_vi,
+        a.translations AS area_translations,
         a.slug AS area_slug,
         (
           SELECT pi.image_url FROM place_images pi
@@ -119,22 +126,17 @@ export class PlacesRepository implements IPlaceRepository {
       args.push(minRating);
     }
 
-    // Filter by Keyword (name, normalized unaccented name, address, description, tags)
+    // Filter by Keyword (accented name, multilingual folded expression, address, description, tags)
     if (keyword && keyword.trim() !== '') {
       const trimmed = keyword.trim();
-      const rawTrimmed = trimmed.replace(/[\\%_]/g, '\\$&');
-      const kw = `%${rawTrimmed}%`;
-      const normKw = `%${rawTrimmed
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/đ/gi, 'd')
-        .toLowerCase()}%`;
+      const kw = toRawLikePattern(trimmed);
+      const normKw = toFoldedLikePattern(trimmed);
       const tagRaw = trimmed.toLowerCase();
       const kwIdx = paramIdx++;
       const normIdx = paramIdx++;
       const tagIdx = paramIdx++;
       conditions.push(
-        `(p.name ILIKE $${kwIdx} OR p.name_normalized ILIKE $${normIdx} OR p.address ILIKE $${kwIdx} OR p.description ILIKE $${kwIdx} OR p.tags @> ARRAY[$${tagIdx}]::text[])`,
+        `(p.name ILIKE $${kwIdx} OR public.place_search_names(p.name, p.translations) ILIKE $${normIdx} OR p.address ILIKE $${kwIdx} OR p.description ILIKE $${kwIdx} OR p.tags @> ARRAY[$${tagIdx}]::text[])`,
       );
       args.push(kw, normKw, tagRaw);
     }
@@ -236,12 +238,8 @@ export class PlacesRepository implements IPlaceRepository {
   ): Promise<{ lat: number; lng: number; displayName: string } | null> {
     const trimmed = name.trim();
     if (!trimmed) return null;
-    const raw = `%${trimmed.replace(/[\\%_]/g, '\\$&')}%`;
-    const norm = `%${trimmed
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/gi, 'd')
-      .toLowerCase()}%`;
+    const raw = toRawLikePattern(trimmed);
+    const norm = toFoldedLikePattern(trimmed);
 
     // 1. When areaId is specified, look up within that area hierarchy first to avoid cross-province collisions.
     if (areaId !== undefined) {
@@ -256,7 +254,7 @@ export class PlacesRepository implements IPlaceRepository {
           AND p.status = 'ACTIVE'
           AND p.location IS NOT NULL
           AND (p.area_id = $3 OR a.parent_id = $3 OR pa.parent_id = $3)
-          AND (p.name ILIKE $1 OR p.name_normalized ILIKE $2)
+          AND (p.name ILIKE $1 OR public.place_search_names(p.name, p.translations) ILIKE $2)
         ORDER BY
           CASE
             WHEN p.name ILIKE $1 THEN 0
@@ -289,7 +287,7 @@ export class PlacesRepository implements IPlaceRepository {
       WHERE deleted_at IS NULL
         AND status = 'ACTIVE'
         AND location IS NOT NULL
-        AND (name ILIKE $1 OR name_normalized ILIKE $2)
+        AND (name ILIKE $1 OR public.place_search_names(name, translations) ILIKE $2)
       ORDER BY
         CASE
           WHEN name ILIKE $1 THEN 0
@@ -506,6 +504,7 @@ export class PlacesRepository implements IPlaceRepository {
     areaId?: number,
     minSimilarity: number = 0.3,
     categorySlugs?: string[],
+    spatial?: { lat: number; lng: number; radiusMeters: number },
   ): Promise<PlaceRow[]> {
     const vectorString = `[${vector.join(',')}]`;
     const args: unknown[] = [vectorString, minSimilarity, limit];
@@ -524,16 +523,28 @@ export class PlacesRepository implements IPlaceRepository {
       args.push(categorySlugs);
     }
 
+    let spatialCondition = '';
+    let distanceSelect = 'NULL AS distance_meters';
+    if (spatial) {
+      const lngIdx = args.length + 1;
+      const latIdx = args.length + 2;
+      const radiusIdx = args.length + 3;
+      args.push(spatial.lng, spatial.lat, spatial.radiusMeters);
+      spatialCondition = `AND ST_DWithin(p.location, ST_SetSRID(ST_MakePoint($${lngIdx}, $${latIdx}), 4326), $${radiusIdx})`;
+      distanceSelect = `ST_Distance(p.location, ST_SetSRID(ST_MakePoint($${lngIdx}, $${latIdx}), 4326), true) AS distance_meters`;
+    }
+
     const sql = `
       SELECT
         ${PLACE_COLUMNS},
-        NULL AS distance_meters,
+        ${distanceSelect},
         ROUND((1 - (pe.embedding <=> $1::vector))::numeric, 4) AS similarity_score
       FROM place_embeddings pe
       JOIN places p ON pe.place_id = p.id${PLACE_JOINS}
       WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL
         ${areaCondition}
         ${catCondition}
+        ${spatialCondition}
         AND (1 - (pe.embedding <=> $1::vector)) >= $2
       ORDER BY pe.embedding <=> $1::vector ASC
       LIMIT $3;
@@ -545,12 +556,14 @@ export class PlacesRepository implements IPlaceRepository {
   async findPlacesWithoutEmbedding(
     limit: number = 50,
     areaId?: number,
+    placeIds?: string[],
   ): Promise<PlaceForEmbedding[]> {
     return this.prisma.place.findMany({
       where: {
         status: 'ACTIVE',
         deletedAt: null,
         embedding: null,
+        ...(placeIds && placeIds.length > 0 ? { id: { in: placeIds } } : {}),
         ...(areaId !== undefined
           ? {
               OR: [{ areaId }, { area: { parentId: areaId } }],

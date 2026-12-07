@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useI18n } from '@/i18n';
+import { getActivityDisplayName, useI18n } from '@/i18n';
 import { formatVnd, isDiningActivity } from '../../model/itinerary-format';
 import { BUDGET_BUFFER_RATIO, PARTY_SIZE_BOUNDS } from '../../constants/itinerary.constants';
 import type { BudgetBreakdown, ItineraryActivity, ItineraryDay } from '@/types/itinerary';
@@ -41,7 +41,7 @@ export default function BudgetBreakdownCard({
   onUpdatePartySize,
   onJumpToStop,
 }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [expandedRow, setExpandedRow] = useState<'food' | 'tickets' | null>(null);
 
   const nights = Math.max(1, totalDays - 1);
@@ -263,7 +263,7 @@ export default function BudgetBreakdownCard({
                       >
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-[#10243A] group-hover:text-[#0194F3] truncate">
-                            {activity.placeName}
+                            {getActivityDisplayName(activity, locale)}
                           </div>
                           <div className="text-[10px] text-slate-500 tabular-nums">
                             {t('planner.common.day', { n: dayNumber })}

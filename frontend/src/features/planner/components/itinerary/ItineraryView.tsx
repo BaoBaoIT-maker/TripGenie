@@ -7,7 +7,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { AppModalPortal } from '@/components/common/AppModalPortal';
 import { useAuth } from '@/features/auth/hooks/use-auth';
-import { pickLocalizedName, useI18n } from '@/i18n';
+import {
+  getActivityCategoryLabel,
+  getActivityDisplayAddress,
+  getActivityDisplayName,
+  getPlaceDisplayAddress,
+  getPlaceDisplayName,
+  pickLocalizedName,
+  useI18n,
+} from '@/i18n';
 import { placeService } from '@/services/place.service';
 import { fetchDailyRouteSegments, type Coordinate } from '@/services/routing.service';
 import { getDayColor, type DiscoveryPlace, type ItineraryPathSegment } from '@/features/map/types';
@@ -334,15 +342,25 @@ export default function ItineraryView({ id }: Props) {
         addedLodgingIds.add(d.lodging.placeId);
         labels[d.lodging.placeId] = 'H';
         colors[d.lodging.placeId] = '#0194F3';
+        const localizedAreaName = pickLocalizedName(
+          {
+            name: data?.areaName,
+            nameVi: data?.areaNameVi,
+            translations: data?.areaTranslations,
+          },
+          locale,
+          data?.destination || '',
+        );
+        const lodgingName = getPlaceDisplayName(d.lodging, locale);
         places.push({
           id: d.lodging.placeId,
           slug: d.lodging.placeId,
-          name: d.lodging.name,
+          name: lodgingName,
           category: 'stay',
           categoryLabel: t('planner.lodging.dialogTitle'),
           areaSlug: '',
-          areaName: data?.destination || '',
-          address: d.lodging.address ?? '',
+          areaName: localizedAreaName,
+          address: getPlaceDisplayAddress(d.lodging, locale),
           latitude: Number(d.lodging.latitude),
           longitude: Number(d.lodging.longitude),
           rating: d.lodging.ratingAvg ?? null,
@@ -359,6 +377,15 @@ export default function ItineraryView({ id }: Props) {
           tags: [],
         });
       }
+      const localizedAreaName = pickLocalizedName(
+        {
+          name: data?.areaName,
+          nameVi: data?.areaNameVi,
+          translations: data?.areaTranslations,
+        },
+        locale,
+        data?.destination || '',
+      );
       d.activities.forEach((a) => {
         if (a.latitude != null && a.longitude != null) {
           labels[a.placeId] = String(counter++);
@@ -366,12 +393,16 @@ export default function ItineraryView({ id }: Props) {
           places.push({
             id: a.placeId,
             slug: a.placeId,
-            name: a.placeName,
+            name: getActivityDisplayName(a, locale),
             category: 'itinerary',
-            categoryLabel: a.categoryName ?? t('planner.common.destinationFallback'),
+            categoryLabel: getActivityCategoryLabel(
+              a,
+              locale,
+              t('planner.common.destinationFallback'),
+            ),
             areaSlug: '',
-            areaName: data?.destination || '',
-            address: a.address ?? '',
+            areaName: localizedAreaName,
+            address: getActivityDisplayAddress(a, locale),
             latitude: Number(a.latitude),
             longitude: Number(a.longitude),
             rating: a.ratingAvg ?? null,
@@ -395,7 +426,7 @@ export default function ItineraryView({ id }: Props) {
       .map((a) => [Number(a.longitude), Number(a.latitude)]);
 
     return { mapPlaces: places, markerLabels: labels, markerColors: colors, pathLine: fallbackLine };
-  }, [visibleDays, data?.destination, t]);
+  }, [visibleDays, data?.areaName, data?.areaNameVi, data?.areaTranslations, data?.destination, locale, t]);
 
   // Preview place for map inspection (Copilot proposals or chat place cards)
   const [previewPlace, setPreviewPlace] = useState<DiscoveryPlace | null>(null);
@@ -437,9 +468,13 @@ export default function ItineraryView({ id }: Props) {
         if (act.latitude != null && act.longitude != null) {
           list.push({
             placeId: act.placeId,
-            placeName: act.placeName,
-            categoryLabel: act.categoryName || t('planner.common.destinationFallback'),
-            address: act.address ?? '',
+            placeName: getActivityDisplayName(act, locale),
+            categoryLabel: getActivityCategoryLabel(
+              act,
+              locale,
+              t('planner.common.destinationFallback'),
+            ),
+            address: getActivityDisplayAddress(act, locale),
             imageUrl: act.thumbnailUrl ?? act.imageUrl,
             rating: act.ratingAvg,
             stopNumber: finalMarkerLabels[act.placeId] || '',
@@ -451,7 +486,7 @@ export default function ItineraryView({ id }: Props) {
       });
     });
     return list;
-  }, [visibleDays, finalMarkerLabels, finalMarkerColors, t]);
+  }, [visibleDays, finalMarkerLabels, finalMarkerColors, locale, t]);
 
   const transitName = data?.intercityTransit?.mode
     ? t(`planner.transitModes.${data.intercityTransit.mode}`)
@@ -599,10 +634,11 @@ export default function ItineraryView({ id }: Props) {
         toast.error(t('planner.view.toasts.stopNoRecordDelete'));
         return;
       }
+      const displayStopName = getActivityDisplayName(act, locale);
       if (
         !window.confirm(
           t('planner.view.toasts.stopDeleteConfirm', {
-            name: act.placeName || t('planner.copilot.assist.thisStopFallback'),
+            name: displayStopName || t('planner.copilot.assist.thisStopFallback'),
           })
         )
       ) {
@@ -610,12 +646,12 @@ export default function ItineraryView({ id }: Props) {
       }
       try {
         await removeDestinationAsync(act.id);
-        toast.success(t('planner.view.toasts.stopDeleted', { name: act.placeName }));
+        toast.success(t('planner.view.toasts.stopDeleted', { name: displayStopName }));
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : t('planner.view.toasts.stopDeleteError'));
       }
     },
-    [days, removeDestinationAsync, t]
+    [days, locale, removeDestinationAsync, t]
   );
 
   const handleAddPlace = useCallback((dayNumber: number) => {
@@ -642,17 +678,22 @@ export default function ItineraryView({ id }: Props) {
         mode: 'propose-swap',
         dayNumber: ownerDay?.dayNumber ?? 1,
         destinationId: act.id,
-        targetStopName: act.placeName,
+        targetStopName: getActivityDisplayName(act, locale),
       });
     },
-    [days, t]
+    [days, locale, t]
   );
 
   const handleDirectAddPlace = async (place: Place) => {
     const dayNumber = placeSearchState?.dayNumber ?? days[0]?.dayNumber ?? 1;
     try {
       await addDestinationMutation.mutateAsync({ placeId: place.id, dayNumber });
-      toast.success(t('planner.view.toasts.stopAdded', { name: place.name, day: dayNumber }));
+      toast.success(
+        t('planner.view.toasts.stopAdded', {
+          name: getPlaceDisplayName(place, locale),
+          day: dayNumber,
+        }),
+      );
       setPlaceSearchState(null);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : t('planner.view.toasts.stopAddError'));

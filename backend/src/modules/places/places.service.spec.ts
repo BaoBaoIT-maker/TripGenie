@@ -18,7 +18,6 @@ describe('PlacesService', () => {
   const mockRawPlaceRow = {
     id: 'a0000000-0000-0000-0000-000000000001',
     name: 'Art Coffee',
-    name_normalized: 'art coffee',
     description: 'Nice cafe with ocean view',
     address: '77 Thach Lam, Da Nang',
     district: 'Son Tra',
@@ -483,6 +482,68 @@ describe('PlacesService', () => {
         }),
       );
     });
+
+    it('runs Hybrid GPS + pgvector search when GPS query has descriptive keywords returning 0 DB matches ("quiet seafood near me")', async () => {
+      repository.searchPlaces.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+      repository.searchSemantic.mockResolvedValue([mockRawPlaceRow]);
+
+      const result = await service.searchPlaces({
+        keyword: 'quiet seafood near me',
+        lat: 16.054,
+        lng: 108.202,
+        radiusMeters: 3000,
+      });
+
+      expect(repository.searchSemantic).toHaveBeenCalledWith(
+        expect.any(Array),
+        20,
+        undefined,
+        0.25,
+        undefined,
+        { lat: 16.054, lng: 108.202, radiusMeters: 3000 },
+      );
+      expect(result.isFallback).toBe(true);
+      expect(result.items).toHaveLength(1);
+    });
+
+    it('skips Nominatim address lookup when category cue is present ("trà sữa đường đen") and maps place translations', async () => {
+      const translatedRow = {
+        ...mockRawPlaceRow,
+        name: 'Cầu Rồng',
+        translations: {
+          en: {
+            name: 'Dragon Bridge',
+            description: 'Iconic fire-breathing bridge',
+          },
+        },
+        category_translations: { en: 'Attractions', vi: 'Điểm tham quan' },
+        area_translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+      };
+      repository.searchPlaces.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+      repository.searchSemantic.mockResolvedValue([translatedRow]);
+
+      const result = await service.searchPlaces({
+        keyword: 'trà sữa đường đen',
+      });
+
+      expect(result.isFallback).toBe(true);
+      expect(result.items[0].translations).toEqual({
+        en: {
+          name: 'Dragon Bridge',
+          description: 'Iconic fire-breathing bridge',
+        },
+      });
+      expect(result.items[0].category?.translations).toEqual({
+        en: 'Attractions',
+        vi: 'Điểm tham quan',
+      });
+    });
   });
 
   describe('searchSemantic', () => {
@@ -539,6 +600,45 @@ describe('PlacesService', () => {
       expect(result.processed).toBe(1);
       expect(result.succeeded).toBe(1);
       expect(result.failed).toBe(0);
+    });
+
+    it('should use generateEmbeddingsBatch when available on embeddingService', async () => {
+      repository.findPlacesWithoutEmbedding.mockResolvedValue([
+        {
+          id: 'p-1',
+          name: 'Cầu Rồng',
+          address: 'Đà Nẵng',
+          translations: { en: { name: 'Dragon Bridge' } },
+          tags: [],
+          category: { name: 'Attraction', nameVi: 'Điểm tham quan' },
+        } as never,
+        {
+          id: 'p-2',
+          name: 'Chợ Hàn',
+          address: '119 Trần Phú',
+          translations: { en: { name: 'Han Market' } },
+          tags: [],
+          category: { name: 'Shopping', nameVi: 'Mua sắm' },
+        } as never,
+      ]);
+
+      embeddingService.generateEmbeddingsBatch = jest
+        .fn()
+        .mockResolvedValue([
+          [0.1, 0.2],
+          [0.3, 0.4],
+        ]);
+
+      const result = await service.syncEmbeddings({ limit: 10 });
+
+      expect(embeddingService.generateEmbeddingsBatch).toHaveBeenCalledTimes(1);
+      expect(embeddingService.generateEmbeddingsBatch).toHaveBeenCalledWith([
+        expect.stringContaining('Dragon Bridge'),
+        expect.stringContaining('Han Market'),
+      ]);
+      expect(embeddingService.generateEmbedding).not.toHaveBeenCalled();
+      expect(repository.upsertPlaceEmbedding).toHaveBeenCalledTimes(2);
+      expect(result).toEqual({ processed: 2, succeeded: 2, failed: 0 });
     });
   });
 

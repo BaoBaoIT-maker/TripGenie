@@ -380,8 +380,8 @@ model Category {
 model Place {
   id             String                                 @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
   name           String                                 @db.VarChar(255)
-  nameNormalized String?                                @map("name_normalized") @db.VarChar(255)
   description    String?
+  translations   Json?                                  @db.JsonB
   categoryId     Int?                                   @map("category_id")
   areaId         Int?                                   @map("area_id")
   address        String

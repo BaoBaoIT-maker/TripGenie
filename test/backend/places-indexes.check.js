@@ -11,7 +11,7 @@ const { Client } = require('../../backend/node_modules/pg');
 
 const REQUIRED_INDEXES = [
   'idx_places_name_trgm',
-  'idx_places_name_norm_trgm',
+  'idx_places_search_names_trgm',
   'idx_places_address_trgm',
   'idx_places_desc_trgm',
   'idx_places_tags_gin',
@@ -19,12 +19,30 @@ const REQUIRED_INDEXES = [
 ];
 
 async function checkPlacesIndexes() {
-  assert.ok(process.env.DATABASE_URL, 'DATABASE_URL must be configured in backend/.env');
+  const dbUrl = process.env.DATABASE_URL;
+  assert.ok(dbUrl, 'DATABASE_URL must be configured in backend/.env');
 
-  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  const client = new Client({
+    connectionString: dbUrl,
+    ssl:
+      dbUrl.includes('render.com') || dbUrl.includes('sslmode=require')
+        ? { rejectUnauthorized: false }
+        : undefined,
+  });
   await client.connect();
 
   try {
+    // 0. Verify redundant derived columns were cleanly dropped from places
+    const colRes = await client.query(`
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'places'
+    `);
+    const colNames = new Set(colRes.rows.map((r) => r.column_name));
+    assert.ok(!colNames.has('name_normalized'), 'places.name_normalized must be dropped');
+    assert.ok(!colNames.has('search_text'), 'places.search_text must be dropped');
+    console.log('✓ Confirmed places has neither name_normalized nor search_text columns.');
+
     // 1. Verify all 6 performance indexes exist
     const idxRes = await client.query(`
       SELECT indexname
@@ -41,7 +59,7 @@ async function checkPlacesIndexes() {
     }
     console.log('✓ All 6 required GIN Trigram & GiST indexes exist on places table.');
 
-    // 2. Verify keyword search utilizes all 5 GIN indexes via BitmapOr
+    // 2. Verify multilingual keyword search utilizes idx_places_name_trgm + idx_places_search_names_trgm
     await client.query('SET enable_seqscan = off');
     const kwPlanRes = await client.query(`
       EXPLAIN (FORMAT JSON)
@@ -51,7 +69,7 @@ async function checkPlacesIndexes() {
         AND p.status = 'ACTIVE'
         AND (
           p.name ILIKE '%linh ung%'
-          OR p.name_normalized ILIKE '%linh ung%'
+          OR public.place_search_names(p.name, p.translations) ILIKE '%linh ung%'
           OR p.address ILIKE '%linh ung%'
           OR p.description ILIKE '%linh ung%'
           OR p.tags @> ARRAY['linh_ung']::text[]
@@ -61,7 +79,7 @@ async function checkPlacesIndexes() {
 
     for (const ginIdx of [
       'idx_places_name_trgm',
-      'idx_places_name_norm_trgm',
+      'idx_places_search_names_trgm',
       'idx_places_address_trgm',
       'idx_places_desc_trgm',
       'idx_places_tags_gin',
@@ -71,7 +89,21 @@ async function checkPlacesIndexes() {
         `Keyword search plan must include GIN index ${ginIdx}`,
       );
     }
-    console.log('✓ Keyword search plan utilizes all 5 GIN indexes via BitmapOr.');
+
+    const enExprPlanRes = await client.query(`
+      EXPLAIN (FORMAT JSON)
+      SELECT id, name
+      FROM places p
+      WHERE p.deleted_at IS NULL
+        AND p.status = 'ACTIVE'
+        AND public.place_search_names(p.name, p.translations) ILIKE '%marble mountains%'
+    `);
+    const enExprPlanText = JSON.stringify(enExprPlanRes.rows[0]['QUERY PLAN'][0]);
+    assert.ok(
+      enExprPlanText.includes('idx_places_search_names_trgm'),
+      'English expression query must utilize idx_places_search_names_trgm',
+    );
+    console.log('✓ Keyword & multilingual expression searches utilize GIN expression index.');
 
     // 3. Verify amenity tag + description filter utilizes idx_places_tags_gin & idx_places_desc_trgm
     const amenityPlanRes = await client.query(`

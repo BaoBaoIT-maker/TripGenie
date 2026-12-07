@@ -362,7 +362,11 @@ export const placeService = {
         const sortMap: Record<string, string> = {
           rating: "RATING", distance: "DISTANCE", reviews: "POPULARITY", name: "NAME",
         };
-        searchParams.set("sortBy", sortMap[params.sortBy] ?? "RATING");
+        const mappedSort = sortMap[params.sortBy] ?? "RATING";
+        searchParams.set("sortBy", mappedSort);
+        if (mappedSort === "NAME") {
+          searchParams.set("sortOrder", "ASC");
+        }
       }
       if (typeof params?.latitude === "number" && typeof params?.longitude === "number") {
         searchParams.set("lat", String(params.latitude));

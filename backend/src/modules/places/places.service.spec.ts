@@ -544,6 +544,36 @@ describe('PlacesService', () => {
         vi: 'Điểm tham quan',
       });
     });
+
+    it('filters semantic fallback results by isOpenNow when openNow is true', async () => {
+      repository.searchPlaces.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+      repository.searchSemantic.mockResolvedValue([
+        {
+          ...mockRawPlaceRow,
+          id: 'open-24h',
+          name: 'Open 24h Bistro',
+          opening_hours: '24/7',
+        },
+        {
+          ...mockRawPlaceRow,
+          id: 'closed-spot',
+          name: 'Closed Museum',
+          opening_hours: { openNow: false },
+        },
+      ]);
+
+      const result = await service.searchPlaces({
+        keyword: 'midnight snacks',
+        openNow: true,
+        limit: 10,
+      });
+
+      expect(result.isFallback).toBe(true);
+      expect(result.items.map((i) => i.id)).toEqual(['open-24h']);
+    });
   });
 
   describe('searchSemantic', () => {

@@ -232,6 +232,7 @@ export default function VietMap({
   const [isRoutePanelCollapsed, setIsRoutePanelCollapsed] = useState(false);
   const isRoutePanelCollapsedRef = useRef(isRoutePanelCollapsed);
   const routeStopMarkersRef = useRef<Marker[]>([]);
+  const routeDrawSeqRef = useRef(0);
   const pendingDestinationRef = useRef<DiscoveryPlace | null>(null);
 
   useEffect(() => {
@@ -350,6 +351,7 @@ export default function VietMap({
   // Compute and Draw Multi-Stop Route Line on Map
   const drawRoute = useCallback(
     async (stops: RouteStop[], mode: RouteVehicleMode) => {
+      const seq = ++routeDrawSeqRef.current;
       if (stops.length < 2) {
         setRouteResult(null);
         return;
@@ -360,6 +362,7 @@ export default function VietMap({
       try {
         const coords = stops.map((s) => s.coordinate);
         const res = await routingService.fetchMultiStopRoute(coords, mode);
+        if (seq !== routeDrawSeqRef.current) return;
         setRouteResult(res);
 
         if (!mapRef.current) return;
@@ -496,10 +499,13 @@ export default function VietMap({
           });
         }
       } catch (err) {
+        if (seq !== routeDrawSeqRef.current) return;
         console.error("Failed to compute multi-stop route:", err);
         toast.error(t("map.toasts.routeLoadError"));
       } finally {
-        setRouteLoading(false);
+        if (seq === routeDrawSeqRef.current) {
+          setRouteLoading(false);
+        }
       }
     },
     [t]
@@ -507,6 +513,7 @@ export default function VietMap({
 
   // Clear route from map and reset state
   const handleClearRoute = useCallback(() => {
+    routeDrawSeqRef.current++;
     routeStopMarkersRef.current.forEach((m) => m.remove());
     routeStopMarkersRef.current = [];
     setRouteStops([]);

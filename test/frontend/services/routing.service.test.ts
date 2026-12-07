@@ -287,4 +287,16 @@ describe("Multi-Stop Routing (New Features)", () => {
     const cleared = removeStopFromRoute(afterRemoveById, 0);
     expect(cleared).toEqual([]);
   });
+
+  it("fetchMultiStopRoute fallback populates per-leg distanceKm and durationMinutes", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("offline"));
+    const res = await fetchMultiStopRoute([daNang, banahills, hoian], "driving");
+
+    expect(res.fallback).toBe(true);
+    expect(res.legs).toHaveLength(2);
+    const totalLegsKm = res.legs!.reduce((acc, l) => acc + l.distanceKm, 0);
+    expect(totalLegsKm).toBeCloseTo(res.distanceKm, 5);
+    expect(res.legs!.every((l) => l.distanceKm > 0 && l.durationMinutes > 0)).toBe(true);
+    spy.mockRestore();
+  });
 });

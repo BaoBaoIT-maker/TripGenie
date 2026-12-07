@@ -707,7 +707,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                 </span>
                 {userLocation && directDistanceKm !== null ? (
                   <span className="tabular-nums text-[11px] font-bold text-[#10243A] bg-white px-2 py-0.5 rounded-md border border-slate-200">
-                    ~{routingService.formatDistanceKm(directDistanceKm)}
+                    ~{routingService.formatDistanceKm(directDistanceKm, locale)}
                   </span>
                 ) : (
                   <button
@@ -726,7 +726,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                   <div className="flex items-center justify-between text-slate-600">
                     <span>{pd.straightDistance}</span>
                     <strong className="tabular-nums text-[#10243A] font-bold">
-                      ~{routingService.formatDistanceKm(directDistanceKm)}
+                      ~{routingService.formatDistanceKm(directDistanceKm, locale)}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between text-slate-600">
@@ -737,7 +737,8 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                         routingService.estimateDurationMinutes(
                           directDistanceKm,
                           "motorcycle"
-                        )
+                        ),
+                        locale
                       )}
                     </strong>
                   </div>

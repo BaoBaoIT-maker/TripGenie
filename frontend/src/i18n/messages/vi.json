@@ -63,6 +63,7 @@
     "sort": {
       "label": "Sắp xếp:",
       "placeholder": "Sắp xếp",
+      "distance": "Gần nhất",
       "rating": "Đánh giá cao nhất",
       "reviews": "Nhiều đánh giá nhất",
       "name": "Tên (A - Z)"

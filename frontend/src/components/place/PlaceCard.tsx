@@ -96,15 +96,18 @@ export const PlaceCard = memo(function PlaceCard({
     : false;
   const [imgError, setImgError] = useState(false);
 
-  // Compute direct distance if user location is available or fall back to place.distanceKm
+  // Prefer server-computed spatial distance (e.g. from searched landmark/GPS/pin) over client GPS fallback
   const distanceKm = useMemo(() => {
+    if (typeof place.distanceKm === "number") {
+      return place.distanceKm;
+    }
     if (userLocation && place.latitude && place.longitude) {
       return routingService.calculateDirectDistanceKm(userLocation, {
         latitude: place.latitude,
         longitude: place.longitude,
       });
     }
-    return place.distanceKm ?? null;
+    return null;
   }, [userLocation, place.latitude, place.longitude, place.distanceKm]);
 
   const toggleBookmark = async (e: React.MouseEvent) => {
@@ -289,7 +292,7 @@ export const PlaceCard = memo(function PlaceCard({
               {distanceKm !== null && distanceKm > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-black/65 text-white font-semibold px-2 py-0.5 backdrop-blur-xs text-[10px] border border-white/20 shadow-2xs">
                   <i className="fa-solid fa-route text-[#0194F3] text-[10px] shrink-0" />
-                  <span>~{routingService.formatDistanceKm(distanceKm)}</span>
+                  <span>~{routingService.formatDistanceKm(distanceKm, locale)}</span>
                 </span>
               )}
             </div>

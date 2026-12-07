@@ -284,7 +284,7 @@ function MobileMapCarousel({
               {place.coverImage ? (
                 <img
                   src={place.coverImage}
-                  alt={place.name}
+                  alt={getPlaceDisplayName(place, locale)}
                   className="size-full object-cover"
                   loading="lazy"
                 />
@@ -310,7 +310,7 @@ function MobileMapCarousel({
               </div>
 
               <h4 className="font-bold text-xs sm:text-sm text-slate-900 line-clamp-1">
-                {place.name}
+                {getPlaceDisplayName(place, locale)}
               </h4>
 
               <div className="flex items-center justify-between gap-1 pt-0.5">
@@ -360,6 +360,7 @@ function ExploreContent() {
   const { locale, t, messages } = useI18n();
   const ex = messages.explore;
   const sortLabels: Record<ExploreSort, string> = {
+    distance: ex.sort.distance,
     rating: ex.sort.rating,
     reviews: ex.sort.reviews,
     name: ex.sort.name,
@@ -397,6 +398,9 @@ function ExploreContent() {
   const [selectedAreaId, setSelectedAreaId] = useState<number | "all">(parsedQuery.areaId || "all");
   const [selectedSuperCategoryId, setSelectedSuperCategoryId] = useState<string>(parsedQuery.category || "all");
   const [selectedSort, setSelectedSort] = useState<ExploreSort>(parsedQuery.sort || "rating");
+  const clearDistanceSort = useCallback(() => {
+    setSelectedSort((prev) => (prev === "distance" ? "rating" : prev));
+  }, []);
 
   // Multi-criteria GPS & Radius & Quality Filters
   const { coordinate: userLocation, locating, requestLocation } = useGeolocation();
@@ -444,6 +448,7 @@ function ExploreContent() {
   const [travelAreas, setTravelAreas] = useState<BackendTravelAreaItem[]>([]);
   const [, startTransition] = useTransition();
   const lastAppliedSyncKeyRef = useRef<string>("");
+  const fetchSeqRef = useRef(0);
 
   // Adjust state during render when URL params change (official React pattern avoiding effect cascades)
   const [prevSelectedParam, setPrevSelectedParam] = useState(initialSelectedId);
@@ -614,6 +619,7 @@ function ExploreContent() {
       return;
     }
 
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     const limit = pageSize === "all" ? 100 : pageSize;
 
@@ -638,6 +644,11 @@ function ExploreContent() {
           : undefined;
       const effectiveRadius =
         pinNearbyCenter || (useGpsSearch && userLocation) ? radiusKm * 1000 : undefined;
+      const canSortByDistance = Boolean(
+        pinNearbyCenter || (useGpsSearch && userLocation) || keyword.trim()
+      );
+      const effectiveSortBy =
+        selectedSort === "distance" && !canSortByDistance ? "rating" : selectedSort;
 
       const res = await placeService.searchPlaces({
         keyword: keyword.trim() || undefined,
@@ -650,10 +661,12 @@ function ExploreContent() {
         latitude: effectiveLat,
         longitude: effectiveLng,
         radiusMeters: effectiveRadius,
-        sortBy: pinNearbyCenter || useGpsSearch ? "distance" : selectedSort,
+        sortBy: effectiveSortBy,
         page,
         limit,
       });
+
+      if (seq !== fetchSeqRef.current) return;
 
       if (res.geocoded) {
         setGeocodedLocation(res.geocoded);
@@ -690,6 +703,7 @@ function ExploreContent() {
       if (initialSelectedId && !items.some((p) => p.id === initialSelectedId || p.slug === initialSelectedId)) {
         try {
           const directPlace = await placeService.getPlaceById(initialSelectedId);
+          if (seq !== fetchSeqRef.current) return;
           if (directPlace) {
             items = [directPlace, ...items.filter((p) => p.id !== directPlace.id)];
             if (selectedPlaceIdRef.current === initialSelectedId && directPlace.id !== initialSelectedId) {
@@ -722,9 +736,13 @@ function ExploreContent() {
         setCategoryCounts(res.categoryCounts);
       }
     } catch (err) {
-      console.error("Error fetching places:", err);
+      if (seq === fetchSeqRef.current) {
+        console.error("Error fetching places:", err);
+      }
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [
     keyword,
@@ -835,9 +853,12 @@ function ExploreContent() {
     if (!useGpsSearch) {
       setUseGpsSearch(true);
       setPinNearbyCenter(null);
+      setGeocodedLocation(null);
+      setSelectedSort("distance");
       requestLocation();
     } else {
       setUseGpsSearch(false);
+      clearDistanceSort();
     }
     setPage(1);
   };
@@ -866,6 +887,8 @@ function ExploreContent() {
         setSelectedAreaId("all");
         setUseGpsSearch(true);
         setPinNearbyCenter(null);
+        setGeocodedLocation(null);
+        setSelectedSort("distance");
         requestLocation();
         toast.info(
           parsed.extractedRadiusKm
@@ -880,20 +903,36 @@ function ExploreContent() {
         setUseGpsSearch(false);
         setPinNearbyCenter(null);
         setSelectedAreaId(matchedArea ? matchedArea.id : "all");
+        setSelectedSort("distance");
         toast.info(t("explore.gps.toastSearching", { query: parsed.rawQuery || trimmedRaw }));
       } else if (parsed.areaName || matchedArea) {
         setUseGpsSearch(false);
         setPinNearbyCenter(null);
+        setGeocodedLocation(null);
         if (matchedArea) {
           setSelectedAreaId(matchedArea.id);
         }
+        clearDistanceSort();
+      } else if (!useGpsSearch && !pinNearbyCenter) {
+        setGeocodedLocation(null);
+        clearDistanceSort();
       }
 
       // Preserve the user's exact raw query in the search bar; backend parser handles extraction/stripping.
       setKeyword(trimmedRaw);
       setPage(1);
     },
-    [requestLocation, selectableAreas, travelAreas, t, ex.gps.fallbackPlaceWord, ex.gps.toastNearbyDefault]
+    [
+      requestLocation,
+      selectableAreas,
+      travelAreas,
+      t,
+      ex.gps.fallbackPlaceWord,
+      ex.gps.toastNearbyDefault,
+      useGpsSearch,
+      pinNearbyCenter,
+      clearDistanceSort,
+    ]
   );
 
   // Reset all filters
@@ -906,6 +945,7 @@ function ExploreContent() {
     setQueryAnalysis(null);
     setSelectedAreaId("all");
     setSelectedSuperCategoryId("all");
+    setSelectedSort("rating");
     setUseGpsSearch(false);
     setRadiusKm(5);
     setMinRating(null);
@@ -943,6 +983,7 @@ function ExploreContent() {
         lng: coords.longitude.toFixed(3),
       }),
     });
+    setSelectedSort("distance");
     setPage(1);
     toast.info(ex.gps.toastSearchArea);
   }, [setPage, t, ex.gps.toastSearchArea]);
@@ -954,8 +995,11 @@ function ExploreContent() {
     setRouteToPinRequest(null);
     setQueryAnalysis(null);
     setKeyword("");
+    if (!useGpsSearch) {
+      clearDistanceSort();
+    }
     setPage(1);
-  }, [setPage]);
+  }, [setPage, useGpsSearch, clearDistanceSort]);
 
   const handleSelectPlace = useCallback((id: string | null) => {
     setSelectedPlaceId(id);
@@ -964,6 +1008,8 @@ function ExploreContent() {
   const handleRequestCurrentLocation = useCallback(() => {
     setUseGpsSearch(true);
     setPinNearbyCenter(null);
+    setGeocodedLocation(null);
+    setSelectedSort("distance");
     setPage(1);
     requestLocation();
   }, [requestLocation, setPage]);
@@ -1058,6 +1104,7 @@ function ExploreContent() {
                   if (pinNearbyCenter) setPinNearbyCenter(null);
                   if (useGpsSearch) setUseGpsSearch(false);
                   if (geocodedLocation) setGeocodedLocation(null);
+                  clearDistanceSort();
                   setPage(1);
                 }}
                 className="ml-2 text-xs font-bold text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
@@ -1089,6 +1136,9 @@ function ExploreContent() {
                 onValueChange={(val) => {
                   setSelectedAreaId(val === "all" ? "all" : Number(val));
                   setUseGpsSearch(false);
+                  setPinNearbyCenter(null);
+                  setGeocodedLocation(null);
+                  clearDistanceSort();
                   setPage(1);
                 }}
               >
@@ -1224,6 +1274,9 @@ function ExploreContent() {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent align="end">
+                  {(useGpsSearch || pinNearbyCenter || geocodedLocation) && (
+                    <SelectItem value="distance">{ex.sort.distance}</SelectItem>
+                  )}
                   <SelectItem value="rating">{ex.sort.rating}</SelectItem>
                   <SelectItem value="reviews">{ex.sort.reviews}</SelectItem>
                   <SelectItem value="name">{ex.sort.name}</SelectItem>
@@ -1339,6 +1392,9 @@ function ExploreContent() {
               </SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
+              {(useGpsSearch || pinNearbyCenter || geocodedLocation) && (
+                <SelectItem value="distance">{ex.sort.distance}</SelectItem>
+              )}
               <SelectItem value="rating">{ex.sort.rating}</SelectItem>
               <SelectItem value="reviews">{ex.sort.reviews}</SelectItem>
               <SelectItem value="name">{ex.sort.name}</SelectItem>
@@ -1477,10 +1533,13 @@ function ExploreContent() {
                           onCardClick={(e, p) => handlePlaceCardClick(p, e)}
                           onContributePhoto={(p) => setContributePlace(p)}
                           userLocation={
-                            userLocation ||
-                            (pinNearbyCenter
+                            pinNearbyCenter
                               ? { latitude: pinNearbyCenter.latitude, longitude: pinNearbyCenter.longitude }
-                              : null)
+                              : geocodedLocation
+                                ? null
+                                : useGpsSearch && userLocation
+                                  ? userLocation
+                                  : null
                           }
                         />
                       </div>
@@ -1622,7 +1681,7 @@ function ExploreContent() {
                   setRouteToPinRequest({
                     latitude: p.latitude,
                     longitude: p.longitude,
-                    name: p.name,
+                    name: getPlaceDisplayName(p, locale),
                   });
                 }}
               />

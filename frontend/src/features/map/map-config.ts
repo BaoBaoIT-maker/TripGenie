@@ -90,6 +90,18 @@ export const ROUTE_STOP_ID_USER_LOCATION = "user-location";
 export const ROUTE_STOP_ID_AREA_CENTER = "area-center-origin";
 export const USER_LOCATION_STOP_LABEL = "Vị trí của bạn";
 
+// Routing Engine Configuration (Zero hard-coding in routing.service.ts)
+export const OSRM_BASE_URL =
+  process.env.NEXT_PUBLIC_OSRM_BASE_URL ||
+  "https://router.project-osrm.org/route/v1";
+export const OSRM_REQUEST_TIMEOUT_MS = 7000;
+export const GEOMETRIC_ROUTE_DETOUR_FACTOR = 1.25;
+export const URBAN_AVERAGE_SPEED_KMH = {
+  motorcycle: 32,
+  driving: 24,
+  walking: 4.5,
+} as const;
+
 // Tile Sources & GeoJSON Datasets
 export const MAP_TILE_URLS = {
   SATELLITE:

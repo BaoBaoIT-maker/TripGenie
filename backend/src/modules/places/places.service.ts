@@ -252,21 +252,23 @@ export class PlacesService {
 
       if (landmark) {
         const effectiveRadius =
-          parsed.extractedRadiusMeters ||
-          dto.radiusMeters ||
-          PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS;
+          dto.lat === undefined && dto.radiusMeters !== undefined
+            ? dto.radiusMeters
+            : parsed.extractedRadiusMeters ||
+              dto.radiusMeters ||
+              PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS;
         const effectiveKeyword = parsed.cleanedKeyword || undefined;
         const landmarkAreaId = hasExplicitQueryArea ? effectiveAreaId : undefined;
         const landmarkAppliedFilters: AppliedSearchFiltersDto | undefined =
           landmarkAreaId !== undefined ||
-          resolvedRadiusMeters !== undefined ||
+          effectiveRadius !== undefined ||
           parsed.isNearbyIntent
             ? {
                 ...(landmarkAreaId !== undefined
                   ? { areaId: landmarkAreaId }
                   : {}),
-                ...(resolvedRadiusMeters !== undefined
-                  ? { radiusMeters: resolvedRadiusMeters }
+                ...(effectiveRadius !== undefined
+                  ? { radiusMeters: effectiveRadius }
                   : {}),
                 ...(parsed.isNearbyIntent ? { isNearbyIntent: true } : {}),
               }
@@ -305,19 +307,17 @@ export class PlacesService {
     }
 
     // ── Tier 3: Standard Multi-Criteria Search ─────────────────────────────────
-    const hasParsedConstraint = Boolean(
-      (parsed?.categorySlugs.length ?? 0) > 0 ||
-        parsed?.areaName ||
-        parsed?.matchedAreaId !== undefined ||
-        parsed?.landmarkAnchor ||
+    const hasAppliedConstraint = Boolean(
+      (effectiveCategorySlugs?.length ?? 0) > 0 ||
+        effectiveAreaId !== undefined ||
         parsed?.isNearbyIntent,
     );
     const effectiveKeyword = parsed
       ? parsed.cleanedKeyword.trim()
         ? parsed.cleanedKeyword.trim()
-        : hasParsedConstraint
+        : hasAppliedConstraint
           ? undefined
-          : rawKeyword?.trim() || undefined
+          : parsed.landmarkAnchor || parsed.areaName || rawKeyword?.trim() || undefined
       : rawKeyword?.trim() || undefined;
 
     const searchFilters: SearchPlacesDto = {

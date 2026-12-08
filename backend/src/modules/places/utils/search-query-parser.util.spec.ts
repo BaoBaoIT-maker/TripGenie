@@ -342,4 +342,137 @@ describe('search-query-parser.util', () => {
       }),
     ).toBe(true);
   });
+
+  it('handles multi-category + chained distance + multi-level comma hierarchies + inverted clauses generically', () => {
+    const daNangGazetteer = buildSearchEntityGazetteer([], [
+      {
+        id: 5,
+        name: 'Da Nang City',
+        nameVi: 'Thành phố Đà Nẵng',
+        translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+        slug: 'da-nang',
+        type: 'CITY',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 15.9,
+        bboxMaxLat: 16.2,
+        bboxMinLng: 107.9,
+        bboxMaxLng: 108.4,
+        transitHubs: [],
+      } as unknown as TravelAreaRow,
+      {
+        id: 10,
+        name: 'Quang Nam Province',
+        nameVi: 'Tỉnh Quảng Nam',
+        translations: { en: 'Quang Nam', vi: 'Quảng Nam' },
+        slug: 'quang-nam',
+        type: 'PROVINCE',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 15.2,
+        bboxMaxLat: 16.0,
+        bboxMinLng: 107.2,
+        bboxMaxLng: 108.7,
+        transitHubs: [],
+      } as unknown as TravelAreaRow,
+      {
+        id: 11,
+        name: 'Hoi An',
+        nameVi: 'Hội An',
+        translations: { en: 'Hoi An', vi: 'Hội An' },
+        slug: 'hoi-an',
+        type: 'ZONE',
+        parentId: 10,
+        oldNames: [],
+        bboxMinLat: 15.85,
+        bboxMaxLat: 15.92,
+        bboxMinLng: 108.3,
+        bboxMaxLng: 108.38,
+        transitHubs: [],
+      } as unknown as TravelAreaRow,
+    ]);
+
+    const resFull = analyzeSearchQuery(
+      'trong bán kính 2km cafe và nhà hàng gần Cầu Rồng, Đà Nẵng',
+      daNangGazetteer,
+    );
+    expect(resFull.alternativeIntents).toEqual([]);
+    expect(resFull.primary.categorySlugs).toEqual(
+      expect.arrayContaining(['ca-phe', 'nha-hang']),
+    );
+    expect(resFull.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(resFull.primary.matchedAreaId).toBe(5);
+    expect(resFull.primary.extractedRadiusMeters).toBe(2000);
+    expect(resFull.primary.cleanedKeyword).toBe('');
+
+    const resMultiCat = analyzeSearchQuery(
+      'cafe và nhà hàng gần Cầu Rồng, Đà Nẵng',
+      daNangGazetteer,
+    );
+    expect(resMultiCat.alternativeIntents).toEqual([]);
+    expect(resMultiCat.primary.categorySlugs).toEqual(
+      expect.arrayContaining(['ca-phe', 'nha-hang']),
+    );
+    expect(resMultiCat.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(resMultiCat.primary.matchedAreaId).toBe(5);
+    expect(resMultiCat.primary.cleanedKeyword).toBe('');
+
+    const resChainedAddress = analyzeSearchQuery(
+      'trong bán kính khoảng 1.5km quán ăn, cafe, bar gần Cầu Rồng, Hải Châu, Đà Nẵng',
+      daNangGazetteer,
+    );
+    expect(resChainedAddress.alternativeIntents).toEqual([]);
+    expect(resChainedAddress.primary.categorySlugs).toEqual(
+      expect.arrayContaining(['nha-hang', 'ca-phe', 'bar-pub']),
+    );
+    expect(resChainedAddress.primary.extractedRadiusMeters).toBe(1500);
+    expect(resChainedAddress.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(resChainedAddress.primary.matchedAreaId).toBe(5);
+    expect(resChainedAddress.primary.cleanedKeyword).toBe('');
+
+    const resAreaThenLandmark = analyzeSearchQuery(
+      'quán cafe ở Đà Nẵng, gần Cầu Rồng',
+      daNangGazetteer,
+    );
+    expect(resAreaThenLandmark.alternativeIntents).toEqual([]);
+    expect(resAreaThenLandmark.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(resAreaThenLandmark.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(resAreaThenLandmark.primary.matchedAreaId).toBe(5);
+
+    const resLeadingLandmark = analyzeSearchQuery('gần Cầu Rồng', daNangGazetteer);
+    expect(resLeadingLandmark.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(resLeadingLandmark.primary.cleanedKeyword).toBe('');
+
+    const resLeadingArea = analyzeSearchQuery(
+      'ở Đà Nẵng quán cafe',
+      daNangGazetteer,
+    );
+    expect(resLeadingArea.primary.matchedAreaId).toBe(5);
+    expect(resLeadingArea.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(resLeadingArea.primary.cleanedKeyword).toBe('');
+
+    const resTwoCleanIntents = analyzeSearchQuery(
+      'cafe gần Cầu Rồng, Đà Nẵng hoặc khách sạn ở Hội An, Quảng Nam',
+      daNangGazetteer,
+    );
+    expect(resTwoCleanIntents.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(resTwoCleanIntents.primary.matchedAreaId).toBe(5);
+    expect(resTwoCleanIntents.alternativeIntents).toHaveLength(1);
+    expect(resTwoCleanIntents.alternativeIntents[0]?.query).toBe(
+      'khách sạn ở Hội An, Quảng Nam',
+    );
+
+    const resSharedPrefix = analyzeSearchQuery(
+      'cafe và nhà hàng gần Cầu Rồng hoặc gần Chợ Hàn',
+      daNangGazetteer,
+    );
+    expect(resSharedPrefix.primary.categorySlugs).toEqual(
+      expect.arrayContaining(['ca-phe', 'nha-hang']),
+    );
+    expect(resSharedPrefix.primary.landmarkAnchor).toBe('Cầu Rồng');
+    expect(resSharedPrefix.alternativeIntents).toHaveLength(1);
+    expect(resSharedPrefix.alternativeIntents[0]?.query).toBe(
+      'cafe nhà hàng gần Chợ Hàn',
+    );
+  });
 });

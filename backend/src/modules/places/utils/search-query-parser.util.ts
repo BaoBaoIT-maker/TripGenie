@@ -134,10 +134,13 @@ export function compileLocaleGrammar(
   }
   const sortedUnitKeys = dedupeLongestFirst(Object.keys(distanceUnits));
 
+  const escapedDistancePrefixes = distancePrefixes
+    .map((p) => escapeRegex(p).replace(/\s+/g, '\\s+'))
+    .join('|');
   const distanceRegex =
     distancePrefixes.length > 0 && sortedUnitKeys.length > 0
       ? new RegExp(
-          `(?<=^|[\\s,.;:!?()])(?:${distancePrefixes.map((p) => escapeRegex(p).replace(/\s+/g, '\\s+')).join('|')})\\s+(\\d+(?:\\.\\d+)?)\\s*(${sortedUnitKeys.map(escapeRegex).join('|')})(?=$|[\\s,.;:!?()])`,
+          `(?<=^|[\\s,.;:!?()])(?:(?:${escapedDistancePrefixes})\\s+)+(\\d+(?:\\.\\d+)?)\\s*(${sortedUnitKeys.map(escapeRegex).join('|')})(?=$|[\\s,.;:!?()])`,
           'i',
         )
       : null;
@@ -216,7 +219,6 @@ function parseSingleClause(
   rawClause: string,
   grammar: CompiledLocaleGrammar,
   gazetteer?: SearchEntityGazetteer,
-  options: { allowPrefixlessLandmark?: boolean } = {},
 ): ParsedPlaceSearchQuery {
   let working = normalizeFullWidthPunct(rawClause || '').trim();
   let extractedRadiusMeters: number | undefined;
@@ -262,7 +264,7 @@ function parseSingleClause(
     }
   }
 
-  // 3. Extract Administrative Area ("ở/tại/in/at <Area>") — including nested trailing landmark
+  // 3. Extract Administrative Area ("ở/tại/in/at <Area>") — including nested trailing landmark & leading area clauses
   const areaSplit = splitAtLastConnector(working, grammar.areaConnectors);
   if (
     areaSplit &&
@@ -281,19 +283,52 @@ function parseSingleClause(
     ) {
       areaName = nestedLandmark.before;
       landmarkAnchor = nestedLandmark.after;
+      working = areaSplit.before;
+      spanIdx = undefined;
+    } else if (!areaSplit.before && gazetteer) {
+      // Handle leading area clauses ("ở Đà Nẵng quán cafe") by stripping only the matched leading area alias.
+      const afterIdx = buildNormalizedSpanIndex(areaSplit.after);
+      let matchedLeading = false;
+      for (const entry of gazetteer.areaAliases) {
+        if (!afterIdx.norm.startsWith(entry.alias)) continue;
+        const stripped = stripCompiledPhrase(
+          areaSplit.after,
+          entry.compiled,
+          afterIdx,
+        );
+        if (
+          stripped.matched &&
+          isToneCompatibleWithArea(stripped.matchedOrig ?? '', entry.area)
+        ) {
+          areaName = entry.area.displayName;
+          matchedAreaId = entry.area.id;
+          matchedAreaCoords = entry.area.coords;
+          working = stripped.remaining;
+          spanIdx = undefined;
+          matchedLeading = true;
+          break;
+        }
+      }
+      if (!matchedLeading) {
+        areaName = areaSplit.after;
+        working = areaSplit.before;
+        spanIdx = undefined;
+      }
     } else {
       areaName = areaSplit.after;
+      working = areaSplit.before;
+      spanIdx = undefined;
     }
-    working = areaSplit.before;
-    spanIdx = undefined;
-    const areaEntry = resolveAreaFromGazetteer(areaName, gazetteer);
-    if (areaEntry) {
-      matchedAreaId = areaEntry.id;
-      matchedAreaCoords = areaEntry.coords;
+    if (matchedAreaId === undefined && areaName) {
+      const areaEntry = resolveAreaFromGazetteer(areaName, gazetteer);
+      if (areaEntry) {
+        matchedAreaId = areaEntry.id;
+        matchedAreaCoords = areaEntry.coords;
+      }
     }
   }
 
-  // 4. Extract Landmark Anchor ("gần/near <Landmark>")
+  // 4. Extract Landmark Anchor ("gần/near <Landmark>") — including leading landmark clauses ("gần Cầu Rồng")
   if (!landmarkAnchor) {
     const landmarkSplit = splitAtLastConnector(
       working,
@@ -302,7 +337,6 @@ function parseSingleClause(
     if (
       landmarkSplit &&
       landmarkSplit.after &&
-      (landmarkSplit.before || options.allowPrefixlessLandmark) &&
       !isNearbyPhraseOnly(landmarkSplit.after, grammar)
     ) {
       landmarkAnchor = landmarkSplit.after;
@@ -474,6 +508,180 @@ function extractTargetPrefix(
   return stripConnectorStopWords(working, grammar);
 }
 
+interface ClauseNode {
+  parsed: ParsedPlaceSearchQuery;
+  delimiterType: RawSplitSegment['delimiterType'];
+}
+
+function reduceHierarchicalClauses(
+  nodes: ClauseNode[],
+  gazetteer?: SearchEntityGazetteer,
+): ClauseNode[] {
+  const reduced: ClauseNode[] = [];
+
+  for (const curr of nodes) {
+    const prev = reduced[reduced.length - 1];
+    if (!prev || prev.delimiterType !== 'comma') {
+      reduced.push(curr);
+      continue;
+    }
+
+    const c = curr.parsed;
+    const p = prev.parsed;
+    const isPureRadius =
+      c.extractedRadiusMeters !== undefined &&
+      c.categorySlugs.length === 0 &&
+      !c.cleanedKeyword &&
+      !c.isNearbyIntent &&
+      !c.landmarkAnchor &&
+      !c.areaName &&
+      c.matchedAreaId === undefined;
+    const isPureLocation =
+      !isPureRadius &&
+      c.categorySlugs.length === 0 &&
+      !c.isNearbyIntent &&
+      !c.landmarkAnchor;
+    const isPureLandmark =
+      Boolean(c.landmarkAnchor) &&
+      c.categorySlugs.length === 0 &&
+      !c.cleanedKeyword &&
+      !c.isNearbyIntent;
+
+    // 1. Trailing pure radius modifier after comma (e.g. "quán ăn gần Cầu Rồng, bán kính 3km")
+    if (isPureRadius) {
+      prev.parsed = {
+        ...p,
+        rawQuery: `${p.rawQuery}, ${c.rawQuery}`,
+        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+      };
+      prev.delimiterType = curr.delimiterType;
+      continue;
+    }
+
+    // 2. Landmark + comma + Area/District chain (e.g. "nhà hàng gần Cầu Rồng, Hải Châu, Đà Nẵng")
+    const firstHasUnresolvedAreaLandmark =
+      Boolean(p.landmarkAnchor) && p.matchedAreaId === undefined;
+    const secondResolvesArea =
+      c.matchedAreaId !== undefined ||
+      (isPureLocation &&
+        c.rawQuery.split(/\s+/).length <= PLACE_SEARCH_CONFIG.MAX_COMMA_LOCATION_WORDS);
+
+    if (firstHasUnresolvedAreaLandmark && isPureLocation && secondResolvesArea) {
+      const mergedAreaName = c.areaName || c.rawQuery.trim();
+      const mergedAreaEntry =
+        (c.matchedAreaId !== undefined
+          ? gazetteer?.areasById.get(c.matchedAreaId)
+          : undefined) ?? resolveAreaFromGazetteer(mergedAreaName, gazetteer);
+
+      prev.parsed = {
+        ...p,
+        rawQuery: `${p.rawQuery}, ${c.rawQuery}`,
+        areaName: mergedAreaEntry?.displayName || mergedAreaName,
+        matchedAreaId: mergedAreaEntry?.id ?? c.matchedAreaId,
+        matchedAreaCoords: mergedAreaEntry?.coords ?? c.matchedAreaCoords,
+        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+      };
+      prev.delimiterType = curr.delimiterType;
+      continue;
+    }
+
+    // 3. Child Area + comma + Parent Area (e.g. "cafe ở Hội An, Quảng Nam")
+    if (
+      p.matchedAreaId !== undefined &&
+      c.matchedAreaId !== undefined &&
+      isPureLocation &&
+      isDescendantArea(p.matchedAreaId, c.matchedAreaId, gazetteer)
+    ) {
+      prev.parsed = {
+        ...p,
+        rawQuery: `${p.rawQuery}, ${c.rawQuery}`,
+        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+      };
+      prev.delimiterType = curr.delimiterType;
+      continue;
+    }
+
+    // 4. Area + comma + Landmark (e.g. "quán cafe ở Đà Nẵng, gần Cầu Rồng")
+    if (
+      (p.areaName || p.matchedAreaId !== undefined) &&
+      !p.landmarkAnchor &&
+      isPureLandmark
+    ) {
+      prev.parsed = {
+        ...p,
+        rawQuery: `${p.rawQuery}, ${c.rawQuery}`,
+        landmarkAnchor: c.landmarkAnchor,
+        matchedAreaFromAreaLandmark:
+          p.matchedAreaId !== undefined ? false : c.matchedAreaFromAreaLandmark,
+        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+      };
+      prev.delimiterType = curr.delimiterType;
+      continue;
+    }
+
+    reduced.push(curr);
+  }
+
+  return reduced;
+}
+
+function mergeClauseGroup(
+  clauses: ParsedPlaceSearchQuery[],
+  rawQuery: string,
+  grammar: CompiledLocaleGrammar,
+): ParsedPlaceSearchQuery {
+  const mergedSlugs = new Set<string>();
+  const keywordParts: string[] = [];
+  let isNearbyIntent = false;
+  let landmarkAnchor: string | undefined;
+  let areaName: string | undefined;
+  let matchedAreaId: number | undefined;
+  let matchedAreaCoords: GazetteerCoords | undefined;
+  let matchedAreaFromAreaLandmark = false;
+  let extractedRadiusMeters: number | undefined;
+
+  for (const seg of clauses) {
+    for (const slug of seg.categorySlugs) mergedSlugs.add(slug);
+    if (seg.cleanedKeyword) keywordParts.push(seg.cleanedKeyword);
+    if (seg.isNearbyIntent) isNearbyIntent = true;
+    if (!landmarkAnchor && seg.landmarkAnchor) {
+      landmarkAnchor = seg.landmarkAnchor;
+      matchedAreaFromAreaLandmark = Boolean(seg.matchedAreaFromAreaLandmark);
+    }
+    if (!areaName && seg.areaName) areaName = seg.areaName;
+    if (matchedAreaId === undefined && seg.matchedAreaId !== undefined) {
+      matchedAreaId = seg.matchedAreaId;
+      matchedAreaCoords = seg.matchedAreaCoords;
+    }
+    if (
+      extractedRadiusMeters === undefined &&
+      seg.extractedRadiusMeters !== undefined
+    ) {
+      extractedRadiusMeters = seg.extractedRadiusMeters;
+    }
+  }
+
+  const categorySlugs = Array.from(mergedSlugs);
+  const cleanedKeyword = stripConnectorStopWords(
+    keywordParts.join(' '),
+    grammar,
+  );
+
+  return {
+    rawQuery,
+    cleanedKeyword,
+    categorySlug: categorySlugs[0],
+    categorySlugs,
+    landmarkAnchor,
+    areaName,
+    matchedAreaId,
+    matchedAreaCoords,
+    matchedAreaFromAreaLandmark,
+    extractedRadiusMeters,
+    isNearbyIntent,
+  };
+}
+
 /**
  * Multi-intent query analyzer using "Split-Then-Judge" strategy (`First-Clause Wins` on conflicts).
  */
@@ -499,95 +707,75 @@ export function analyzeSearchQuery(
     };
   }
 
-  const parsedSegments = segments.map((seg, index) =>
-    parseSingleClause(seg.text, grammar, gazetteer, {
-      allowPrefixlessLandmark: index > 0,
-    }),
-  );
+  const parsedNodes: ClauseNode[] = segments.map((seg) => ({
+    parsed: parseSingleClause(seg.text, grammar, gazetteer),
+    delimiterType: seg.delimiterType,
+  }));
 
-  // 1. Hierarchical Refinement (e.g., "quán ăn gần Cầu Rồng, Đà Nẵng" or "cafe ở Hội An, Quảng Nam")
-  if (segments.length === 2) {
-    const first = parsedSegments[0];
-    const second = parsedSegments[1];
-    const isComma = segments[0].delimiterType === 'comma';
-    const secondIsPureLocation =
-      second.categorySlugs.length === 0 &&
-      !second.isNearbyIntent &&
-      !second.landmarkAnchor;
-
-    const firstHasOnlyLandmark =
-      Boolean(first.landmarkAnchor) &&
-      !first.areaName &&
-      first.matchedAreaId === undefined;
-    const secondResolvesArea =
-      second.matchedAreaId !== undefined ||
-      (isComma &&
-        secondIsPureLocation &&
-        second.rawQuery.split(/\s+/).length <=
-          PLACE_SEARCH_CONFIG.MAX_COMMA_LOCATION_WORDS);
-
-    if (
-      isComma &&
-      firstHasOnlyLandmark &&
-      secondIsPureLocation &&
-      secondResolvesArea
-    ) {
-      const mergedAreaName = second.areaName || second.rawQuery.trim();
-      const mergedAreaEntry =
-        (second.matchedAreaId !== undefined
-          ? gazetteer?.areasById.get(second.matchedAreaId)
-          : undefined) ?? resolveAreaFromGazetteer(mergedAreaName, gazetteer);
-
-      return {
-        primary: {
-          ...first,
-          rawQuery: trimmed,
-          areaName: mergedAreaEntry?.displayName || mergedAreaName,
-          matchedAreaId: mergedAreaEntry?.id ?? second.matchedAreaId,
-          matchedAreaCoords:
-            mergedAreaEntry?.coords ?? second.matchedAreaCoords,
-        },
-        alternativeIntents: [],
-      };
-    }
-
-    if (
-      first.matchedAreaId !== undefined &&
-      second.matchedAreaId !== undefined &&
-      secondIsPureLocation &&
-      isDescendantArea(first.matchedAreaId, second.matchedAreaId, gazetteer)
-    ) {
-      return {
-        primary: { ...first, rawQuery: trimmed },
-        alternativeIntents: [],
-      };
-    }
+  // 1. Hierarchical Stack Reduction ("Landmark, District, City", "Area, Landmark", "Child, Parent")
+  const reduced = reduceHierarchicalClauses(parsedNodes, gazetteer);
+  if (reduced.length === 1) {
+    return {
+      primary: { ...reduced[0].parsed, rawQuery: trimmed },
+      alternativeIntents: [],
+    };
   }
 
-  // 2. Evaluate spatial signatures across all clauses
+  // 2. Evaluate spatial signatures across reduced clauses
   const distinctSignatures = new Set<string>();
-  for (const seg of parsedSegments) {
-    const sig = getSpatialSignature(seg);
+  for (const node of reduced) {
+    const sig = getSpatialSignature(node.parsed);
     if (sig) distinctSignatures.add(sig);
   }
 
   const hasStrongSeparateClauses =
-    segments[0].delimiterType === 'strong' &&
-    parsedSegments.filter(
-      (s) => Boolean(getSpatialSignature(s)) || Boolean(s.cleanedKeyword),
+    reduced
+      .slice(0, -1)
+      .some((node) => node.delimiterType === 'strong') &&
+    reduced.filter(
+      (n) =>
+        Boolean(getSpatialSignature(n.parsed)) ||
+        Boolean(n.parsed.cleanedKeyword),
     ).length >= 2;
 
-  // Conflicting Spatial Intents -> First-Clause Wins + Alternative Intent Chips (with ellipsis inheritance)
+  // Conflicting Spatial Intents -> Group leading non-spatial prefix + First-Clause Wins + Alternative Chips
   if (distinctSignatures.size >= 2 || hasStrongSeparateClauses) {
-    const primary = parsedSegments[0];
+    let firstSpatialIdx = reduced.findIndex(
+      (n) => getSpatialSignature(n.parsed) !== null,
+    );
+    if (firstSpatialIdx < 0) firstSpatialIdx = 0;
+
+    // Only fold leading non-spatial prefix clauses when not separated by strong delimiters (`;`, `|`, etc.)
+    let groupStartIdx = 0;
+    for (let i = 0; i < firstSpatialIdx; i++) {
+      if (reduced[i].delimiterType === 'strong') {
+        groupStartIdx = i + 1;
+      }
+    }
+
+    const canFoldLeadingPrefix =
+      firstSpatialIdx > groupStartIdx &&
+      !hasStrongSeparateClausesFrom(reduced, groupStartIdx, firstSpatialIdx);
+
+    const primaryEndIdx = canFoldLeadingPrefix ? firstSpatialIdx : 0;
+    const primarySlice = reduced.slice(0, primaryEndIdx + 1).map((n) => n.parsed);
+    const primary =
+      primarySlice.length === 1
+        ? primarySlice[0]
+        : mergeClauseGroup(
+            primarySlice,
+            primarySlice.map((p) => p.rawQuery).join(' '),
+            grammar,
+          );
+
     const primaryTarget = extractTargetPrefix(primary.rawQuery, grammar);
     const seenAltQueries = new Set<string>([
       normalizeSearchText(primary.rawQuery),
     ]);
     const alternativeIntents: AlternativeSearchIntent[] = [];
 
-    for (let i = 1; i < parsedSegments.length; i++) {
-      const seg = parsedSegments[i];
+    for (let i = primaryEndIdx + 1; i < reduced.length; i++) {
+      const seg = reduced[i].parsed;
       if (!getSpatialSignature(seg) && !hasStrongSeparateClauses) continue;
 
       const needsTargetInheritance =
@@ -618,60 +806,26 @@ export function analyzeSearchQuery(
     return { primary, alternativeIntents };
   }
 
-  // 3. Composable Multi-Intent (0 or 1 shared spatial intent -> merge categories & constraints)
-  const mergedSlugs = new Set<string>();
-  const keywordParts: string[] = [];
-  let isNearbyIntent = false;
-  let landmarkAnchor: string | undefined;
-  let areaName: string | undefined;
-  let matchedAreaId: number | undefined;
-  let matchedAreaCoords: GazetteerCoords | undefined;
-  let matchedAreaFromAreaLandmark = false;
-  let extractedRadiusMeters: number | undefined;
-
-  for (const seg of parsedSegments) {
-    for (const slug of seg.categorySlugs) mergedSlugs.add(slug);
-    if (seg.cleanedKeyword) keywordParts.push(seg.cleanedKeyword);
-    if (seg.isNearbyIntent) isNearbyIntent = true;
-    if (!landmarkAnchor && seg.landmarkAnchor) {
-      landmarkAnchor = seg.landmarkAnchor;
-      matchedAreaFromAreaLandmark = Boolean(seg.matchedAreaFromAreaLandmark);
-    }
-    if (!areaName && seg.areaName) areaName = seg.areaName;
-    if (matchedAreaId === undefined && seg.matchedAreaId !== undefined) {
-      matchedAreaId = seg.matchedAreaId;
-      matchedAreaCoords = seg.matchedAreaCoords;
-    }
-    if (
-      extractedRadiusMeters === undefined &&
-      seg.extractedRadiusMeters !== undefined
-    ) {
-      extractedRadiusMeters = seg.extractedRadiusMeters;
-    }
-  }
-
-  const categorySlugs = Array.from(mergedSlugs);
-  const cleanedKeyword = stripConnectorStopWords(
-    keywordParts.join(' '),
-    grammar,
-  );
-
+  // 3. Composable Multi-Intent (0 or 1 shared spatial intent -> merge all categories & constraints)
   return {
-    primary: {
-      rawQuery: trimmed,
-      cleanedKeyword,
-      categorySlug: categorySlugs[0],
-      categorySlugs,
-      landmarkAnchor,
-      areaName,
-      matchedAreaId,
-      matchedAreaCoords,
-      matchedAreaFromAreaLandmark,
-      extractedRadiusMeters,
-      isNearbyIntent,
-    },
+    primary: mergeClauseGroup(
+      reduced.map((n) => n.parsed),
+      trimmed,
+      grammar,
+    ),
     alternativeIntents: [],
   };
+}
+
+function hasStrongSeparateClausesFrom(
+  nodes: ClauseNode[],
+  startIdx: number,
+  endIdx: number,
+): boolean {
+  for (let i = startIdx; i < endIdx; i++) {
+    if (nodes[i]?.delimiterType === 'strong') return true;
+  }
+  return false;
 }
 
 /** Backwards-compatible single-result wrapper returning the primary parsed intent. */

@@ -406,6 +406,7 @@ function ExploreContent() {
   const { coordinate: userLocation, locating, requestLocation } = useGeolocation();
   const [useGpsSearch, setUseGpsSearch] = useState(false);
   const [radiusKm, setRadiusKm] = useState<RadiusKm>(5);
+  const [isRadiusOverridden, setIsRadiusOverridden] = useState(false);
   const [minRating, setMinRating] = useState<number | null>(null);
   const [selectedBudgetLevel, setSelectedBudgetLevel] = useState<string | null>(null);
   const [openNow, setOpenNow] = useState<boolean>(false);
@@ -638,7 +639,9 @@ function ExploreContent() {
           ? userLocation.longitude
           : undefined;
       const effectiveRadius =
-        pinNearbyCenter || (useGpsSearch && userLocation) ? radiusKm * 1000 : undefined;
+        pinNearbyCenter || (useGpsSearch && userLocation) || isRadiusOverridden
+          ? radiusKm * 1000
+          : undefined;
       const canSortByDistance = Boolean(
         pinNearbyCenter || (useGpsSearch && userLocation) || keyword.trim()
       );
@@ -761,6 +764,7 @@ function ExploreContent() {
     locating,
     pinNearbyCenter,
     radiusKm,
+    isRadiusOverridden,
     page,
     pageSize,
     initialSelectedId,
@@ -871,6 +875,7 @@ function ExploreContent() {
   const handleExecuteSearch = useCallback(
     (rawQuery: string) => {
       const trimmedRaw = rawQuery.trim();
+      setIsRadiusOverridden(false);
 
       if (hasNearbyIntent(trimmedRaw)) {
         setSelectedAreaId("all");
@@ -910,6 +915,7 @@ function ExploreContent() {
     setSelectedSort("rating");
     setUseGpsSearch(false);
     setRadiusKm(5);
+    setIsRadiusOverridden(false);
     setMinRating(null);
     setSelectedBudgetLevel(null);
     setOpenNow(false);
@@ -921,6 +927,7 @@ function ExploreContent() {
   const handleMapClickDropPin = useCallback((coords: { lat: number; lng: number }) => {
     setPinNearbyCenter(null);
     setRouteToPinRequest(null);
+    setIsRadiusOverridden(false);
     const coordsStr = `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`;
     setKeyword(coordsStr);
     setPage(1);
@@ -930,6 +937,7 @@ function ExploreContent() {
   const handlePinDragEnd = useCallback((coords: { lat: number; lng: number }) => {
     setPinNearbyCenter(null);
     setRouteToPinRequest(null);
+    setIsRadiusOverridden(false);
     const coordsStr = `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`;
     setKeyword(coordsStr);
     setPage(1);
@@ -956,6 +964,7 @@ function ExploreContent() {
     setPinNearbyCenter(null);
     setRouteToPinRequest(null);
     setQueryAnalysis(null);
+    setIsRadiusOverridden(false);
     setKeyword("");
     if (!useGpsSearch) {
       clearDistanceSort();
@@ -971,6 +980,7 @@ function ExploreContent() {
     setUseGpsSearch(true);
     setPinNearbyCenter(null);
     setGeocodedLocation(null);
+    setIsRadiusOverridden(false);
     setSelectedSort("distance");
     setPage(1);
     requestLocation();
@@ -1045,6 +1055,17 @@ function ExploreContent() {
                     key={r}
                     type="button"
                     onClick={() => {
+                      if (!useGpsSearch && !pinNearbyCenter && geocodedLocation && places.length === 0) {
+                        setPinNearbyCenter({
+                          latitude: geocodedLocation.lat,
+                          longitude: geocodedLocation.lng,
+                          label: geocodedLocation.displayName,
+                        });
+                        setKeyword("");
+                        setSelectedSort("distance");
+                      } else if (!useGpsSearch && !pinNearbyCenter && geocodedLocation) {
+                        setIsRadiusOverridden(true);
+                      }
                       setRadiusKm(r);
                       setPage(1);
                     }}
@@ -1066,6 +1087,7 @@ function ExploreContent() {
                   if (pinNearbyCenter) setPinNearbyCenter(null);
                   if (useGpsSearch) setUseGpsSearch(false);
                   if (geocodedLocation) setGeocodedLocation(null);
+                  setIsRadiusOverridden(false);
                   clearDistanceSort();
                   setPage(1);
                 }}
@@ -1100,6 +1122,7 @@ function ExploreContent() {
                   setUseGpsSearch(false);
                   setPinNearbyCenter(null);
                   setGeocodedLocation(null);
+                  setIsRadiusOverridden(false);
                   clearDistanceSort();
                   setPage(1);
                 }}

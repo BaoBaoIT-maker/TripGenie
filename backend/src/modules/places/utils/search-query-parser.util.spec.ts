@@ -12,6 +12,7 @@ import {
   buildSearchEntityGazetteer,
   compileLocaleGrammar,
   parseSearchQuery,
+  stripAreaAliasFromLandmark,
 } from './search-query-parser.util';
 
 describe('search-query-parser.util', () => {
@@ -474,5 +475,49 @@ describe('search-query-parser.util', () => {
     expect(resSharedPrefix.alternativeIntents[0]?.query).toBe(
       'cafe nhà hàng gần Chợ Hàn',
     );
+  });
+
+  it('strips trailing enclosing area aliases from compound landmarks cleanly via stripAreaAliasFromLandmark', () => {
+    const gazetteer = buildSearchEntityGazetteer([], [
+      {
+        id: 5,
+        name: 'Da Nang City',
+        nameVi: 'Thành phố Đà Nẵng',
+        translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+        slug: 'da-nang',
+        type: 'CITY',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 15.9,
+        bboxMaxLat: 16.2,
+        bboxMinLng: 107.9,
+        bboxMaxLng: 108.4,
+        transitHubs: [],
+      } as unknown as TravelAreaRow,
+      {
+        id: 11,
+        name: 'Hoi An',
+        nameVi: 'Hội An',
+        translations: { en: 'Hoi An', vi: 'Hội An' },
+        slug: 'hoi-an',
+        type: 'ZONE',
+        parentId: null,
+        oldNames: [],
+        bboxMinLat: 15.85,
+        bboxMaxLat: 15.92,
+        bboxMinLng: 108.3,
+        bboxMaxLng: 108.38,
+        transitHubs: [],
+      } as unknown as TravelAreaRow,
+    ]);
+
+    expect(
+      stripAreaAliasFromLandmark('Cầu Rồng Đà Nẵng', 5, gazetteer),
+    ).toBe('Cầu Rồng');
+    expect(
+      stripAreaAliasFromLandmark('Chùa Cầu Hội An', 11, gazetteer),
+    ).toBe('Chùa Cầu');
+    expect(stripAreaAliasFromLandmark('Cầu Rồng', 5, gazetteer)).toBeNull();
+    expect(stripAreaAliasFromLandmark('Đà Nẵng', 5, gazetteer)).toBeNull();
   });
 });

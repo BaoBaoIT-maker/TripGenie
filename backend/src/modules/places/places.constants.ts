@@ -85,11 +85,13 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
     distancePrefixes: [
       'trong khoang',
       'trong vong',
+      'trong ban kinh',
       'ban kinh',
       'cach day',
       'cach',
       'khoang',
       'duoi',
+      'trong',
     ],
     distanceUnits: { km: 'km', cay: 'km', m: 'm' },
     areaPrefixes: [
@@ -118,6 +120,8 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
     stopWords: ['and', 'or', 'with', 'in', 'at', 'near'],
     distancePrefixes: [
       'within a radius of',
+      'radius of',
+      'radius',
       'within',
       'around',
       'under',

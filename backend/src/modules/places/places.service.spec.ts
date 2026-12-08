@@ -657,6 +657,63 @@ describe('PlacesService', () => {
         isNearbyIntent: true,
       });
     });
+
+    it('preserves unresolved landmark text when falling through to Tier 3 and semantic fallback ("gần Tháp Không Tồn Tại")', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue(null);
+      repository.searchPlaces.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+      repository.searchSemantic.mockResolvedValue([mockRawPlaceRow]);
+
+      const result = await service.searchPlaces({
+        keyword: 'gần Tháp Không Tồn Tại',
+      });
+
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          keyword: 'Tháp Không Tồn Tại',
+        }),
+      );
+      expect(embeddingService.generateEmbedding).toHaveBeenCalledWith(
+        'Tháp Không Tồn Tại',
+      );
+      expect(result.isFallback).toBe(true);
+    });
+
+    it('uses extracted query radius (2000m) for landmark when dto.radiusMeters is omitted, and respects explicit FE override (5000m)', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue({
+        lat: 16.061,
+        lng: 108.227,
+        displayName: 'Cầu Rồng',
+      });
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const autoRes = await service.searchPlaces({
+        keyword: 'trong bán kính 2km cafe và nhà hàng gần Cầu Rồng',
+      });
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          radiusMeters: 2000,
+          categorySlugs: expect.arrayContaining(['ca-phe', 'nha-hang']),
+        }),
+      );
+      expect(autoRes.appliedFilters?.radiusMeters).toBe(2000);
+
+      const overrideRes = await service.searchPlaces({
+        keyword: 'trong bán kính 2km cafe và nhà hàng gần Cầu Rồng',
+        radiusMeters: 5000,
+      });
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          radiusMeters: 5000,
+        }),
+      );
+      expect(overrideRes.appliedFilters?.radiusMeters).toBe(5000);
+    });
   });
 
   describe('searchSemantic', () => {

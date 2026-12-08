@@ -100,7 +100,7 @@ export class SearchPlacesDto {
   @IsInt()
   @Min(100)
   @Max(50000)
-  radiusMeters?: number = 5000;
+  radiusMeters?: number;
 
   @IsOptional()
   @Transform(transformBudgetLevels)

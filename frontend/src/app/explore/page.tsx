@@ -432,6 +432,7 @@ function ExploreContent() {
 
   // Geocoded Pin (Coordinates / Address search), Fallback & Multi-Intent Analysis
   const [geocodedLocation, setGeocodedLocation] = useState<GeocodedLocation | null>(null);
+  const [isSpatialGeocoded, setIsSpatialGeocoded] = useState(false);
   const [isFallbackResult, setIsFallbackResult] = useState<boolean>(false);
   const [queryAnalysis, setQueryAnalysis] = useState<SearchQueryAnalysis | null>(null);
   const [pinNearbyCenter, setPinNearbyCenter] = useState<{
@@ -668,11 +669,15 @@ function ExploreContent() {
 
       if (res.geocoded) {
         setGeocodedLocation(res.geocoded);
+        setIsSpatialGeocoded(
+          res.appliedFilters?.radiusMeters !== undefined || res.places.length === 0
+        );
         if (!res.appliedFilters?.isNearbyIntent && useGpsSearch) {
           setUseGpsSearch(false);
         }
       } else if (!pinNearbyCenter) {
         setGeocodedLocation(null);
+        setIsSpatialGeocoded(false);
       }
       setIsFallbackResult(Boolean(res.isFallback));
       setQueryAnalysis(res.queryAnalysis ?? null);
@@ -695,7 +700,7 @@ function ExploreContent() {
               setSelectedAreaId(res.appliedFilters.areaId);
             }
           }
-          if (res.appliedFilters.radiusMeters !== undefined) {
+          if (!isRadiusOverridden && res.appliedFilters.radiusMeters !== undefined) {
             const snapped = snapToRadiusKm(res.appliedFilters.radiusMeters / 1000);
             if (snapped !== radiusKm) {
               setRadiusKm(snapped);
@@ -876,6 +881,7 @@ function ExploreContent() {
     (rawQuery: string) => {
       const trimmedRaw = rawQuery.trim();
       setIsRadiusOverridden(false);
+      setIsSpatialGeocoded(false);
 
       if (hasNearbyIntent(trimmedRaw)) {
         setSelectedAreaId("all");
@@ -906,6 +912,7 @@ function ExploreContent() {
   const resetFilters = () => {
     setKeyword("");
     setGeocodedLocation(null);
+    setIsSpatialGeocoded(false);
     setPinNearbyCenter(null);
     setRouteToPinRequest(null);
     setIsFallbackResult(false);
@@ -961,6 +968,7 @@ function ExploreContent() {
   // Clear current pin and reset nearby searches
   const handleClearPin = useCallback(() => {
     setGeocodedLocation(null);
+    setIsSpatialGeocoded(false);
     setPinNearbyCenter(null);
     setRouteToPinRequest(null);
     setQueryAnalysis(null);
@@ -1047,39 +1055,43 @@ function ExploreContent() {
 
             {/* Instant 1-tap Radius Selector */}
             <div className="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
-              <span className="text-[11px] font-bold text-slate-500 mr-1 hidden sm:inline">{ex.gps.radiusLabel}</span>
-              {MAP_RADIUS_OPTIONS.map((r) => {
-                const isSelected = radiusKm === r;
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      if (!useGpsSearch && !pinNearbyCenter && geocodedLocation && places.length === 0) {
-                        setPinNearbyCenter({
-                          latitude: geocodedLocation.lat,
-                          longitude: geocodedLocation.lng,
-                          label: geocodedLocation.displayName,
-                        });
-                        setKeyword("");
-                        setSelectedSort("distance");
-                      } else if (!useGpsSearch && !pinNearbyCenter && geocodedLocation) {
-                        setIsRadiusOverridden(true);
-                      }
-                      setRadiusKm(r);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      "px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
-                      isSelected
-                        ? "bg-[#0194F3] text-white shadow-xs"
-                        : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/80"
-                    )}
-                  >
-                    {r}km
-                  </button>
-                );
-              })}
+              {(useGpsSearch || pinNearbyCenter || isSpatialGeocoded) && (
+                <>
+                  <span className="text-[11px] font-bold text-slate-500 mr-1 hidden sm:inline">{ex.gps.radiusLabel}</span>
+                  {MAP_RADIUS_OPTIONS.map((r) => {
+                    const isSelected = radiusKm === r;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => {
+                          if (!useGpsSearch && !pinNearbyCenter && geocodedLocation && places.length === 0) {
+                            setPinNearbyCenter({
+                              latitude: geocodedLocation.lat,
+                              longitude: geocodedLocation.lng,
+                              label: geocodedLocation.displayName,
+                            });
+                            setKeyword("");
+                            setSelectedSort("distance");
+                          } else if (!useGpsSearch && !pinNearbyCenter && geocodedLocation) {
+                            setIsRadiusOverridden(true);
+                          }
+                          setRadiusKm(r);
+                          setPage(1);
+                        }}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                          isSelected
+                            ? "bg-[#0194F3] text-white shadow-xs"
+                            : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/80"
+                        )}
+                      >
+                        {r}km
+                      </button>
+                    );
+                  })}
+                </>
+              )}
 
               <button
                 type="button"
@@ -1087,6 +1099,7 @@ function ExploreContent() {
                   if (pinNearbyCenter) setPinNearbyCenter(null);
                   if (useGpsSearch) setUseGpsSearch(false);
                   if (geocodedLocation) setGeocodedLocation(null);
+                  setIsSpatialGeocoded(false);
                   setIsRadiusOverridden(false);
                   clearDistanceSort();
                   setPage(1);
@@ -1122,6 +1135,7 @@ function ExploreContent() {
                   setUseGpsSearch(false);
                   setPinNearbyCenter(null);
                   setGeocodedLocation(null);
+                  setIsSpatialGeocoded(false);
                   setIsRadiusOverridden(false);
                   clearDistanceSort();
                   setPage(1);
@@ -1399,6 +1413,9 @@ function ExploreContent() {
         onApplyFilters={({ minRating: r, budgetLevel: b, radiusKm: rad }) => {
           setMinRating(r);
           setSelectedBudgetLevel(b);
+          if (!useGpsSearch && !pinNearbyCenter && geocodedLocation && rad !== radiusKm) {
+            setIsRadiusOverridden(true);
+          }
           setRadiusKm(rad);
           setPage(1);
         }}
@@ -1610,6 +1627,9 @@ function ExploreContent() {
                     pinNearbyCenter || geocodedLocation
                       ? radiusKm < 20
                         ? () => {
+                            if (!useGpsSearch && !pinNearbyCenter && geocodedLocation) {
+                              setIsRadiusOverridden(true);
+                            }
                             setRadiusKm(10);
                             setPage(1);
                           }

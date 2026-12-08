@@ -828,6 +828,38 @@ function hasStrongSeparateClausesFrom(
   return false;
 }
 
+/**
+ * Strips a matched enclosing area alias from a compound landmark string
+ * (e.g. "Cầu Rồng Đà Nẵng" -> "Cầu Rồng") so DB landmark lookups succeed
+ * when the user omits a comma before the area name.
+ */
+export function stripAreaAliasFromLandmark(
+  landmarkAnchor: string,
+  areaId: number,
+  gazetteer?: SearchEntityGazetteer,
+): string | null {
+  const original = landmarkAnchor.trim();
+  if (!original || !gazetteer) return null;
+
+  let spanIdx: NormalizedSpanIndex | undefined;
+  for (const entry of gazetteer.areaAliases) {
+    if (entry.area.id !== areaId) continue;
+    const stripped = stripCompiledPhrase(original, entry.compiled, spanIdx);
+    spanIdx = stripped.nextIdx;
+    if (
+      stripped.matched &&
+      isToneCompatibleWithArea(stripped.matchedOrig ?? '', entry.area)
+    ) {
+      const cleaned = stripped.remaining
+        .replace(/^[\s,;|\-\/]+|[\s,;|\-\/]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return cleaned && cleaned !== original ? cleaned : null;
+    }
+  }
+  return null;
+}
+
 /** Backwards-compatible single-result wrapper returning the primary parsed intent. */
 export function parseSearchQuery(
   rawQuery: string,

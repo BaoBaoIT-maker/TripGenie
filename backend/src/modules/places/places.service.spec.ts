@@ -14,6 +14,7 @@ describe('PlacesService', () => {
   let service: PlacesService;
   let repository: jest.Mocked<IPlaceRepository>;
   let embeddingService: jest.Mocked<IEmbeddingService>;
+  let nominatimService: { geocode: jest.Mock; reverseGeocode: jest.Mock };
 
   const mockRawPlaceRow = {
     id: 'a0000000-0000-0000-0000-000000000001',
@@ -94,6 +95,7 @@ describe('PlacesService', () => {
     service = module.get<PlacesService>(PlacesService);
     repository = module.get(INJECT_TOKENS.PLACE_REPOSITORY);
     embeddingService = module.get(INJECT_TOKENS.EMBEDDING_SERVICE);
+    nominatimService = module.get(NominatimService);
   });
 
   it('should be defined', () => {
@@ -713,6 +715,82 @@ describe('PlacesService', () => {
         }),
       );
       expect(overrideRes.appliedFilters?.radiusMeters).toBe(5000);
+    });
+
+    it('resolves comma-less compound landmark ("Cầu Rồng Đà Nẵng") via DB fallback without Nominatim and respects radius overrides (2000m -> 5000m / 1000m)', async () => {
+      repository.findTravelAreas.mockResolvedValue([
+        {
+          id: 5,
+          name: 'Da Nang City',
+          nameVi: 'Đà Nẵng',
+          translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+          slug: 'da-nang',
+          type: 'CITY',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.9,
+          bboxMaxLat: 16.2,
+          bboxMinLng: 107.9,
+          bboxMaxLng: 108.4,
+          transitHubs: [],
+        },
+      ] as any);
+
+      (repository.findLandmarkCoords as jest.Mock).mockImplementation(
+        async (name: string) =>
+          name === 'Cầu Rồng'
+            ? { lat: 16.0611, lng: 108.2277, displayName: 'Cầu Rồng' }
+            : null,
+      );
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const initialRes = await service.searchPlaces({
+        keyword: 'trong bán kính 2km cafe và nhà hàng gần Cầu Rồng Đà Nẵng',
+      });
+      expect(nominatimService.geocode).not.toHaveBeenCalled();
+      expect(repository.findLandmarkCoords).toHaveBeenCalledWith(
+        'Cầu Rồng Đà Nẵng',
+        5,
+      );
+      expect(repository.findLandmarkCoords).toHaveBeenCalledWith('Cầu Rồng', 5);
+      expect(repository.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lat: 16.0611,
+          lng: 108.2277,
+          radiusMeters: 2000,
+          categorySlugs: expect.arrayContaining(['ca-phe', 'nha-hang']),
+        }),
+      );
+      expect(initialRes.appliedFilters?.radiusMeters).toBe(2000);
+
+      const expandedRes = await service.searchPlaces({
+        keyword: 'trong bán kính 2km cafe và nhà hàng gần Cầu Rồng Đà Nẵng',
+        radiusMeters: 5000,
+      });
+      expect(repository.searchPlaces).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          lat: 16.0611,
+          lng: 108.2277,
+          radiusMeters: 5000,
+        }),
+      );
+      expect(expandedRes.appliedFilters?.radiusMeters).toBe(5000);
+
+      const narrowedRes = await service.searchPlaces({
+        keyword: 'trong bán kính 2km cafe và nhà hàng gần Cầu Rồng Đà Nẵng',
+        radiusMeters: 1000,
+      });
+      expect(repository.searchPlaces).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          lat: 16.0611,
+          lng: 108.2277,
+          radiusMeters: 1000,
+        }),
+      );
+      expect(narrowedRes.appliedFilters?.radiusMeters).toBe(1000);
     });
   });
 

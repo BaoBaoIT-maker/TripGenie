@@ -56,6 +56,7 @@ import {
   analyzeSearchQuery,
   buildSearchEntityGazetteer,
   resolveAreaFromGazetteer,
+  stripAreaAliasFromLandmark,
   type SearchEntityGazetteer,
 } from './utils/search-query-parser.util';
 import { checkIsOpenNow } from '../../common/utils/opening-hours.util';
@@ -242,10 +243,23 @@ export class PlacesService {
     );
 
     if (parsed?.landmarkAnchor && !areaLandmarkOnly) {
-      // Resolve Landmark to coordinates (DB area-scoped first, fallback to nationwide & Nominatim)
+      // Resolve Landmark to coordinates (DB area-scoped first, strip enclosing area alias retry, then Nominatim)
       let landmark = await (effectiveAreaId !== undefined
         ? this.placeRepo.findLandmarkCoords(parsed.landmarkAnchor, effectiveAreaId)
         : this.placeRepo.findLandmarkCoords(parsed.landmarkAnchor));
+      if (!landmark && effectiveAreaId !== undefined) {
+        const strippedLandmark = stripAreaAliasFromLandmark(
+          parsed.landmarkAnchor,
+          effectiveAreaId,
+          gazetteer,
+        );
+        if (strippedLandmark) {
+          landmark = await this.placeRepo.findLandmarkCoords(
+            strippedLandmark,
+            effectiveAreaId,
+          );
+        }
+      }
       if (!landmark) {
         landmark = await this.nominatim.geocode(parsed.landmarkAnchor);
       }

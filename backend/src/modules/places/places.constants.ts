@@ -5,8 +5,10 @@ export type DistanceUnitKind = 'km' | 'm' | 'mile';
 export const PLACE_SEARCH_CONFIG = {
   GAZETTEER_TTL_MS: 10 * 60 * 1000,
   MIN_GAZETTEER_LATIN_TOKEN_LEN: 3,
+  MIN_KEYWORD_TOKEN_LEN: 2,
   MIN_RADIUS_METERS: 500,
   DEFAULT_LANDMARK_RADIUS_METERS: 3000,
+  DEFAULT_SEARCH_RADIUS_METERS: 5000,
   MAX_RADIUS_METERS: 50000,
   MAX_ALTERNATIVE_INTENTS: 3,
   MAX_AREA_HIERARCHY_HOPS: 4,
@@ -17,6 +19,20 @@ export const PLACE_SEARCH_CONFIG = {
   EMBEDDING_TIMEOUT_MS: 5000,
   NOMINATIM_CACHE_TTL_MS: 10 * 60 * 1000,
   NOMINATIM_CACHE_MAX_ENTRIES: 500,
+  DEFAULT_SEMANTIC_LIMIT: 10,
+  SEMANTIC_DEFAULT_MIN_SIMILARITY: 0.3,
+  SEMANTIC_FALLBACK_MIN_SIMILARITY: 0.25,
+  OPEN_NOW_SCAN_LIMIT: 500,
+  OPEN_NOW_SEMANTIC_MULTIPLIER: 5,
+  OPEN_NOW_SEMANTIC_MIN_SCAN: 100,
+  LANDMARK_PRIORITY_CATEGORY_SLUGS: [
+    'thien-nhien',
+    'diem-tham-quan',
+    'di-tich-lich-su',
+    'cho-sieu-thi',
+    'vui-choi',
+  ] as readonly string[],
+  MAX_KEYWORD_TOKENS: 5,
 } as const;
 
 export const PLACE_ENRICHMENT_CONFIG = {
@@ -49,6 +65,7 @@ export interface LocaleSearchGrammar {
   readonly landmarkConnectors: readonly string[];
   readonly areaConnectors: readonly string[];
   readonly stopWords: readonly string[];
+  readonly categoryGenericNouns: readonly string[];
   readonly distancePrefixes: readonly string[];
   readonly distanceUnits: Readonly<Record<string, DistanceUnitKind>>;
   readonly areaPrefixes: readonly string[];
@@ -84,6 +101,7 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
       'gan',
       'quanh',
     ],
+    categoryGenericNouns: ['quan', 'tiem', 'noi'],
     distancePrefixes: [
       'trong khoang',
       'trong vong',
@@ -120,6 +138,7 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
     areaConnectors: ['in', 'at'],
     // Omit English articles ('a', 'an', 'the') so ASCII-folded Vietnamese words like 'ăn' ('an') are never stripped.
     stopWords: ['and', 'or', 'with', 'in', 'at', 'near'],
+    categoryGenericNouns: ['places', 'place', 'spots', 'spot', 'shops', 'shop'],
     distancePrefixes: [
       'within a radius of',
       'radius of',
@@ -135,122 +154,120 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
   },
 };
 
-export const CATEGORY_EXTRA_ALIASES: ReadonlyArray<{
-  readonly slug: string;
-  readonly aliases: readonly string[];
-}> = [
+export interface CategoryAliasRule {
+  readonly slugs: readonly string[];
+  readonly aliasesByLocale: Readonly<Record<AppLocale, readonly string[]>>;
+}
+
+export const CATEGORY_EXTRA_ALIASES: readonly CategoryAliasRule[] = [
   {
-    slug: 'khach-san',
-    aliases: [
-      'khach san',
-      'nha nghi',
-      'hotels',
-      'hotel',
-      'resorts',
-      'resort',
-      'motels',
-      'motel',
-      'villas',
-      'villa',
-    ],
+    slugs: ['khach-san'],
+    aliasesByLocale: {
+      vi: ['khách sạn', 'nhà nghỉ'],
+      en: [
+        'hotels',
+        'hotel',
+        'resorts',
+        'resort',
+        'motels',
+        'motel',
+        'villas',
+        'villa',
+      ],
+    },
   },
   {
-    slug: 'homestay',
-    aliases: ['homestays', 'homestay'],
+    slugs: ['homestay'],
+    aliasesByLocale: {
+      vi: ['homestay'],
+      en: ['homestays', 'homestay'],
+    },
   },
   {
-    slug: 'ca-phe',
-    aliases: [
-      'quan ca phe',
-      'quan cafe',
-      'tiem ca phe',
-      'coffee shops',
-      'coffee shop',
-      'coffees',
-      'coffee',
-      'ca phe',
-      'cafe',
-    ],
+    slugs: ['ca-phe'],
+    aliasesByLocale: {
+      vi: ['quán cà phê', 'quán cafe', 'tiệm cà phê', 'cà phê', 'cafe'],
+      en: ['coffee shops', 'coffee shop', 'coffees', 'coffee'],
+    },
   },
   {
-    slug: 'nha-hang',
-    aliases: [
-      'nha hang',
-      'quan an',
-      'quan com',
-      'tiem an',
-      'restaurants',
-      'restaurant',
-    ],
+    slugs: ['ca-phe', 'an-vat-via-he'],
+    aliasesByLocale: {
+      vi: ['quán trà sữa', 'tiệm trà sữa', 'trà sữa'],
+      en: ['bubble tea', 'milk tea', 'boba'],
+    },
   },
   {
-    slug: 'an-vat-via-he',
-    aliases: ['an vat', 'via he', 'do an nhanh', 'fast food', 'fastfood', 'tra sua'],
+    slugs: ['nha-hang'],
+    aliasesByLocale: {
+      vi: ['nhà hàng', 'quán ăn', 'quán cơm', 'tiệm ăn'],
+      en: ['restaurants', 'restaurant'],
+    },
   },
   {
-    slug: 'bar-pub',
-    aliases: ['bar/pub', 'quan bar', 'quan nhau', 'hop dem', 'bars', 'bar', 'pubs', 'pub', 'lounges', 'lounge', 'clubs', 'club'],
+    slugs: ['an-vat-via-he'],
+    aliasesByLocale: {
+      vi: ['ăn vặt', 'vỉa hè', 'đồ ăn nhanh'],
+      en: ['fast food', 'fastfood', 'street food'],
+    },
   },
   {
-    slug: 'di-tich-lich-su',
-    aliases: ['di tich lich su', 'di tich'],
+    slugs: ['bar-pub'],
+    aliasesByLocale: {
+      vi: ['quán bar', 'quán nhậu', 'hộp đêm'],
+      en: ['bar/pub', 'bars', 'bar', 'pubs', 'pub', 'lounges', 'lounge', 'clubs', 'club'],
+    },
   },
   {
-    slug: 'diem-tham-quan',
-    aliases: [
-      'diem tham quan',
-      'bao tang',
-      'nha tho',
-      'attractions',
-      'attraction',
-      'museums',
-      'museum',
-      'temples',
-      'temple',
-      'pagodas',
-      'pagoda',
-      'chua',
-    ],
+    slugs: ['di-tich-lich-su'],
+    aliasesByLocale: {
+      vi: ['di tích lịch sử', 'di tích'],
+      en: [],
+    },
   },
   {
-    slug: 'thien-nhien',
-    aliases: [
-      'bai bien',
-      'bo bien',
-      'cong vien',
-      'ban dao',
-      'beaches',
-      'beach',
-      'parks',
-      'park',
-      'mountains',
-      'mountain',
-      'nui',
-      'thac',
-      'deo',
-    ],
+    slugs: ['diem-tham-quan'],
+    aliasesByLocale: {
+      vi: ['điểm tham quan', 'bảo tàng', 'nhà thờ', 'chùa'],
+      en: [
+        'attractions',
+        'attraction',
+        'museums',
+        'museum',
+        'temples',
+        'temple',
+        'pagodas',
+        'pagoda',
+      ],
+    },
   },
   {
-    slug: 'cho-sieu-thi',
-    aliases: [
-      'trung tam thuong mai',
-      'sieu thi',
-      'supermarkets',
-      'supermarket',
-      'markets',
-      'market',
-      'malls',
-      'mall',
-      'cho',
-    ],
+    slugs: ['thien-nhien'],
+    aliasesByLocale: {
+      vi: ['bãi biển', 'bờ biển', 'công viên', 'bán đảo', 'núi', 'thác', 'đèo'],
+      en: ['beaches', 'beach', 'parks', 'park', 'mountains', 'mountain'],
+    },
   },
   {
-    slug: 'spa',
-    aliases: ['xong hoi', 'spas', 'spa', 'massage'],
+    slugs: ['cho-sieu-thi'],
+    aliasesByLocale: {
+      vi: ['trung tâm thương mại', 'siêu thị', 'chợ'],
+      en: ['supermarkets', 'supermarket', 'markets', 'market', 'malls', 'mall'],
+    },
   },
   {
-    slug: 'vui-choi',
-    aliases: ['khu vui choi', 'cong vien nuoc', 'theme parks', 'theme park', 'water parks', 'water park'],
+    slugs: ['spa'],
+    aliasesByLocale: {
+      vi: ['xông hơi'],
+      en: ['spas', 'spa', 'massage'],
+    },
+  },
+  {
+    slugs: ['vui-choi'],
+    aliasesByLocale: {
+      vi: ['khu vui chơi', 'công viên nước'],
+      en: ['theme parks', 'theme park', 'water parks', 'water park'],
+    },
   },
 ];
 

@@ -23,6 +23,7 @@ import {
 import {
   IPlaceRepository,
   PlaceRow,
+  SemanticQualityFilters,
 } from './interfaces/place-repository.interface';
 import { IEmbeddingService } from './interfaces/embedding-service.interface';
 import { GeoJsonService } from '../geo/services/geojson.service';
@@ -30,7 +31,10 @@ import {
   GeoJsonFeatureCollection,
   PlaceGeoInput,
 } from '../geo/interfaces/geo.interface';
-import { NominatimService } from './services/nominatim.service';
+import {
+  GeocodedLocation,
+  NominatimService,
+} from './services/nominatim.service';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
 import {
@@ -65,9 +69,6 @@ import {
   parsePlaceTranslations,
   parseTranslationsMap,
 } from '../../common/i18n/locale.util';
-
-/** Max rows scanned when filtering by openNow in memory (see ponytail note in searchPlaces). */
-const OPEN_NOW_SCAN_LIMIT = 500;
 
 @Injectable()
 export class PlacesService {
@@ -119,6 +120,80 @@ export class PlacesService {
     } catch {
       return undefined;
     }
+  }
+
+  private async resolveLandmarkCoords(
+    landmarkAnchor: string,
+    effectiveAreaId: number | undefined,
+    gazetteer?: SearchEntityGazetteer,
+  ): Promise<GeocodedLocation | null> {
+    let landmark = await (effectiveAreaId !== undefined
+      ? this.placeRepo.findLandmarkCoords(landmarkAnchor, effectiveAreaId)
+      : this.placeRepo.findLandmarkCoords(landmarkAnchor));
+    if (!landmark && effectiveAreaId !== undefined) {
+      const strippedLandmark = stripAreaAliasFromLandmark(
+        landmarkAnchor,
+        effectiveAreaId,
+        gazetteer,
+      );
+      if (strippedLandmark) {
+        landmark = await this.placeRepo.findLandmarkCoords(
+          strippedLandmark,
+          effectiveAreaId,
+        );
+      }
+    }
+    if (!landmark) {
+      landmark = await this.nominatim.geocode(landmarkAnchor);
+    }
+    return landmark;
+  }
+
+  private applyOpenNowPagination(
+    rawItems: PlaceRow[],
+    openNowOnly: boolean,
+    page: number,
+    limit: number,
+    dbTotal: number,
+  ): { items: PlaceItemDto[]; total: number } {
+    let items: PlaceItemDto[] = rawItems.map((row) =>
+      this.mapToPlaceItemDto(row),
+    );
+    let total = dbTotal;
+    if (openNowOnly) {
+      items = items.filter((item) => item.isOpenNow === true);
+      total = items.length;
+      items = items.slice((page - 1) * limit, page * limit);
+    }
+    return { items, total };
+  }
+
+  private buildSearchResponse(params: {
+    items: PlaceItemDto[];
+    totalItems: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    geocoded?: GeocodedLocation;
+    categoryCounts?: Record<string, number>;
+    queryAnalysis?: SearchQueryAnalysisDto;
+    appliedFilters?: AppliedSearchFiltersDto;
+    isFallback?: boolean;
+  }): PaginatedPlacesResponseDto {
+    return {
+      items: params.items,
+      meta: {
+        totalItems: params.totalItems,
+        page: params.page,
+        limit: params.limit,
+        totalPages: params.totalPages,
+      },
+      ...(params.isFallback ? { isFallback: true } : {}),
+      ...(params.geocoded ? { geocoded: params.geocoded } : {}),
+      categoryCounts: params.categoryCounts,
+      ...(params.queryAnalysis ? { queryAnalysis: params.queryAnalysis } : {}),
+      ...(params.appliedFilters ? { appliedFilters: params.appliedFilters } : {}),
+    };
   }
 
   /**
@@ -242,28 +317,21 @@ export class PlacesService {
         parsed.extractedRadiusMeters === undefined,
     );
 
-    if (parsed?.landmarkAnchor && !areaLandmarkOnly) {
-      // Resolve Landmark to coordinates (DB area-scoped first, strip enclosing area alias retry, then Nominatim)
-      let landmark = await (effectiveAreaId !== undefined
-        ? this.placeRepo.findLandmarkCoords(parsed.landmarkAnchor, effectiveAreaId)
-        : this.placeRepo.findLandmarkCoords(parsed.landmarkAnchor));
-      if (!landmark && effectiveAreaId !== undefined) {
-        const strippedLandmark = stripAreaAliasFromLandmark(
-          parsed.landmarkAnchor,
-          effectiveAreaId,
-          gazetteer,
-        );
-        if (strippedLandmark) {
-          landmark = await this.placeRepo.findLandmarkCoords(
-            strippedLandmark,
-            effectiveAreaId,
-          );
-        }
-      }
-      if (!landmark) {
-        landmark = await this.nominatim.geocode(parsed.landmarkAnchor);
-      }
+    // ── Resolve Spatial Context (Landmark DB/Nominatim or Explicit GPS) ──────
+    let effectiveGeocoded: GeocodedLocation | undefined =
+      parsed?.matchedAreaCoords;
+    let effectiveAppliedFilters: AppliedSearchFiltersDto | undefined =
+      appliedFilters;
+    let resolvedSpatial:
+      | { lat: number; lng: number; radiusMeters: number; isLandmark: boolean }
+      | undefined;
 
+    if (parsed?.landmarkAnchor && !areaLandmarkOnly) {
+      const landmark = await this.resolveLandmarkCoords(
+        parsed.landmarkAnchor,
+        effectiveAreaId,
+        gazetteer,
+      );
       if (landmark) {
         const effectiveRadius =
           dto.lat === undefined && dto.radiusMeters !== undefined
@@ -271,15 +339,21 @@ export class PlacesService {
             : parsed.extractedRadiusMeters ||
               dto.radiusMeters ||
               PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS;
-        const effectiveKeyword = parsed.cleanedKeyword || undefined;
-        const landmarkAreaId = hasExplicitQueryArea ? effectiveAreaId : undefined;
-        const landmarkAppliedFilters: AppliedSearchFiltersDto | undefined =
-          landmarkAreaId !== undefined ||
+        effectiveAreaId = hasExplicitQueryArea ? effectiveAreaId : undefined;
+        resolvedSpatial = {
+          lat: landmark.lat,
+          lng: landmark.lng,
+          radiusMeters: effectiveRadius,
+          isLandmark: true,
+        };
+        effectiveGeocoded = landmark;
+        effectiveAppliedFilters =
+          effectiveAreaId !== undefined ||
           effectiveRadius !== undefined ||
           parsed.isNearbyIntent
             ? {
-                ...(landmarkAreaId !== undefined
-                  ? { areaId: landmarkAreaId }
+                ...(effectiveAreaId !== undefined
+                  ? { areaId: effectiveAreaId }
                   : {}),
                 ...(effectiveRadius !== undefined
                   ? { radiusMeters: effectiveRadius }
@@ -287,178 +361,269 @@ export class PlacesService {
                 ...(parsed.isNearbyIntent ? { isNearbyIntent: true } : {}),
               }
             : undefined;
-
-        const spatialDto: SearchPlacesDto = {
-          ...dto,
-          areaId: landmarkAreaId,
-          lat: landmark.lat,
-          lng: landmark.lng,
-          radiusMeters: effectiveRadius,
-          categorySlugs: effectiveCategorySlugs,
-          keyword: effectiveKeyword,
-          sortBy: dto.sortBy || PlaceSortBy.DISTANCE,
-          page,
-          limit,
-        };
-
-        const { items: rawItems, total: dbTotal, categoryCounts } =
-          await this.placeRepo.searchPlaces(spatialDto);
-        const items = rawItems.map((row) => this.mapToPlaceItemDto(row));
-        return {
-          items,
-          meta: {
-            totalItems: dbTotal,
-            page,
-            limit,
-            totalPages: Math.ceil(dbTotal / limit) || 1,
-          },
-          geocoded: landmark,
-          categoryCounts,
-          ...(queryAnalysis ? { queryAnalysis } : {}),
-          ...(landmarkAppliedFilters ? { appliedFilters: landmarkAppliedFilters } : {}),
-        };
       }
     }
 
-    // ── Tier 3: Standard Multi-Criteria Search ─────────────────────────────────
+    if (
+      !resolvedSpatial &&
+      !ignoreStaleSpatial &&
+      dto.lat !== undefined &&
+      dto.lng !== undefined
+    ) {
+      resolvedSpatial = {
+        lat: dto.lat,
+        lng: dto.lng,
+        radiusMeters:
+          resolvedRadiusMeters ||
+          dto.radiusMeters ||
+          PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS,
+        isLandmark: false,
+      };
+    }
+
+    // ── Step 1: Unified Lexical + Spatial SQL Search ─────────────────────────
     const hasAppliedConstraint = Boolean(
       (effectiveCategorySlugs?.length ?? 0) > 0 ||
         effectiveAreaId !== undefined ||
         parsed?.isNearbyIntent,
     );
-    const effectiveKeyword = parsed
-      ? parsed.cleanedKeyword.trim()
+    const effectiveKeyword = resolvedSpatial?.isLandmark
+      ? parsed?.cleanedKeyword.trim() || undefined
+      : parsed
         ? parsed.cleanedKeyword.trim()
-        : hasAppliedConstraint
-          ? undefined
-          : parsed.landmarkAnchor || parsed.areaName || rawKeyword?.trim() || undefined
-      : rawKeyword?.trim() || undefined;
+          ? parsed.cleanedKeyword.trim()
+          : hasAppliedConstraint
+            ? undefined
+            : parsed.landmarkAnchor || parsed.areaName || rawKeyword?.trim() || undefined
+        : rawKeyword?.trim() || undefined;
 
+    const openNowOnly = dto.openNow === true;
     const searchFilters: SearchPlacesDto = {
       ...dto,
       areaId: effectiveAreaId,
       categorySlugs: effectiveCategorySlugs,
       keyword: effectiveKeyword,
-      ...(ignoreStaleSpatial
-        ? { lat: undefined, lng: undefined, radiusMeters: undefined }
-        : { radiusMeters: resolvedRadiusMeters ?? dto.radiusMeters }),
+      ...(resolvedSpatial
+        ? {
+            lat: resolvedSpatial.lat,
+            lng: resolvedSpatial.lng,
+            radiusMeters: resolvedSpatial.radiusMeters,
+            ...(resolvedSpatial.isLandmark
+              ? { sortBy: dto.sortBy || PlaceSortBy.DISTANCE }
+              : {}),
+          }
+        : ignoreStaleSpatial
+          ? { lat: undefined, lng: undefined, radiusMeters: undefined }
+          : { radiusMeters: resolvedRadiusMeters ?? dto.radiusMeters }),
       page,
       limit,
     };
 
-    const openNowOnly = dto.openNow === true;
     const { items: rawItems, total: dbTotal, categoryCounts } =
       await this.placeRepo.searchPlaces(
         openNowOnly
-          ? { ...searchFilters, page: 1, limit: OPEN_NOW_SCAN_LIMIT }
+          ? {
+              ...searchFilters,
+              page: 1,
+              limit: PLACE_SEARCH_CONFIG.OPEN_NOW_SCAN_LIMIT,
+            }
           : searchFilters,
       );
 
-    let items: PlaceItemDto[] = rawItems.map((row) =>
-      this.mapToPlaceItemDto(row),
+    const step1 = this.applyOpenNowPagination(
+      rawItems,
+      openNowOnly,
+      page,
+      limit,
+      dbTotal,
     );
-    let total = dbTotal;
-    if (openNowOnly) {
-      items = items.filter((item) => item.isOpenNow === true);
-      total = items.length;
-      items = items.slice((page - 1) * limit, page * limit);
-    }
-
-    const areaGeocoded = parsed?.matchedAreaCoords;
-
-    if (items.length > 0 || (openNowOnly && total > 0)) {
-      const totalItems = total;
-      return {
-        items,
-        meta: {
-          totalItems,
-          page,
-          limit,
-          totalPages: Math.ceil(totalItems / limit) || 1,
-        },
-        ...(areaGeocoded ? { geocoded: areaGeocoded } : {}),
+    if (step1.items.length > 0 || (openNowOnly && step1.total > 0)) {
+      return this.buildSearchResponse({
+        items: step1.items,
+        totalItems: step1.total,
+        page,
+        limit,
+        totalPages: Math.ceil(step1.total / limit) || 1,
+        geocoded: effectiveGeocoded,
         categoryCounts,
-        ...(queryAnalysis ? { queryAnalysis } : {}),
-        ...(appliedFilters ? { appliedFilters } : {}),
-      };
+        queryAnalysis,
+        appliedFilters: effectiveAppliedFilters,
+      });
     }
-
-    const isExplicitSpatial =
-      !ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined;
 
     // ── Address Geocoding Fallback (language-independent structural cues; skipped when category detected) ──
     if (
-      !isExplicitSpatial &&
+      !resolvedSpatial &&
       rawKeyword &&
       (parsed?.categorySlugs.length ?? 0) === 0 &&
       hasStructuralAddressCue(rawKeyword, { allowCommaHierarchy: true })
     ) {
       const geocoded = await this.nominatim.geocode(rawKeyword);
       if (geocoded) {
-        return {
+        return this.buildSearchResponse({
           items: [],
-          meta: { totalItems: 0, page: 1, limit, totalPages: 0 },
+          totalItems: 0,
+          page: 1,
+          limit,
+          totalPages: 0,
           geocoded,
           categoryCounts,
-          ...(queryAnalysis ? { queryAnalysis } : {}),
-          ...(appliedFilters ? { appliedFilters } : {}),
-        };
+          queryAnalysis,
+          appliedFilters: effectiveAppliedFilters,
+        });
       }
     }
 
-    // ── Tier 4: Hybrid Semantic Search Fallback (PostGIS ST_DWithin when GPS active) ──
-    const semanticQuery = isExplicitSpatial
+    // ── Step 2: Hybrid Semantic + Spatial Search Fallback (resilient: degrades to Step 3 on failure) ──
+    const semanticQuery = resolvedSpatial
       ? effectiveKeyword
-      : effectiveKeyword || rawKeyword;
+        ? parsed?.semanticText || effectiveKeyword
+        : undefined
+      : parsed?.semanticText || effectiveKeyword || rawKeyword || undefined;
+
     if (semanticQuery) {
       this.logger.log(
         `Keyword "${semanticQuery}" not found in DB — falling back to semantic search`,
       );
-      const spatial = isExplicitSpatial
+      const semanticLimit = openNowOnly
+        ? Math.min(
+            PLACE_SEARCH_CONFIG.OPEN_NOW_SCAN_LIMIT,
+            Math.max(
+              limit * PLACE_SEARCH_CONFIG.OPEN_NOW_SEMANTIC_MULTIPLIER,
+              PLACE_SEARCH_CONFIG.OPEN_NOW_SEMANTIC_MIN_SCAN,
+            ),
+          )
+        : limit;
+      const semanticSpatial = resolvedSpatial
         ? {
-            lat: dto.lat!,
-            lng: dto.lng!,
-            radiusMeters:
-              resolvedRadiusMeters ||
-              dto.radiusMeters ||
-              PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS,
+            lat: resolvedSpatial.lat,
+            lng: resolvedSpatial.lng,
+            radiusMeters: resolvedSpatial.radiusMeters,
           }
         : undefined;
-      const semanticRaw = await this.searchSemantic({
-        query: semanticQuery,
-        areaId: isExplicitSpatial ? undefined : effectiveAreaId ?? dto.areaId,
-        categorySlugs: effectiveCategorySlugs,
-        limit: openNowOnly
-          ? Math.min(OPEN_NOW_SCAN_LIMIT, Math.max(limit * 5, 100))
-          : limit,
-        minSimilarity: 0.25,
-        ...(spatial ? { spatial } : {}),
-      });
-      const semantic = openNowOnly
-        ? semanticRaw.filter((item) => item.isOpenNow === true).slice(0, limit)
-        : semanticRaw;
-      return {
-        items: semantic,
-        meta: {
-          totalItems: semantic.length,
-          page: 1,
-          limit,
-          totalPages: semantic.length > 0 ? 1 : 0,
-        },
-        isFallback: true,
-        categoryCounts,
-        ...(queryAnalysis ? { queryAnalysis } : {}),
-        ...(appliedFilters ? { appliedFilters } : {}),
-      };
+      const semanticAreaId = resolvedSpatial
+        ? undefined
+        : effectiveAreaId ?? dto.areaId;
+      const hasQualityFilters =
+        dto.minRating !== undefined ||
+        (dto.budgetLevels !== undefined && dto.budgetLevels.length > 0);
+      const qualityFilters: SemanticQualityFilters | undefined = hasQualityFilters
+        ? {
+            ...(dto.minRating !== undefined ? { minRating: dto.minRating } : {}),
+            ...(dto.budgetLevels && dto.budgetLevels.length > 0
+              ? { budgetLevels: dto.budgetLevels }
+              : {}),
+          }
+        : undefined;
+
+      try {
+        // Embed once and reuse vector across category-scoped and category-relaxed lookups.
+        const queryVector =
+          await this.embeddingService.generateEmbedding(semanticQuery);
+        const runSemantic = async (categorySlugs?: string[]) => {
+          const raw = await this.searchSemantic({
+            query: semanticQuery,
+            precomputedVector: queryVector,
+            areaId: semanticAreaId,
+            categorySlugs,
+            limit: semanticLimit,
+            minSimilarity:
+              PLACE_SEARCH_CONFIG.SEMANTIC_FALLBACK_MIN_SIMILARITY,
+            ...(semanticSpatial ? { spatial: semanticSpatial } : {}),
+            ...(qualityFilters ? { qualityFilters } : {}),
+          });
+          return openNowOnly
+            ? raw.filter((item) => item.isOpenNow === true).slice(0, limit)
+            : raw;
+        };
+
+        let semantic = await runSemantic(effectiveCategorySlugs);
+        if (
+          semantic.length === 0 &&
+          (effectiveCategorySlugs?.length ?? 0) > 0 &&
+          (resolvedSpatial !== undefined || semanticAreaId !== undefined)
+        ) {
+          semantic = await runSemantic(undefined);
+        }
+
+        if (semantic.length > 0) {
+          return this.buildSearchResponse({
+            items: semantic,
+            totalItems: semantic.length,
+            page: 1,
+            limit,
+            totalPages: 1,
+            isFallback: true,
+            geocoded: effectiveGeocoded,
+            categoryCounts,
+            queryAnalysis,
+            appliedFilters: effectiveAppliedFilters,
+          });
+        }
+      } catch (err) {
+        this.logger.warn(
+          `Semantic fallback failed for "${semanticQuery}" — degrading to SQL relaxation: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
     }
 
-    return {
+    // ── Step 3: Graceful Relaxation Fallback (drop vibe/adjective keyword, keep spatial + category) ──
+    if (
+      effectiveKeyword &&
+      (resolvedSpatial !== undefined ||
+        (effectiveAreaId !== undefined &&
+          (effectiveCategorySlugs?.length ?? 0) > 0))
+    ) {
+      const relaxedDto: SearchPlacesDto = {
+        ...searchFilters,
+        keyword: undefined,
+      };
+      const { items: relaxedRaw, total: relaxedDbTotal } =
+        await this.placeRepo.searchPlaces(
+          openNowOnly
+            ? {
+                ...relaxedDto,
+                page: 1,
+                limit: PLACE_SEARCH_CONFIG.OPEN_NOW_SCAN_LIMIT,
+              }
+            : relaxedDto,
+        );
+      const relaxed = this.applyOpenNowPagination(
+        relaxedRaw,
+        openNowOnly,
+        page,
+        limit,
+        relaxedDbTotal,
+      );
+      if (relaxed.items.length > 0 || (openNowOnly && relaxed.total > 0)) {
+        return this.buildSearchResponse({
+          items: relaxed.items,
+          totalItems: relaxed.total,
+          page,
+          limit,
+          totalPages: Math.ceil(relaxed.total / limit) || 1,
+          isFallback: true,
+          geocoded: effectiveGeocoded,
+          categoryCounts,
+          queryAnalysis,
+          appliedFilters: effectiveAppliedFilters,
+        });
+      }
+    }
+
+    return this.buildSearchResponse({
       items: [],
-      meta: { totalItems: 0, page, limit, totalPages: 0 },
+      totalItems: 0,
+      page,
+      limit,
+      totalPages: 0,
+      geocoded: effectiveGeocoded,
       categoryCounts,
-      ...(queryAnalysis ? { queryAnalysis } : {}),
-      ...(appliedFilters ? { appliedFilters } : {}),
-    };
+      queryAnalysis,
+      appliedFilters: effectiveAppliedFilters,
+    });
   }
 
   /**
@@ -518,27 +683,28 @@ export class PlacesService {
   async searchSemantic(
     dto: SemanticSearchDto & {
       spatial?: { lat: number; lng: number; radiusMeters: number };
+      qualityFilters?: SemanticQualityFilters;
+      precomputedVector?: number[];
     },
   ): Promise<PlaceItemDto[]> {
-    this.logger.log(`Generating embedding for semantic query: "${dto.query}"`);
-    const vector = await this.embeddingService.generateEmbedding(dto.query);
+    let vector = dto.precomputedVector;
+    if (!vector) {
+      this.logger.log(`Generating embedding for semantic query: "${dto.query}"`);
+      vector = await this.embeddingService.generateEmbedding(dto.query);
+    }
+    const minSimilarity =
+      dto.minSimilarity ?? PLACE_SEARCH_CONFIG.SEMANTIC_DEFAULT_MIN_SIMILARITY;
+    const limit = dto.limit || PLACE_SEARCH_CONFIG.DEFAULT_SEMANTIC_LIMIT;
 
-    const rawItems = dto.spatial
-      ? await this.placeRepo.searchSemantic(
-          vector,
-          dto.limit || 10,
-          dto.areaId,
-          dto.minSimilarity || 0.3,
-          dto.categorySlugs,
-          dto.spatial,
-        )
-      : await this.placeRepo.searchSemantic(
-          vector,
-          dto.limit || 10,
-          dto.areaId,
-          dto.minSimilarity || 0.3,
-          dto.categorySlugs,
-        );
+    const rawItems = await this.placeRepo.searchSemantic({
+      vector,
+      limit,
+      areaId: dto.areaId,
+      minSimilarity,
+      categorySlugs: dto.categorySlugs,
+      ...(dto.spatial ? { spatial: dto.spatial } : {}),
+      ...(dto.qualityFilters ? { qualityFilters: dto.qualityFilters } : {}),
+    });
 
     return rawItems.map((row) => {
       const dtoItem = this.mapToPlaceItemDto(row);

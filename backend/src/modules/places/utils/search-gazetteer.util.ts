@@ -41,7 +41,8 @@ export interface CompiledAreaAlias {
 
 export interface CompiledCategoryAlias {
   alias: string;
-  slug: string;
+  slugs: string[];
+  rawFormsLower: string[];
   compiled: CompiledPhrase;
 }
 
@@ -58,28 +59,52 @@ const ALL_AREA_SUFFIXES = dedupeLongestFirst(
   Object.values(LOCALE_SEARCH_GRAMMAR).flatMap((g) => g.areaSuffixes),
 );
 
+const DIACRITIC_CHECK_REGEX = /[đ\u0300-\u036f]/i;
+
 function dedupeCategoryAliases(
-  entries: Array<{ alias: string; slug: string }>,
+  entries: Array<{ alias: string; rawAlias?: string; slugs: readonly string[] }>,
 ): CompiledCategoryAlias[] {
-  const seen = new Set<string>();
-  const unique: Array<{ alias: string; slug: string }> = [];
+  const byAlias = new Map<
+    string,
+    { slugs: Set<string>; rawForms: Set<string> }
+  >();
   for (const entry of entries) {
-    const key = `${entry.slug}::${entry.alias}`;
-    if (!entry.alias || seen.has(key)) continue;
-    seen.add(key);
-    unique.push(entry);
+    const cleanAlias = normalizeSearchText(entry.alias);
+    if (!cleanAlias) continue;
+    let bucket = byAlias.get(cleanAlias);
+    if (!bucket) {
+      bucket = { slugs: new Set<string>(), rawForms: new Set<string>() };
+      byAlias.set(cleanAlias, bucket);
+    }
+    for (const slug of entry.slugs) {
+      if (slug) bucket.slugs.add(slug);
+    }
+    const rawCandidate = (entry.rawAlias ?? entry.alias)
+      .normalize('NFC')
+      .toLowerCase()
+      .trim();
+    if (
+      rawCandidate &&
+      DIACRITIC_CHECK_REGEX.test(rawCandidate.normalize('NFD'))
+    ) {
+      bucket.rawForms.add(rawCandidate);
+    }
   }
-  return unique
-    .sort((a, b) => b.alias.length - a.alias.length)
-    .map((entry) => ({
-      ...entry,
-      compiled: compilePhrase(entry.alias),
+  return Array.from(byAlias.entries())
+    .sort((a, b) => b[0].length - a[0].length)
+    .map(([alias, bucket]) => ({
+      alias,
+      slugs: Array.from(bucket.slugs),
+      rawFormsLower: Array.from(bucket.rawForms),
+      compiled: compilePhrase(alias),
     }));
 }
 
 export const DEFAULT_CATEGORY_ALIASES = dedupeCategoryAliases(
-  CATEGORY_EXTRA_ALIASES.flatMap(({ slug, aliases }) =>
-    aliases.map((alias) => ({ alias, slug })),
+  CATEGORY_EXTRA_ALIASES.flatMap((rule) =>
+    Object.values(rule.aliasesByLocale)
+      .flat()
+      .map((rawAlias) => ({ alias: rawAlias, rawAlias, slugs: rule.slugs })),
   ),
 );
 
@@ -123,8 +148,14 @@ export function buildSearchEntityGazetteer(
   categories: CategoryWithCount[] = [],
   areas: TravelAreaRow[] = [],
 ): SearchEntityGazetteer {
-  const catEntries: Array<{ alias: string; slug: string }> =
-    DEFAULT_CATEGORY_ALIASES.map(({ alias, slug }) => ({ alias, slug }));
+  const catEntries: Array<{
+    alias: string;
+    rawAlias?: string;
+    slugs: readonly string[];
+  }> = DEFAULT_CATEGORY_ALIASES.flatMap(({ alias, rawFormsLower, slugs }) => [
+    { alias, slugs },
+    ...rawFormsLower.map((rawAlias) => ({ alias, rawAlias, slugs })),
+  ]);
 
   for (const cat of categories) {
     const translations = parseTranslationsMap(cat.translations);
@@ -143,7 +174,7 @@ export function buildSearchEntityGazetteer(
       ) {
         continue;
       }
-      catEntries.push({ alias: norm, slug: cat.slug });
+      catEntries.push({ alias: norm, rawAlias: label, slugs: [cat.slug] });
     }
   }
 
@@ -212,7 +243,17 @@ export function buildSearchEntityGazetteer(
   };
 }
 
-const DIACRITIC_CHECK_REGEX = /[đ\u0300-\u036f]/i;
+function isToneCompatible(
+  originalMatchedSlice: string,
+  rawFormsLower: readonly string[],
+): boolean {
+  if (rawFormsLower.length === 0) return true;
+  const clean = originalMatchedSlice.normalize('NFC').toLowerCase().trim();
+  if (!clean || !DIACRITIC_CHECK_REGEX.test(clean.normalize('NFD'))) {
+    return true;
+  }
+  return rawFormsLower.some((raw) => raw.includes(clean));
+}
 
 /**
  * Ensures an accented input slice (e.g. "Huệ" in "Nguyễn Huệ") does not falsely match
@@ -222,11 +263,18 @@ export function isToneCompatibleWithArea(
   originalMatchedSlice: string,
   area: GazetteerAreaEntry,
 ): boolean {
-  const clean = originalMatchedSlice.normalize('NFC').toLowerCase().trim();
-  if (!clean || !DIACRITIC_CHECK_REGEX.test(clean.normalize('NFD'))) {
-    return true;
-  }
-  return area.rawNamesLower.some((raw) => raw.includes(clean));
+  return isToneCompatible(originalMatchedSlice, area.rawNamesLower);
+}
+
+/**
+ * Ensures accented words with different Vietnamese tones (e.g. "chỗ" / "chó" vs "chợ")
+ * do not falsely trigger a category alias when diacritics are present.
+ */
+export function isToneCompatibleWithCategory(
+  originalMatchedSlice: string,
+  entry: CompiledCategoryAlias,
+): boolean {
+  return isToneCompatible(originalMatchedSlice, entry.rawFormsLower);
 }
 
 export function resolveAreaFromGazetteer(

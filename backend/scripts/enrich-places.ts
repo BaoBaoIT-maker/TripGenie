@@ -9,6 +9,10 @@ interface CliArgs {
   limit: number;
   areaId?: number;
   locales?: AppLocale[];
+  tags: boolean;
+  tagsOnly: boolean;
+  forceTags: boolean;
+  forceEmbeddings: boolean;
   syncEmbeddings: boolean;
   embeddingsOnly: boolean;
   dryRun: boolean;
@@ -18,6 +22,10 @@ function parseCliArgs(argv: string[]): CliArgs {
   let limit: number = PLACE_ENRICHMENT_CONFIG.DEFAULT_BATCH_SIZE;
   let areaId: number | undefined;
   let locales: AppLocale[] | undefined;
+  let tags = false;
+  let tagsOnly = false;
+  let forceTags = false;
+  let forceEmbeddings = false;
   let syncEmbeddings = false;
   let embeddingsOnly = false;
   let dryRun = false;
@@ -25,6 +33,16 @@ function parseCliArgs(argv: string[]): CliArgs {
   for (const arg of argv) {
     if (arg === '--all') {
       limit = 10_000;
+    } else if (arg === '--tags') {
+      tags = true;
+    } else if (arg === '--tags-only') {
+      tags = true;
+      tagsOnly = true;
+    } else if (arg === '--force-tags') {
+      forceTags = true;
+    } else if (arg === '--force-embeddings') {
+      forceEmbeddings = true;
+      syncEmbeddings = true;
     } else if (arg === '--with-embeddings') {
       syncEmbeddings = true;
     } else if (arg === '--embeddings-only') {
@@ -48,13 +66,24 @@ function parseCliArgs(argv: string[]): CliArgs {
     }
   }
 
-  return { limit, areaId, locales, syncEmbeddings, embeddingsOnly, dryRun };
+  return {
+    limit,
+    areaId,
+    locales,
+    tags,
+    tagsOnly,
+    forceTags,
+    forceEmbeddings,
+    syncEmbeddings,
+    embeddingsOnly,
+    dryRun,
+  };
 }
 
 async function bootstrap() {
   const args = parseCliArgs(process.argv.slice(2));
   console.log('====================================================');
-  console.log('  TRIPGENIE: MULTILINGUAL PLACE ENRICHMENT');
+  console.log('  TRIPGENIE: MULTILINGUAL PLACE & TAG ENRICHMENT');
   console.log('  Options:', JSON.stringify(args));
   console.log('====================================================');
 
@@ -63,8 +92,9 @@ async function bootstrap() {
   });
 
   try {
-    if (!args.embeddingsOnly) {
-      const enrichmentService = app.get(PlaceEnrichmentService);
+    const enrichmentService = app.get(PlaceEnrichmentService);
+
+    if (!args.embeddingsOnly && !args.tagsOnly) {
       const result = await enrichmentService.enrichMissingTranslations({
         limit: args.limit,
         areaId: args.areaId,
@@ -99,6 +129,45 @@ async function bootstrap() {
       );
     }
 
+    if (!args.embeddingsOnly && args.tags) {
+      const tagResult = await enrichmentService.enrichMissingTags({
+        limit: args.limit,
+        areaId: args.areaId,
+        force: args.forceTags,
+        dryRun: args.dryRun,
+        syncEmbeddings: args.syncEmbeddings,
+        onBatchProgress: ({
+          batchIndex,
+          totalBatches,
+          batchEnriched,
+          batchFailed,
+          totalEnriched,
+        }) => {
+          console.log(
+            `[Tags ${batchIndex}/${totalBatches}] enriched=${batchEnriched} failed=${batchFailed} (cumulative=${totalEnriched})`,
+          );
+        },
+      });
+
+      console.log('\n--- TAG ENRICHMENT SUMMARY ---');
+      console.log(
+        JSON.stringify(
+          {
+            processed: tagResult.processed,
+            enriched: tagResult.enriched,
+            skipped: tagResult.skipped,
+            failed: tagResult.failed,
+            ...(tagResult.embeddings ? { embeddings: tagResult.embeddings } : {}),
+            ...(args.dryRun && tagResult.samples
+              ? { samples: tagResult.samples.slice(0, 5) }
+              : {}),
+          },
+          null,
+          2,
+        ),
+      );
+    }
+
     if ((args.syncEmbeddings || args.embeddingsOnly) && !args.dryRun) {
       const placesService = app.get(PlacesService);
       let chunkIndex = 0;
@@ -106,26 +175,40 @@ async function bootstrap() {
       let totalEmbSucceeded = 0;
       let totalEmbFailed = 0;
 
-      while (true) {
-        chunkIndex++;
-        const chunk = await placesService.syncEmbeddings({
-          limit: PLACE_ENRICHMENT_CONFIG.EMBEDDING_CHUNK_SIZE,
+      if (args.forceEmbeddings) {
+        const res = await placesService.syncEmbeddings({
+          limit: args.limit,
           areaId: args.areaId,
+          force: true,
         });
-        if (chunk.processed === 0) break;
-
-        totalEmbProcessed += chunk.processed;
-        totalEmbSucceeded += chunk.succeeded;
-        totalEmbFailed += chunk.failed;
+        totalEmbProcessed = res.processed;
+        totalEmbSucceeded = res.succeeded;
+        totalEmbFailed = res.failed;
         console.log(
-          `[Embeddings chunk ${chunkIndex}] processed=${chunk.processed} succeeded=${chunk.succeeded} failed=${chunk.failed} (cumulative=${totalEmbSucceeded})`,
+          `[Force Embeddings] processed=${res.processed} succeeded=${res.succeeded} failed=${res.failed}`,
         );
+      } else {
+        while (true) {
+          chunkIndex++;
+          const chunk = await placesService.syncEmbeddings({
+            limit: PLACE_ENRICHMENT_CONFIG.EMBEDDING_CHUNK_SIZE,
+            areaId: args.areaId,
+          });
+          if (chunk.processed === 0) break;
 
-        if (chunk.succeeded === 0) {
-          console.warn(
-            'Stopping embedding sync early because 0 rows succeeded in the latest chunk.',
+          totalEmbProcessed += chunk.processed;
+          totalEmbSucceeded += chunk.succeeded;
+          totalEmbFailed += chunk.failed;
+          console.log(
+            `[Embeddings chunk ${chunkIndex}] processed=${chunk.processed} succeeded=${chunk.succeeded} failed=${chunk.failed} (cumulative=${totalEmbSucceeded})`,
           );
-          break;
+
+          if (chunk.succeeded === 0) {
+            console.warn(
+              'Stopping embedding sync early because 0 rows succeeded in the latest chunk.',
+            );
+            break;
+          }
         }
       }
 

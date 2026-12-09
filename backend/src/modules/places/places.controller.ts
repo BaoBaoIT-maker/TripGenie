@@ -40,6 +40,8 @@ import { PlaceEnrichmentService } from './services/place-enrichment.service';
 import {
   EnrichPlacesDto,
   EnrichPlacesResult,
+  EnrichPlaceTagsDto,
+  EnrichPlaceTagsResult,
 } from './dto/enrich-places.dto';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
@@ -139,6 +141,20 @@ export class PlacesController {
     @Body() dto: EnrichPlacesDto,
   ): Promise<EnrichPlacesResult> {
     return this.placeEnrichmentService.enrichMissingTranslations(dto);
+  }
+
+  /**
+   * Batch-enrich active places with grounded semantic tags from factual metadata & reviews.
+   * Admin-only endpoint.
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Post('enrich-tags')
+  @HttpCode(HttpStatus.OK)
+  async enrichTags(
+    @Body() dto: EnrichPlaceTagsDto,
+  ): Promise<EnrichPlaceTagsResult> {
+    return this.placeEnrichmentService.enrichMissingTags(dto);
   }
 
   /**

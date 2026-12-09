@@ -720,13 +720,20 @@ export class PlacesService {
     dto: SyncEmbeddingsDto & { placeIds?: string[] },
   ): Promise<{ processed: number; succeeded: number; failed: number }> {
     const limit = dto.limit || 50;
-    const places = dto.placeIds?.length
+    const places = dto.force
       ? await this.placeRepo.findPlacesWithoutEmbedding(
           limit,
           dto.areaId,
           dto.placeIds,
+          true,
         )
-      : await this.placeRepo.findPlacesWithoutEmbedding(limit, dto.areaId);
+      : dto.placeIds?.length
+        ? await this.placeRepo.findPlacesWithoutEmbedding(
+            limit,
+            dto.areaId,
+            dto.placeIds,
+          )
+        : await this.placeRepo.findPlacesWithoutEmbedding(limit, dto.areaId);
 
     this.logger.log(`Syncing vector embeddings for ${places.length} places...`);
     let succeeded = 0;

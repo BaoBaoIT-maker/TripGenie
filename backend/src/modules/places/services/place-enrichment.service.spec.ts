@@ -225,4 +225,144 @@ describe('PlaceEnrichmentService', () => {
     });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  describe('enrichMissingTags', () => {
+    it('extracts grounded tags, merges with existing tags cleanly, and forces re-embed when syncEmbeddings=true', async () => {
+      prisma.$queryRaw.mockResolvedValue([
+        {
+          id: 'place-1',
+          name: 'Leaf.tea and Coffee - Trà Sữa Nguyên Lá',
+          address: '12 Nguyễn Tri Phương, Đà Nẵng',
+          price_level: 'LOW',
+          opening_hours: '24/7',
+          tags: ['Cà phê & Tráng miệng', 'Thành phố Đà Nẵng'],
+          category_name: 'Cà phê & Tráng miệng',
+          area_name: 'Đà Nẵng',
+          review_comments: ['Quán mát mẻ, trà sữa rất ngon'],
+        },
+      ]);
+
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        id: 'place-1',
+                        tags: [
+                          '  trà sữa  ',
+                          'cà phê & tráng miệng',
+                          'mát mẻ',
+                          'giá bình dân',
+                          'mở cửa 24/7',
+                          '   ',
+                          'x'.repeat(55),
+                        ],
+                      },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      } as Response);
+
+      const result = await service.enrichMissingTags({
+        limit: 10,
+        areaId: 5,
+        syncEmbeddings: true,
+      });
+
+      expect(result.processed).toBe(1);
+      expect(result.enriched).toBe(1);
+      expect(result.failed).toBe(0);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.place.update).toHaveBeenCalledWith({
+        where: { id: 'place-1' },
+        data: {
+          tags: [
+            'Cà phê & Tráng miệng',
+            'Thành phố Đà Nẵng',
+            'trà sữa',
+            'mát mẻ',
+            'giá bình dân',
+            'mở cửa 24/7',
+          ],
+        },
+      });
+      expect(placesService.syncEmbeddings).toHaveBeenCalledWith({
+        placeIds: ['place-1'],
+        limit: 1,
+        areaId: 5,
+        force: true,
+      });
+    });
+
+    it('supports dryRun without persisting tags or syncing embeddings', async () => {
+      prisma.$queryRaw.mockResolvedValue([
+        {
+          id: 'place-1',
+          name: 'Hải Sản Biển Đông',
+          address: 'Võ Nguyên Giáp, Đà Nẵng',
+          price_level: 'MEDIUM',
+          opening_hours: '10:00-22:00',
+          tags: ['Nhà hàng ẩm thực'],
+          category_name: 'Nhà hàng ẩm thực',
+          area_name: 'Đà Nẵng',
+          review_comments: [],
+        },
+      ]);
+
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      { id: 'place-1', tags: ['hải sản', 'ven biển'] },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      } as Response);
+
+      const result = await service.enrichMissingTags({
+        limit: 10,
+        dryRun: true,
+        syncEmbeddings: true,
+      });
+
+      expect(result.enriched).toBe(1);
+      expect(result.samples?.[0].addedTags).toEqual(['hải sản', 'ven biển']);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.place.update).not.toHaveBeenCalled();
+      expect(placesService.syncEmbeddings).not.toHaveBeenCalled();
+    });
+
+    it('returns zeroed counts without calling Gemini when no places need tag enrichment', async () => {
+      prisma.$queryRaw.mockResolvedValue([]);
+
+      const result = await service.enrichMissingTags({ limit: 20 });
+
+      expect(result).toEqual({
+        processed: 0,
+        enriched: 0,
+        skipped: 0,
+        failed: 0,
+        samples: [],
+      });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  });
 });

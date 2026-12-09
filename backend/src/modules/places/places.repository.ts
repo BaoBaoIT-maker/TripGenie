@@ -620,12 +620,13 @@ export class PlacesRepository implements IPlaceRepository {
     limit: number = 50,
     areaId?: number,
     placeIds?: string[],
+    force?: boolean,
   ): Promise<PlaceForEmbedding[]> {
     return this.prisma.place.findMany({
       where: {
         status: 'ACTIVE',
         deletedAt: null,
-        embedding: null,
+        ...(!force ? { embedding: null } : {}),
         ...(placeIds && placeIds.length > 0 ? { id: { in: placeIds } } : {}),
         ...(areaId !== undefined
           ? {

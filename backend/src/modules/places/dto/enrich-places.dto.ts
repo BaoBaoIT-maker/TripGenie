@@ -79,3 +79,60 @@ export interface EnrichPlacesResult {
   embeddings?: { processed: number; succeeded: number; failed: number };
   samples?: EnrichedPlaceSample[];
 }
+
+export class EnrichPlaceTagsDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(PLACE_ENRICHMENT_CONFIG.MAX_HTTP_LIMIT)
+  limit?: number = PLACE_ENRICHMENT_CONFIG.DEFAULT_HTTP_LIMIT;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  areaId?: number;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  force?: boolean;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  syncEmbeddings?: boolean;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  dryRun?: boolean;
+}
+
+export interface EnrichPlaceTagsOptions {
+  limit?: number;
+  areaId?: number;
+  placeIds?: string[];
+  force?: boolean;
+  syncEmbeddings?: boolean;
+  dryRun?: boolean;
+  onBatchProgress?: (progress: EnrichPlacesBatchProgress) => void;
+}
+
+export interface EnrichedTagSample {
+  id: string;
+  name: string;
+  address: string;
+  addedTags: string[];
+  tags: string[];
+}
+
+export interface EnrichPlaceTagsResult {
+  processed: number;
+  enriched: number;
+  skipped: number;
+  failed: number;
+  embeddings?: { processed: number; succeeded: number; failed: number };
+  samples?: EnrichedTagSample[];
+}

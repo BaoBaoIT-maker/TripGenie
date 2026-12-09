@@ -24,6 +24,7 @@ import {
   type GazetteerCoords,
   isDescendantArea,
   isToneCompatibleWithArea,
+  isToneCompatibleWithCategory,
   resolveAreaFromGazetteer,
   type SearchEntityGazetteer,
 } from './search-gazetteer.util';
@@ -42,6 +43,7 @@ export {
 export interface ParsedPlaceSearchQuery {
   rawQuery: string;
   cleanedKeyword: string;
+  semanticText?: string;
   categorySlug?: string;
   categorySlugs: string[];
   landmarkAnchor?: string;
@@ -76,6 +78,7 @@ export interface CompiledLocaleGrammar {
   areaConnectors: string[];
   stopWords: string[];
   stopWordEntries: CompiledPhrase[];
+  categoryGenericNounEntries: CompiledPhrase[];
   distanceUnits: Readonly<Record<string, DistanceUnitKind>>;
   distanceRegex: RegExp | null;
   clauseDelimiterRegex: RegExp;
@@ -121,6 +124,9 @@ export function compileLocaleGrammar(
     grammars.flatMap((g) => g.areaConnectors),
   );
   const stopWords = dedupeLongestFirst(grammars.flatMap((g) => g.stopWords));
+  const categoryGenericNouns = dedupeLongestFirst(
+    grammars.flatMap((g) => g.categoryGenericNouns),
+  );
   const distancePrefixes = dedupeLongestFirst(
     grammars.flatMap((g) => g.distancePrefixes),
   );
@@ -162,6 +168,7 @@ export function compileLocaleGrammar(
     areaConnectors,
     stopWords,
     stopWordEntries: stopWords.map(compilePhrase),
+    categoryGenericNounEntries: categoryGenericNouns.map(compilePhrase),
     distanceUnits,
     distanceRegex,
     clauseDelimiterRegex: new RegExp(delimiterPattern, 'gi'),
@@ -382,6 +389,10 @@ function parseSingleClause(
     }
   }
 
+  // Capture full semantic intent text (including category nouns + adjectives) before stripping category aliases.
+  const rawSemanticText = stripConnectorStopWords(working, grammar);
+  const semanticText = rawSemanticText || undefined;
+
   // 6. Extract ALL Category Slugs while keeping hyphenated proper titles ("Bà Nà - Núi Chúa") intact
   const isHyphenatedProperTitle =
     matchedAreaId === undefined &&
@@ -395,21 +406,35 @@ function parseSingleClause(
   if (!isHyphenatedProperTitle) {
     for (const entry of categoryAliases) {
       const stripped = stripCompiledPhrase(working, entry.compiled, spanIdx);
-      working = stripped.remaining;
       spanIdx = stripped.nextIdx;
-      if (stripped.matched) {
-        matchedSlugs.add(entry.slug);
+      if (
+        stripped.matched &&
+        isToneCompatibleWithCategory(stripped.matchedOrig ?? '', entry)
+      ) {
+        working = stripped.remaining;
+        spanIdx = undefined;
+        for (const slug of entry.slugs) {
+          matchedSlugs.add(slug);
+        }
       }
     }
   }
   const categorySlugs = Array.from(matchedSlugs);
 
-  // 7. Clean leftover connector stop words & stray punctuation
+  // 7. Strip generic type nouns ("quán", "tiệm", "places") once a category was extracted, then clean connector stop words
+  if (categorySlugs.length > 0) {
+    for (const nounEntry of grammar.categoryGenericNounEntries) {
+      const res = stripCompiledPhrase(working, nounEntry, spanIdx);
+      working = res.remaining;
+      spanIdx = res.nextIdx;
+    }
+  }
   const cleanedKeyword = stripConnectorStopWords(working, grammar);
 
   return {
     rawQuery: rawClause.trim(),
     cleanedKeyword,
+    semanticText,
     categorySlug: categorySlugs[0],
     categorySlugs,
     landmarkAnchor,
@@ -632,6 +657,7 @@ function mergeClauseGroup(
 ): ParsedPlaceSearchQuery {
   const mergedSlugs = new Set<string>();
   const keywordParts: string[] = [];
+  const semanticParts: string[] = [];
   let isNearbyIntent = false;
   let landmarkAnchor: string | undefined;
   let areaName: string | undefined;
@@ -643,6 +669,7 @@ function mergeClauseGroup(
   for (const seg of clauses) {
     for (const slug of seg.categorySlugs) mergedSlugs.add(slug);
     if (seg.cleanedKeyword) keywordParts.push(seg.cleanedKeyword);
+    if (seg.semanticText) semanticParts.push(seg.semanticText);
     if (seg.isNearbyIntent) isNearbyIntent = true;
     if (!landmarkAnchor && seg.landmarkAnchor) {
       landmarkAnchor = seg.landmarkAnchor;
@@ -666,10 +693,15 @@ function mergeClauseGroup(
     keywordParts.join(' '),
     grammar,
   );
+  const mergedSemanticText = stripConnectorStopWords(
+    semanticParts.join(' '),
+    grammar,
+  );
 
   return {
     rawQuery,
     cleanedKeyword,
+    semanticText: mergedSemanticText || undefined,
     categorySlug: categorySlugs[0],
     categorySlugs,
     landmarkAnchor,

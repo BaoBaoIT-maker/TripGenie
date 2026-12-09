@@ -520,4 +520,38 @@ describe('search-query-parser.util', () => {
     expect(stripAreaAliasFromLandmark('Cầu Rồng', 5, gazetteer)).toBeNull();
     expect(stripAreaAliasFromLandmark('Đà Nẵng', 5, gazetteer)).toBeNull();
   });
+
+  it('captures full semanticText, strips generic type nouns after category extraction, and preserves unknown objects', () => {
+    const milkTea = parseSearchQuery('quán trà sữa mát mẻ gần mỹ khê');
+    expect(milkTea.categorySlugs).toEqual(
+      expect.arrayContaining(['ca-phe', 'an-vat-via-he']),
+    );
+    expect(milkTea.cleanedKeyword).toBe('mát mẻ');
+    expect(milkTea.semanticText).toBe('quán trà sữa mát mẻ');
+    expect(milkTea.landmarkAnchor).toBe('mỹ khê');
+
+    const bubbleTea = parseSearchQuery('bubble tea mát mẻ gần mỹ khê');
+    expect(bubbleTea.categorySlugs).toEqual(
+      expect.arrayContaining(['ca-phe', 'an-vat-via-he']),
+    );
+    expect(bubbleTea.cleanedKeyword).toBe('mát mẻ');
+    expect(bubbleTea.semanticText).toBe('bubble tea mát mẻ');
+
+    const unknown = parseSearchQuery('glamping gần mỹ khê');
+    expect(unknown.categorySlugs).toEqual([]);
+    expect(unknown.cleanedKeyword).toBe('glamping');
+    expect(unknown.semanticText).toBe('glamping');
+  });
+
+  it('prevents Vietnamese tone false-positives on category aliases ("chỗ" vs "chợ", while keeping "chợ" / unaccented "cho")', () => {
+    const cafeWithSeat = parseSearchQuery('quán cafe chỗ ngồi mát mẻ');
+    expect(cafeWithSeat.categorySlugs).toEqual(['ca-phe']);
+    expect(cafeWithSeat.cleanedKeyword).toBe('chỗ ngồi mát mẻ');
+
+    const marketAccented = parseSearchQuery('chợ Hàn');
+    expect(marketAccented.categorySlugs).toEqual(['cho-sieu-thi']);
+
+    const marketUnaccented = parseSearchQuery('cho han');
+    expect(marketUnaccented.categorySlugs).toEqual(['cho-sieu-thi']);
+  });
 });

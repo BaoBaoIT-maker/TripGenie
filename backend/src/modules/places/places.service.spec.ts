@@ -500,12 +500,14 @@ describe('PlacesService', () => {
       });
 
       expect(repository.searchSemantic).toHaveBeenCalledWith(
-        expect.any(Array),
-        20,
-        undefined,
-        0.25,
-        undefined,
-        { lat: 16.054, lng: 108.202, radiusMeters: 3000 },
+        expect.objectContaining({
+          vector: expect.any(Array),
+          limit: 20,
+          areaId: undefined,
+          minSimilarity: 0.25,
+          categorySlugs: undefined,
+          spatial: { lat: 16.054, lng: 108.202, radiusMeters: 3000 },
+        }),
       );
       expect(result.isFallback).toBe(true);
       expect(result.items).toHaveLength(1);
@@ -792,6 +794,174 @@ describe('PlacesService', () => {
       );
       expect(narrowedRes.appliedFilters?.radiusMeters).toBe(1000);
     });
+
+    it('falls back to spatial-scoped Hybrid Semantic Search when landmark SQL returns 0 ("quán trà sữa mát mẻ gần mỹ khê")', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      repository.searchPlaces.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+      repository.searchSemantic.mockResolvedValue([mockRawPlaceRow]);
+
+      const result = await service.searchPlaces({
+        keyword: 'quán trà sữa mát mẻ gần mỹ khê',
+      });
+
+      expect(embeddingService.generateEmbedding).toHaveBeenCalledWith(
+        'quán trà sữa mát mẻ',
+      );
+      expect(repository.searchSemantic).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vector: expect.any(Array),
+          limit: 20,
+          areaId: undefined,
+          minSimilarity: 0.25,
+          categorySlugs: expect.arrayContaining(['ca-phe', 'an-vat-via-he']),
+          spatial: { lat: 16.0566, lng: 108.2476, radiusMeters: 3000 },
+        }),
+      );
+      expect(result.isFallback).toBe(true);
+      expect(result.items).toHaveLength(1);
+      expect(result.geocoded).toEqual({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      expect(result.appliedFilters).toEqual({ radiusMeters: 3000 });
+    });
+
+    it('relaxes vibe keyword while keeping spatial + category when both SQL and Semantic return 0', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      repository.searchPlaces
+        .mockResolvedValueOnce({ items: [], total: 0 })
+        .mockResolvedValueOnce({ items: [mockRawPlaceRow], total: 1 });
+      repository.searchSemantic.mockResolvedValue([]);
+
+      const result = await service.searchPlaces({
+        keyword: 'quán trà sữa mát mẻ gần mỹ khê',
+      });
+
+      expect(repository.searchPlaces).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          lat: 16.0566,
+          lng: 108.2476,
+          radiusMeters: 3000,
+          categorySlugs: expect.arrayContaining(['ca-phe', 'an-vat-via-he']),
+          keyword: undefined,
+        }),
+      );
+      expect(result.isFallback).toBe(true);
+      expect(result.items).toHaveLength(1);
+      expect(result.geocoded).toEqual({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      expect(result.appliedFilters).toEqual({ radiusMeters: 3000 });
+    });
+
+    it('filters landmark search results by openNow when openNow is true', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      repository.searchPlaces.mockResolvedValue({
+        items: [
+          {
+            ...mockRawPlaceRow,
+            id: 'open-cafe',
+            name: 'Open Cafe',
+            opening_hours: '24/7',
+          },
+          {
+            ...mockRawPlaceRow,
+            id: 'closed-cafe',
+            name: 'Closed Cafe',
+            opening_hours: { openNow: false },
+          },
+        ],
+        total: 2,
+      });
+
+      const result = await service.searchPlaces({
+        keyword: 'cafe gần mỹ khê',
+        openNow: true,
+        limit: 10,
+      });
+
+      expect(result.items.map((i) => i.id)).toEqual(['open-cafe']);
+      expect(result.meta.totalItems).toBe(1);
+    });
+
+    it('degrades gracefully to Step 3 SQL relaxation when Gemini Embedding throws an error in Step 2', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      repository.searchPlaces
+        .mockResolvedValueOnce({ items: [], total: 0 })
+        .mockResolvedValueOnce({ items: [mockRawPlaceRow], total: 1 });
+      embeddingService.generateEmbedding.mockRejectedValueOnce(
+        new Error('Gemini quota exceeded'),
+      );
+
+      const result = await service.searchPlaces({
+        keyword: 'quán trà sữa mát mẻ gần mỹ khê',
+      });
+
+      expect(result.isFallback).toBe(true);
+      expect(result.items).toHaveLength(1);
+      expect(result.geocoded).toEqual({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      expect(repository.searchPlaces).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          keyword: undefined,
+          lat: 16.0566,
+          lng: 108.2476,
+        }),
+      );
+    });
+
+    it('generates the query embedding only ONCE when retrying Step 2 without categorySlugs', async () => {
+      (repository.findLandmarkCoords as jest.Mock).mockResolvedValue({
+        lat: 16.0566,
+        lng: 108.2476,
+        displayName: 'My Khe Beach',
+      });
+      repository.searchPlaces.mockResolvedValue({ items: [], total: 0 });
+      repository.searchSemantic
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([mockRawPlaceRow]);
+
+      const result = await service.searchPlaces({
+        keyword: 'quán trà sữa mát mẻ gần mỹ khê',
+      });
+
+      expect(embeddingService.generateEmbedding).toHaveBeenCalledTimes(1);
+      expect(repository.searchSemantic).toHaveBeenCalledTimes(2);
+      expect(repository.searchSemantic).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          vector: expect.any(Array),
+          categorySlugs: undefined,
+          spatial: { lat: 16.0566, lng: 108.2476, radiusMeters: 3000 },
+        }),
+      );
+      expect(result.isFallback).toBe(true);
+      expect(result.items).toHaveLength(1);
+    });
   });
 
   describe('searchSemantic', () => {
@@ -809,11 +979,13 @@ describe('PlacesService', () => {
         'quán cafe view biển yên tĩnh',
       );
       expect(repository.searchSemantic).toHaveBeenCalledWith(
-        expect.any(Array),
-        5,
-        1,
-        0.5,
-        undefined,
+        expect.objectContaining({
+          vector: expect.any(Array),
+          limit: 5,
+          areaId: 1,
+          minSimilarity: 0.5,
+          categorySlugs: undefined,
+        }),
       );
       expect(result).toHaveLength(1);
       expect(result[0].similarityScore).toBe(0.895);

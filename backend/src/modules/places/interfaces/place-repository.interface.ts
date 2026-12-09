@@ -1,6 +1,21 @@
-import { Prisma } from '@prisma/client';
+import { BudgetLevel, Prisma } from '@prisma/client';
 import { SearchPlacesDto } from '../dto/search-places.dto';
 import { NearbyPlacesDto } from '../dto/nearby-places.dto';
+
+export interface SemanticQualityFilters {
+  minRating?: number;
+  budgetLevels?: BudgetLevel[];
+}
+
+export interface SemanticSearchRepoOptions {
+  vector: number[];
+  limit: number;
+  areaId?: number;
+  minSimilarity?: number;
+  categorySlugs?: string[];
+  spatial?: { lat: number; lng: number; radiusMeters: number };
+  qualityFilters?: SemanticQualityFilters;
+}
 
 type Numeric = number | string | null | undefined;
 
@@ -159,14 +174,7 @@ export interface IPlaceRepository {
   /**
    * Performs cosine similarity search using pgvector (<=> operator) with optional PostGIS spatial guard.
    */
-  searchSemantic(
-    vector: number[],
-    limit: number,
-    areaId?: number,
-    minSimilarity?: number,
-    categorySlugs?: string[],
-    spatial?: { lat: number; lng: number; radiusMeters: number },
-  ): Promise<PlaceRow[]>;
+  searchSemantic(options: SemanticSearchRepoOptions): Promise<PlaceRow[]>;
 
   /**
    * Finds places that do not yet have an embedding in place_embeddings.

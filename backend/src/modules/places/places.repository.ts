@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { BudgetLevel } from '@prisma/client';
 import {
   IPlaceRepository,
   PlaceSearchResult,
@@ -8,11 +9,14 @@ import {
   CategoryWithCount,
   TravelAreaRow,
   PlaceForEmbedding,
+  SemanticSearchRepoOptions,
 } from './interfaces/place-repository.interface';
 import { SearchPlacesDto } from './dto/search-places.dto';
 import { NearbyPlacesDto } from './dto/nearby-places.dto';
+import { PLACE_SEARCH_CONFIG } from './places.constants';
 import { PlaceSortBy, SortOrder } from '../../common/enums/places.enum';
 import {
+  toFoldedAscii,
   toFoldedLikePattern,
   toRawLikePattern,
 } from '../../common/utils/place-search-sql.util';
@@ -126,24 +130,36 @@ export class PlacesRepository implements IPlaceRepository {
       args.push(minRating);
     }
 
-    // Filter by Keyword (accented name, multilingual folded expression, address, description, tags)
+    // Filter by Keyword (tokenized AND across accented name, folded translations, address, description, tags)
     if (keyword && keyword.trim() !== '') {
       const trimmed = keyword.trim();
-      const kw = toRawLikePattern(trimmed);
-      const normKw = toFoldedLikePattern(trimmed);
-      const tagRaw = trimmed.toLowerCase();
-      const kwIdx = paramIdx++;
-      const normIdx = paramIdx++;
-      const tagIdx = paramIdx++;
-      conditions.push(
-        `(p.name ILIKE $${kwIdx} OR public.place_search_names(p.name, p.translations) ILIKE $${normIdx} OR p.address ILIKE $${kwIdx} OR p.description ILIKE $${kwIdx} OR p.tags @> ARRAY[$${tagIdx}]::text[])`,
+      const rawTokens = trimmed
+        .split(/\s+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= PLACE_SEARCH_CONFIG.MIN_KEYWORD_TOKEN_LEN);
+      const tokens = (rawTokens.length > 0 ? rawTokens : [trimmed]).slice(
+        0,
+        PLACE_SEARCH_CONFIG.MAX_KEYWORD_TOKENS,
       );
-      args.push(kw, normKw, tagRaw);
+      // ponytail: token-level AND matching via ILIKE / place_search_names stays index-assisted up to ~50k places; upgrade path: PostgreSQL tsvector + GIN index.
+      for (const token of tokens) {
+        const kw = toRawLikePattern(token);
+        const normKw = toFoldedLikePattern(token);
+        const tagRaw = token.toLowerCase();
+        const kwIdx = paramIdx++;
+        const normIdx = paramIdx++;
+        const tagIdx = paramIdx++;
+        conditions.push(
+          `(p.name ILIKE $${kwIdx} OR public.place_search_names(p.name, p.translations) ILIKE $${normIdx} OR p.address ILIKE $${kwIdx} OR p.description ILIKE $${kwIdx} OR p.tags @> ARRAY[$${tagIdx}]::text[])`,
+        );
+        args.push(kw, normKw, tagRaw);
+      }
     }
 
     // Filter by Spatial Bounding Radius (PostGIS ST_DWithin)
     if (hasLocation && locLngIdx && locLatIdx) {
-      const radius = radiusMeters || 5000;
+      const radius =
+        radiusMeters || PLACE_SEARCH_CONFIG.DEFAULT_SEARCH_RADIUS_METERS;
       const radiusIdx = paramIdx++;
       conditions.push(
         `ST_DWithin(p.location, ST_SetSRID(ST_MakePoint($${locLngIdx}, $${locLatIdx}), 4326), $${radiusIdx})`,
@@ -242,6 +258,8 @@ export class PlacesRepository implements IPlaceRepository {
     if (!trimmed) return null;
     const raw = toRawLikePattern(trimmed);
     const norm = toFoldedLikePattern(trimmed);
+    const normExact = toFoldedAscii(trimmed);
+    const prioritySlugs = [...PLACE_SEARCH_CONFIG.LANDMARK_PRIORITY_CATEGORY_SLUGS];
 
     // 1. When areaId is specified, look up within that area hierarchy first to avoid cross-province collisions.
     if (areaId !== undefined) {
@@ -250,6 +268,7 @@ export class PlacesRepository implements IPlaceRepository {
                ST_Y(p.location::geometry) as lat,
                ST_X(p.location::geometry) as lng
         FROM places p
+        LEFT JOIN categories c ON p.category_id = c.id
         LEFT JOIN travel_areas a ON p.area_id = a.id
         LEFT JOIN travel_areas pa ON a.parent_id = pa.id
         WHERE p.deleted_at IS NULL
@@ -259,9 +278,18 @@ export class PlacesRepository implements IPlaceRepository {
           AND (p.name ILIKE $1 OR public.place_search_names(p.name, p.translations) ILIKE $2)
         ORDER BY
           CASE
+            WHEN LOWER(p.name) = LOWER($4) OR public.place_search_names(p.name, p.translations) = $5 THEN 0
+            ELSE 1
+          END,
+          CASE
+            WHEN c.slug = ANY($6::text[]) THEN 0
+            ELSE 1
+          END,
+          CASE
             WHEN p.name ILIKE $1 THEN 0
             ELSE 1
           END,
+          LENGTH(p.name) ASC,
           p.rating_avg DESC
         LIMIT 1;
       `;
@@ -270,6 +298,9 @@ export class PlacesRepository implements IPlaceRepository {
         raw,
         norm,
         areaId,
+        trimmed,
+        normExact,
+        prioritySlugs,
       );
       if (scopedRes && scopedRes.length > 0 && scopedRes[0].lat && scopedRes[0].lng) {
         return {
@@ -282,26 +313,39 @@ export class PlacesRepository implements IPlaceRepository {
 
     // 2. Nationwide fallback in places table (Attractions, Beaches, Bridges, Famous POIs)
     const placeSql = `
-      SELECT name,
-             ST_Y(location::geometry) as lat,
-             ST_X(location::geometry) as lng
-      FROM places
-      WHERE deleted_at IS NULL
-        AND status = 'ACTIVE'
-        AND location IS NOT NULL
-        AND (name ILIKE $1 OR public.place_search_names(name, translations) ILIKE $2)
+      SELECT p.name,
+             ST_Y(p.location::geometry) as lat,
+             ST_X(p.location::geometry) as lng
+      FROM places p
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE p.deleted_at IS NULL
+        AND p.status = 'ACTIVE'
+        AND p.location IS NOT NULL
+        AND (p.name ILIKE $1 OR public.place_search_names(p.name, p.translations) ILIKE $2)
       ORDER BY
         CASE
-          WHEN name ILIKE $1 THEN 0
+          WHEN LOWER(p.name) = LOWER($3) OR public.place_search_names(p.name, p.translations) = $4 THEN 0
           ELSE 1
         END,
-        rating_avg DESC
+        CASE
+          WHEN c.slug = ANY($5::text[]) THEN 0
+          ELSE 1
+        END,
+        CASE
+          WHEN p.name ILIKE $1 THEN 0
+          ELSE 1
+        END,
+        LENGTH(p.name) ASC,
+        p.rating_avg DESC
       LIMIT 1;
     `;
     const placeRes = await this.prisma.$queryRawUnsafe<any[]>(
       placeSql,
       raw,
       norm,
+      trimmed,
+      normExact,
+      prioritySlugs,
     );
     if (placeRes && placeRes.length > 0 && placeRes[0].lat && placeRes[0].lng) {
       return {
@@ -500,14 +544,16 @@ export class PlacesRepository implements IPlaceRepository {
     `;
   }
 
-  async searchSemantic(
-    vector: number[],
-    limit: number = 10,
-    areaId?: number,
-    minSimilarity: number = 0.3,
-    categorySlugs?: string[],
-    spatial?: { lat: number; lng: number; radiusMeters: number },
-  ): Promise<PlaceRow[]> {
+  async searchSemantic(options: SemanticSearchRepoOptions): Promise<PlaceRow[]> {
+    const {
+      vector,
+      limit = PLACE_SEARCH_CONFIG.DEFAULT_SEMANTIC_LIMIT,
+      areaId,
+      minSimilarity = PLACE_SEARCH_CONFIG.SEMANTIC_DEFAULT_MIN_SIMILARITY,
+      categorySlugs,
+      spatial,
+      qualityFilters,
+    } = options;
     const vectorString = `[${vector.join(',')}]`;
     const args: unknown[] = [vectorString, minSimilarity, limit];
 
@@ -536,6 +582,21 @@ export class PlacesRepository implements IPlaceRepository {
       distanceSelect = `ST_Distance(p.location, ST_SetSRID(ST_MakePoint($${lngIdx}, $${latIdx}), 4326), true) AS distance_meters`;
     }
 
+    let qualityCondition = '';
+    if (qualityFilters?.minRating !== undefined) {
+      const ratingIdx = args.length + 1;
+      args.push(qualityFilters.minRating);
+      qualityCondition += ` AND p.rating_avg >= $${ratingIdx}`;
+    }
+    if (
+      qualityFilters?.budgetLevels &&
+      qualityFilters.budgetLevels.length > 0
+    ) {
+      const budgetIdx = args.length + 1;
+      args.push(qualityFilters.budgetLevels as BudgetLevel[]);
+      qualityCondition += ` AND p.price_level::text = ANY($${budgetIdx}::text[])`;
+    }
+
     const sql = `
       SELECT
         ${PLACE_COLUMNS},
@@ -546,7 +607,7 @@ export class PlacesRepository implements IPlaceRepository {
       WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL
         ${areaCondition}
         ${catCondition}
-        ${spatialCondition}
+        ${spatialCondition}${qualityCondition}
         AND (1 - (pe.embedding <=> $1::vector)) >= $2
       ORDER BY pe.embedding <=> $1::vector ASC
       LIMIT $3;

@@ -10,6 +10,7 @@ export const PLACE_SEARCH_CONFIG = {
   DEFAULT_LANDMARK_RADIUS_METERS: 3000,
   DEFAULT_SEARCH_RADIUS_METERS: 5000,
   MAX_RADIUS_METERS: 50000,
+  MIN_BARE_METER_DISTANCE: 100,
   MAX_ALTERNATIVE_INTENTS: 3,
   MAX_AREA_HIERARCHY_HOPS: 4,
   MAX_COMMA_LOCATION_WORDS: 4,
@@ -75,6 +76,7 @@ export interface LocaleSearchGrammar {
   readonly categoryGenericNouns: readonly string[];
   readonly distancePrefixes: readonly string[];
   readonly distanceUnits: Readonly<Record<string, DistanceUnitKind>>;
+  readonly bareDistanceUnits: readonly string[];
   readonly areaPrefixes: readonly string[];
   readonly areaSuffixes: readonly string[];
 }
@@ -121,6 +123,7 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
       'trong',
     ],
     distanceUnits: { km: 'km', cay: 'km', m: 'm' },
+    bareDistanceUnits: ['km', 'm'],
     areaPrefixes: [
       'thanh pho ',
       'tinh ',
@@ -156,6 +159,7 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
       'less than',
     ],
     distanceUnits: { km: 'km', m: 'm', miles: 'mile', mile: 'mile' },
+    bareDistanceUnits: ['km', 'm', 'miles', 'mile'],
     areaPrefixes: [],
     areaSuffixes: [' city', ' province'],
   },

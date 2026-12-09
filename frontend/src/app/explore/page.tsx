@@ -639,8 +639,10 @@ function ExploreContent() {
         : useGpsSearch && userLocation
           ? userLocation.longitude
           : undefined;
+      const hasKeyword = Boolean(keyword.trim());
       const effectiveRadius =
-        pinNearbyCenter || (useGpsSearch && userLocation) || isRadiusOverridden
+        isRadiusOverridden ||
+        (!hasKeyword && (pinNearbyCenter || (useGpsSearch && userLocation)))
           ? radiusKm * 1000
           : undefined;
       const canSortByDistance = Boolean(
@@ -871,6 +873,7 @@ function ExploreContent() {
       requestLocation();
     } else {
       setUseGpsSearch(false);
+      setIsRadiusOverridden(false);
       clearDistanceSort();
     }
     setPage(1);
@@ -1073,7 +1076,7 @@ function ExploreContent() {
                             });
                             setKeyword("");
                             setSelectedSort("distance");
-                          } else if (!useGpsSearch && !pinNearbyCenter && geocodedLocation) {
+                          } else {
                             setIsRadiusOverridden(true);
                           }
                           setRadiusKm(r);
@@ -1413,7 +1416,7 @@ function ExploreContent() {
         onApplyFilters={({ minRating: r, budgetLevel: b, radiusKm: rad }) => {
           setMinRating(r);
           setSelectedBudgetLevel(b);
-          if (!useGpsSearch && !pinNearbyCenter && geocodedLocation && rad !== radiusKm) {
+          if (rad !== radiusKm) {
             setIsRadiusOverridden(true);
           }
           setRadiusKm(rad);
@@ -1627,9 +1630,7 @@ function ExploreContent() {
                     pinNearbyCenter || geocodedLocation
                       ? radiusKm < 20
                         ? () => {
-                            if (!useGpsSearch && !pinNearbyCenter && geocodedLocation) {
-                              setIsRadiusOverridden(true);
-                            }
+                            setIsRadiusOverridden(true);
                             setRadiusKm(10);
                             setPage(1);
                           }

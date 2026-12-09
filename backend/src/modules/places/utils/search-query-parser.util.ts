@@ -81,6 +81,7 @@ export interface CompiledLocaleGrammar {
   categoryGenericNounEntries: CompiledPhrase[];
   distanceUnits: Readonly<Record<string, DistanceUnitKind>>;
   distanceRegex: RegExp | null;
+  bareDistanceRegex: RegExp | null;
   clauseDelimiterRegex: RegExp;
 }
 
@@ -130,6 +131,9 @@ export function compileLocaleGrammar(
   const distancePrefixes = dedupeLongestFirst(
     grammars.flatMap((g) => g.distancePrefixes),
   );
+  const bareUnitKeys = dedupeLongestFirst(
+    grammars.flatMap((g) => g.bareDistanceUnits),
+  );
 
   const distanceUnits: Record<string, DistanceUnitKind> = {};
   for (const g of grammars) {
@@ -147,6 +151,13 @@ export function compileLocaleGrammar(
     distancePrefixes.length > 0 && sortedUnitKeys.length > 0
       ? new RegExp(
           `(?<=^|[\\s,.;:!?()])(?:(?:${escapedDistancePrefixes})\\s+)+(\\d+(?:\\.\\d+)?)\\s*(${sortedUnitKeys.map(escapeRegex).join('|')})(?=$|[\\s,.;:!?()])`,
+          'i',
+        )
+      : null;
+  const bareDistanceRegex =
+    bareUnitKeys.length > 0
+      ? new RegExp(
+          `(?<=^|[\\s,.;:!?()])(\\d+(?:\\.\\d+)?)\\s*(${bareUnitKeys.map(escapeRegex).join('|')})(?=$|[\\s,.;:!?()])`,
           'i',
         )
       : null;
@@ -171,6 +182,7 @@ export function compileLocaleGrammar(
     categoryGenericNounEntries: categoryGenericNouns.map(compilePhrase),
     distanceUnits,
     distanceRegex,
+    bareDistanceRegex,
     clauseDelimiterRegex: new RegExp(delimiterPattern, 'gi'),
   };
 
@@ -220,6 +232,48 @@ function resolveDistanceMeters(
     Math.max(Math.round(meters), PLACE_SEARCH_CONFIG.MIN_RADIUS_METERS),
     PLACE_SEARCH_CONFIG.MAX_RADIUS_METERS,
   );
+}
+
+function extractBareDistance(
+  text: string,
+  grammar: CompiledLocaleGrammar,
+  existingIdx?: NormalizedSpanIndex,
+): {
+  radiusMeters: number;
+  remaining: string;
+  matched: boolean;
+} {
+  if (!grammar.bareDistanceRegex || !text.trim()) {
+    return { radiusMeters: 0, remaining: text, matched: false };
+  }
+  const idx = existingIdx ?? buildNormalizedSpanIndex(text);
+  const match = idx.norm.match(grammar.bareDistanceRegex);
+  if (!match || match.index === undefined) {
+    return { radiusMeters: 0, remaining: text, matched: false };
+  }
+
+  const rawVal = parseFloat(match[1]);
+  const unitToken = (match[2] || '').toLowerCase();
+  const unitKind = grammar.distanceUnits[unitToken] ?? 'km';
+  if (unitKind === 'm' && rawVal < PLACE_SEARCH_CONFIG.MIN_BARE_METER_DISTANCE) {
+    return { radiusMeters: 0, remaining: text, matched: false };
+  }
+
+  const radiusMeters = resolveDistanceMeters(rawVal, unitKind);
+  if (radiusMeters === undefined) {
+    return { radiusMeters: 0, remaining: text, matched: false };
+  }
+
+  const startNorm = match.index;
+  const endNorm = startNorm + match[0].length;
+  if (endNorm <= startNorm || startNorm >= idx.origStart.length) {
+    return { radiusMeters: 0, remaining: text, matched: false };
+  }
+
+  const remaining = stripOriginalRanges(text, [
+    [idx.origStart[startNorm], idx.origEnd[endNorm - 1]],
+  ]);
+  return { radiusMeters, remaining, matched: true };
 }
 
 function parseSingleClause(
@@ -366,6 +420,26 @@ function parseSingleClause(
         if (enclosingArea) {
           matchedAreaId = enclosingArea.id;
         }
+      }
+    }
+  }
+
+  // 4.5. Extract bare distance ("3km", "500m") only in explicit spatial context (nearby or landmark)
+  if (
+    extractedRadiusMeters === undefined &&
+    (isNearbyIntent || Boolean(landmarkAnchor))
+  ) {
+    const bareInWorking = extractBareDistance(working, grammar, spanIdx);
+    if (bareInWorking.matched) {
+      extractedRadiusMeters = bareInWorking.radiusMeters;
+      working = bareInWorking.remaining;
+      spanIdx = undefined;
+    } else if (landmarkAnchor) {
+      const bareInAnchor = extractBareDistance(landmarkAnchor, grammar);
+      const trimmedAnchor = bareInAnchor.remaining.trim();
+      if (bareInAnchor.matched && trimmedAnchor) {
+        extractedRadiusMeters = bareInAnchor.radiusMeters;
+        landmarkAnchor = trimmedAnchor;
       }
     }
   }

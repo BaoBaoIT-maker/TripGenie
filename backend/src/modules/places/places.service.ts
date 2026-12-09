@@ -290,12 +290,17 @@ export class PlacesService {
     const hasExplicitQueryArea =
       parsed?.matchedAreaId !== undefined || Boolean(parsed?.areaName);
     const ignoreStaleSpatial = hasExplicitQueryArea && !parsed?.isNearbyIntent;
+    const isStaleGpsRadius =
+      ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined;
+    const explicitRadiusMeters = isStaleGpsRadius ? undefined : dto.radiusMeters;
+    const hasExplicitGps =
+      !ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined;
 
-    const resolvedRadiusMeters =
-      parsed?.extractedRadiusMeters ??
-      (!ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined
-        ? dto.radiusMeters
-        : undefined);
+    const resolvedRadiusMeters = hasExplicitGps
+      ? (explicitRadiusMeters ??
+          parsed?.extractedRadiusMeters ??
+          PLACE_SEARCH_CONFIG.DEFAULT_SEARCH_RADIUS_METERS)
+      : (explicitRadiusMeters ?? parsed?.extractedRadiusMeters);
     const appliedFilters: AppliedSearchFiltersDto | undefined =
       effectiveAreaId !== undefined ||
       resolvedRadiusMeters !== undefined ||
@@ -334,11 +339,9 @@ export class PlacesService {
       );
       if (landmark) {
         const effectiveRadius =
-          dto.lat === undefined && dto.radiusMeters !== undefined
-            ? dto.radiusMeters
-            : parsed.extractedRadiusMeters ||
-              dto.radiusMeters ||
-              PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS;
+          explicitRadiusMeters ??
+          parsed.extractedRadiusMeters ??
+          PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS;
         effectiveAreaId = hasExplicitQueryArea ? effectiveAreaId : undefined;
         resolvedSpatial = {
           lat: landmark.lat,
@@ -364,19 +367,13 @@ export class PlacesService {
       }
     }
 
-    if (
-      !resolvedSpatial &&
-      !ignoreStaleSpatial &&
-      dto.lat !== undefined &&
-      dto.lng !== undefined
-    ) {
+    if (!resolvedSpatial && hasExplicitGps) {
       resolvedSpatial = {
-        lat: dto.lat,
-        lng: dto.lng,
+        lat: dto.lat!,
+        lng: dto.lng!,
         radiusMeters:
-          resolvedRadiusMeters ||
-          dto.radiusMeters ||
-          PLACE_SEARCH_CONFIG.DEFAULT_LANDMARK_RADIUS_METERS,
+          resolvedRadiusMeters ??
+          PLACE_SEARCH_CONFIG.DEFAULT_SEARCH_RADIUS_METERS,
         isLandmark: false,
       };
     }

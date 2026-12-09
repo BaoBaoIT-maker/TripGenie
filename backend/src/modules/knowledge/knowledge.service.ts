@@ -111,27 +111,48 @@ export class KnowledgeService {
       throw new Error(`Document ${filename} produced 0 chunks.`);
     }
 
-    // 4. Generate Embeddings for each chunk
+    // 4. Generate Embeddings for each chunk (prefer batch API when available)
     this.logger.log(
       `Generating embeddings for ${chunks.length} chunks of "${filename}"...`,
     );
     const embeddedChunks: EmbeddedChunkData[] = [];
+    const batchEmbed = this.embeddingService.generateEmbeddingsBatch?.bind(
+      this.embeddingService,
+    );
 
-    for (let i = 0; i < chunks.length; i++) {
-      const chunk = chunks[i];
-      const vector = await this.embeddingService.generateEmbedding(
-        chunk.content,
-      );
-      embeddedChunks.push({
-        index: i,
-        content: chunk.content,
-        breadcrumbs: chunk.breadcrumbs,
-        vector,
-      });
+    if (batchEmbed) {
+      const batchSize = KNOWLEDGE_CONSTANTS.INGEST_BATCH_SIZE;
+      for (let start = 0; start < chunks.length; start += batchSize) {
+        const batch = chunks.slice(start, start + batchSize);
+        const vectors = await batchEmbed(batch.map((c) => c.content));
+        for (let offset = 0; offset < batch.length; offset++) {
+          embeddedChunks.push({
+            index: start + offset,
+            content: batch[offset].content,
+            breadcrumbs: batch[offset].breadcrumbs,
+            vector: vectors[offset],
+          });
+        }
+      }
+    } else {
+      for (let i = 0; i < chunks.length; i++) {
+        const chunk = chunks[i];
+        const vector = await this.embeddingService.generateEmbedding(
+          chunk.content,
+        );
+        embeddedChunks.push({
+          index: i,
+          content: chunk.content,
+          breadcrumbs: chunk.breadcrumbs,
+          vector,
+        });
 
-      // Gentle rate-limiting delay between chunks to respect Gemini Free Tier 100 RPM
-      if (i < chunks.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 350));
+        // Gentle rate-limiting delay between chunks when falling back to single calls
+        if (i < chunks.length - 1) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, KNOWLEDGE_CONSTANTS.INGEST_FALLBACK_DELAY_MS),
+          );
+        }
       }
     }
 
@@ -159,15 +180,29 @@ export class KnowledgeService {
   }
 
   /**
-   * Queries knowledge chunks using pgvector Cosine Similarity (<=>).
-   * Supports pre-filtering by areaId (includes nationwide chunks with area_id IS NULL).
-   * Enforces minimum similarity threshold (default 0.25) to avoid hallucinations.
+   * Queries knowledge chunks using Hybrid pgvector + Lexical similarity (<=> + word_similarity).
+   * Degrades gracefully to PostgreSQL lexical search if embedding generation fails (e.g., 429 quota).
    */
   async searchKnowledge(
     query: string,
     options?: SearchChunksOptions,
   ): Promise<KnowledgeSearchResult[]> {
-    const queryVector = await this.embeddingService.generateEmbedding(query);
-    return this.knowledgeRepo.searchSimilarChunks(queryVector, options);
+    try {
+      const queryVector = await this.embeddingService.generateEmbedding(query);
+      return await this.knowledgeRepo.searchSimilarChunks(queryVector, {
+        ...options,
+        queryText: options?.queryText ?? query,
+      });
+    } catch (err) {
+      if (this.knowledgeRepo.searchChunksByLexical) {
+        this.logger.warn(
+          `Embedding failed for knowledge query — degrading to PostgreSQL lexical search: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+        return this.knowledgeRepo.searchChunksByLexical(query, options);
+      }
+      throw err;
+    }
   }
 }

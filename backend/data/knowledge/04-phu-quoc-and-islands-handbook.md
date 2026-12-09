@@ -1,7 +1,7 @@
 ---
 title: "Cẩm Nang Biển Đảo Phú Quốc: Thời Tiết Gió Mùa, Rạch Vẹm & Phân Khu Trải Nghiệm"
 source_type: "official_and_curated"
-area_slug: "viet-nam"
+area_slug: "phu-quoc"
 category_tags: ["phu-quoc", "islands", "beach", "monsoon-rules", "cano-tour", "rach-vem", "cuisine", "local-spots"]
 sources:
   - "https://phuquoc.kiengiang.gov.vn"

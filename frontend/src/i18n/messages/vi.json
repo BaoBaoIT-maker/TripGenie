@@ -1011,6 +1011,14 @@
     "inputPlaceholder": "Hỏi về địa điểm, cẩm nang, giá vé...",
     "inputAria": "Nhập câu hỏi cho trợ lý du lịch",
     "sendAria": "Gửi tin nhắn",
+    "stopAria": "Dừng tạo phản hồi",
+    "status": {
+      "thinking": "Đang suy nghĩ...",
+      "query_travel_knowledge": "Đang tra cứu cẩm nang...",
+      "search_places": "Đang tìm địa điểm phù hợp...",
+      "get_place_detail": "Đang xem chi tiết địa điểm...",
+      "get_weather_forecast": "Đang kiểm tra dự báo thời tiết..."
+    },
     "connectionNotice": "Thông báo kết nối",
     "suggestedPlacesHeading": "Địa điểm gợi ý từ cơ sở dữ liệu ({count})",
     "fallbackError": "Hệ thống AI Advisor đang bận. Bạn vui lòng thử lại sau giây lát.",

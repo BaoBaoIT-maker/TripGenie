@@ -1,7 +1,7 @@
 ---
 title: "Cẩm Nang Thủ Đô Hà Nội & Cung Đường Bắc Bộ: Sa Pa, Ninh Bình & Hạ Long"
 source_type: "official_and_curated"
-area_slug: "ha-noi"
+area_slug: "viet-nam"
 category_tags: ["ha-noi", "sapa", "ninh-binh", "ha-long", "lang-bac", "hoa-lo", "trang-an", "cuisine", "north-vietnam"]
 sources:
   - "https://bqllang.gov.vn"

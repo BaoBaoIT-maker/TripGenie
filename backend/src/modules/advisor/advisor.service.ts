@@ -21,6 +21,7 @@ import { AdvisorToolsService } from './advisor-tools.service';
 import {
   ADVISOR_CONSTANTS,
   ADVISOR_FUNCTION_DECLARATIONS,
+  AdvisorToolName,
   getAdvisorFallbackMessages,
   getAdvisorSystemPrompt,
   getFormattedCurrentTemporalContext,
@@ -28,6 +29,7 @@ import {
 import {
   AdvisorChatDto,
   AdvisorChatResponse,
+  AdvisorChatStreamOptions,
   AdvisorMessageHistoryItem,
   AdvisorPlaceSummary,
   AdvisorSessionSummary,
@@ -83,7 +85,10 @@ export class AdvisorService {
     dto: AdvisorChatDto,
     userId?: string,
     locale: AppLocale = DEFAULT_LOCALE,
+    streamOpts?: AdvisorChatStreamOptions,
   ): Promise<AdvisorChatResponse> {
+    const emit = streamOpts?.onEvent;
+    const signal = streamOpts?.signal;
     const cleanMessage = dto.message.trim();
     const fallbackMessages = getAdvisorFallbackMessages(locale);
     const session = await this.resolveSession(
@@ -92,8 +97,17 @@ export class AdvisorService {
       dto.sessionId,
     );
 
+    emit?.({ type: 'session', sessionId: session.id });
+
     if (!this.apiKey) {
       this.logger.warn('GEMINI_API_KEY is missing in AdvisorService.');
+      emit?.({ type: 'delta', text: fallbackMessages.MISSING_API_KEY });
+      emit?.({
+        type: 'done',
+        sessionId: session.id,
+        reply: fallbackMessages.MISSING_API_KEY,
+        places: [],
+      });
       return {
         sessionId: session.id,
         reply: fallbackMessages.MISSING_API_KEY,
@@ -120,6 +134,8 @@ export class AdvisorService {
       name: string;
       args: Record<string, unknown>;
     }> = [];
+    let wasAborted = false;
+    let hadNetworkError = false;
 
     if (cachedHit) {
       this.logger.debug(
@@ -127,6 +143,12 @@ export class AdvisorService {
       );
       finalReply = cachedHit.reply;
       places = cachedHit.places;
+      if (places.length > 0) {
+        emit?.({ type: 'places', places });
+      }
+      if (finalReply) {
+        emit?.({ type: 'delta', text: finalReply });
+      }
     } else {
       // 2. Build temporal-anchored System Prompt (with long-term session.summary) & conversation contents
       const { currentDate, dayOfWeek } = getFormattedCurrentTemporalContext(
@@ -148,14 +170,41 @@ export class AdvisorService {
         ? this.modelName
         : `models/${this.modelName}`;
       const url = `${this.baseUrl}/${modelPath}:generateContent?key=${this.apiKey}`;
+      const streamUrl = `${this.baseUrl}/${modelPath}:streamGenerateContent?alt=sse&key=${this.apiKey}`;
 
       const collectedPlacesMap = new Map<string, AdvisorPlaceSummary>();
       let turnCount = 0;
-      let hadNetworkError = false;
+      let streamedTurnText = '';
+
+      const invokeGeminiTurn = async (
+        payload: unknown,
+      ): Promise<GeminiPart[]> => {
+        if (emit) {
+          streamedTurnText = '';
+          return this.streamGeminiWithRetry(
+            streamUrl,
+            payload,
+            (delta) => {
+              streamedTurnText += delta;
+              emit({ type: 'delta', text: delta });
+            },
+            signal,
+          );
+        }
+        const response = await this.postGeminiWithRetry(url, payload);
+        return response.data?.candidates?.[0]?.content?.parts || [];
+      };
 
       try {
         while (turnCount < ADVISOR_CONSTANTS.MAX_TOOL_TURNS) {
-          const response = await this.httpClient.post(url, {
+          if (signal?.aborted) {
+            wasAborted = true;
+            break;
+          }
+
+          emit?.({ type: 'status', step: 'thinking' });
+
+          const candidateParts = await invokeGeminiTurn({
             contents,
             systemInstruction: {
               parts: [{ text: systemInstruction }],
@@ -166,18 +215,18 @@ export class AdvisorService {
             },
           });
 
-          const candidateParts: GeminiPart[] =
-            response.data?.candidates?.[0]?.content?.parts || [];
           const functionCallParts = candidateParts.filter(
             (part) => part.functionCall && part.functionCall.name,
           );
 
           // Early break when Gemini produces a final text answer without tool calls
           if (functionCallParts.length === 0) {
-            finalReply = candidateParts
-              .map((part) => part.text || '')
-              .join('\n')
-              .trim();
+            finalReply = (
+              emit
+                ? streamedTurnText ||
+                  candidateParts.map((part) => part.text || '').join('\n')
+                : candidateParts.map((part) => part.text || '').join('\n')
+            ).trim();
             break;
           }
 
@@ -185,6 +234,12 @@ export class AdvisorService {
           contents.push({
             role: 'model',
             parts: candidateParts,
+          });
+
+          emit?.({
+            type: 'status',
+            step: 'tool',
+            toolName: functionCallParts[0].functionCall!.name as AdvisorToolName,
           });
 
           // Execute all requested tool calls concurrently via Promise.all
@@ -205,11 +260,13 @@ export class AdvisorService {
           );
 
           const functionResponseParts: GeminiPart[] = [];
+          let addedNewPlace = false;
           for (const { callName, args, outcome } of toolExecutions) {
             executedToolCalls.push({ name: callName, args });
 
             for (const place of outcome.discoveredPlaces) {
               collectedPlacesMap.set(place.id, place);
+              addedNewPlace = true;
             }
 
             functionResponseParts.push({
@@ -217,6 +274,13 @@ export class AdvisorService {
                 name: callName,
                 response: outcome.toolResponsePayload,
               },
+            });
+          }
+
+          if (addedNewPlace && collectedPlacesMap.size > 0) {
+            emit?.({
+              type: 'places',
+              places: Array.from(collectedPlacesMap.values()),
             });
           }
 
@@ -231,11 +295,17 @@ export class AdvisorService {
 
         // Circuit Breaker: If MAX_TOOL_TURNS was reached and Gemini still hasn't produced text,
         // force a final synthesis call WITHOUT tool declarations.
-        if (!finalReply && turnCount >= ADVISOR_CONSTANTS.MAX_TOOL_TURNS) {
+        if (
+          !wasAborted &&
+          !signal?.aborted &&
+          !finalReply &&
+          turnCount >= ADVISOR_CONSTANTS.MAX_TOOL_TURNS
+        ) {
           this.logger.warn(
             `Advisor Circuit Breaker triggered after ${turnCount} tool turns for session ${session.id}. Forcing final synthesis.`,
           );
-          const synthesisResponse = await this.httpClient.post(url, {
+          emit?.({ type: 'status', step: 'thinking' });
+          const synthesisParts = await invokeGeminiTurn({
             contents,
             systemInstruction: {
               parts: [{ text: systemInstruction }],
@@ -245,29 +315,53 @@ export class AdvisorService {
             },
           });
 
-          const synthesisParts: GeminiPart[] =
-            synthesisResponse.data?.candidates?.[0]?.content?.parts || [];
+          const textFromParts = (
+            emit
+              ? streamedTurnText ||
+                synthesisParts.map((part) => part.text || '').join('\n')
+              : synthesisParts.map((part) => part.text || '').join('\n')
+          ).trim();
           finalReply =
-            synthesisParts
-              .map((part) => part.text || '')
-              .join('\n')
-              .trim() || fallbackMessages.CIRCUIT_BREAKER_TRIGGERED;
+            textFromParts || fallbackMessages.CIRCUIT_BREAKER_TRIGGERED;
+          if (!streamedTurnText && emit) {
+            emit({ type: 'delta', text: finalReply });
+          }
         }
 
-        if (!finalReply) {
+        if (!wasAborted && !signal?.aborted && !finalReply) {
           finalReply = fallbackMessages.CIRCUIT_BREAKER_TRIGGERED;
+          emit?.({ type: 'delta', text: finalReply });
         }
       } catch (error) {
-        hadNetworkError = true;
-        const err = error as Error;
-        this.logger.error(
-          `Advisor Gemini API Error: ${err.message}`,
-          err.stack,
-        );
-        finalReply = fallbackMessages.NETWORK_ERROR;
+        if (signal?.aborted || this.isAbortError(error)) {
+          wasAborted = true;
+          finalReply = streamedTurnText.trim();
+        } else {
+          hadNetworkError = true;
+          const err = error as Error;
+          this.logger.error(
+            `Advisor Gemini API Error: ${err.message}`,
+            err.stack,
+          );
+          const partialReply = streamedTurnText.trim();
+          // Preserve partial streamed text if received before the drop; never overwrite buffer with fallback error
+          finalReply = partialReply || fallbackMessages.NETWORK_ERROR;
+          emit?.({ type: 'error', message: fallbackMessages.NETWORK_ERROR });
+        }
       }
 
       places = Array.from(collectedPlacesMap.values());
+
+      if (wasAborted) {
+        this.logger.debug(
+          `Advisor stream aborted by client for session ${session.id}.`,
+        );
+        return {
+          sessionId: session.id,
+          reply: finalReply,
+          places,
+        };
+      }
 
       if (isInitialTurn && !hadNetworkError && finalReply) {
         this.setCachedInitialAnswer(cleanMessage, locale, {
@@ -331,6 +425,15 @@ export class AdvisorService {
             `Advisor background summarization warning: ${err.message}`,
           ),
         );
+    }
+
+    if (!hadNetworkError) {
+      emit?.({
+        type: 'done',
+        sessionId: session.id,
+        reply: finalReply,
+        places,
+      });
     }
 
     return {
@@ -557,5 +660,146 @@ export class AdvisorService {
       }
     }
     this.initialQueryCache.set(key, value);
+  }
+
+  private async withGeminiRetry<T>(
+    label: string,
+    execute: () => Promise<T>,
+    canRetryAfterError: () => boolean = () => true,
+  ): Promise<T> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= ADVISOR_CONSTANTS.MAX_RETRIES; attempt++) {
+      try {
+        return await execute();
+      } catch (err) {
+        lastError = err;
+        const canRetry =
+          attempt < ADVISOR_CONSTANTS.MAX_RETRIES &&
+          canRetryAfterError() &&
+          this.isRetryableGeminiError(err);
+        if (!canRetry) {
+          throw err;
+        }
+        const delayMs =
+          ADVISOR_CONSTANTS.RETRY_BASE_DELAY_MS * Math.pow(2, attempt);
+        this.logger.warn(
+          `${label} (attempt ${attempt + 1}), retrying in ${delayMs}ms...`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+    throw lastError;
+  }
+
+  private async streamGeminiWithRetry(
+    url: string,
+    body: unknown,
+    onDelta: (text: string) => void,
+    signal?: AbortSignal,
+  ): Promise<GeminiPart[]> {
+    let emittedAny = false;
+    return this.withGeminiRetry(
+      'Transient Gemini stream error',
+      async () => {
+        const response = await this.httpClient.post(url, body, {
+          responseType: 'stream',
+          signal,
+        });
+        const stream = response.data as AsyncIterable<Buffer | string>;
+        const accumulatedParts: GeminiPart[] = [];
+        let buffer = '';
+
+        const processLine = (rawLine: string) => {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) return;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === '[DONE]') return;
+
+          let parsed: {
+            candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+          };
+          try {
+            parsed = JSON.parse(jsonStr) as {
+              candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+            };
+          } catch {
+            return;
+          }
+
+          const parts = parsed.candidates?.[0]?.content?.parts || [];
+          for (const part of parts) {
+            if (part.functionCall) {
+              accumulatedParts.push(part);
+              continue;
+            }
+            if (part.text) {
+              emittedAny = true;
+              onDelta(part.text);
+              const last = accumulatedParts[accumulatedParts.length - 1];
+              if (last && typeof last.text === 'string' && !last.functionCall) {
+                last.text += part.text;
+              } else {
+                accumulatedParts.push({ text: part.text });
+              }
+            } else if (part.thoughtSignature) {
+              accumulatedParts.push(part);
+            }
+          }
+        };
+
+        for await (const chunk of stream) {
+          if (signal?.aborted) break;
+          buffer += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() ?? '';
+          for (const line of lines) {
+            processLine(line);
+          }
+        }
+        if (buffer.trim() && !signal?.aborted) {
+          processLine(buffer);
+        }
+
+        return accumulatedParts;
+      },
+      () => !emittedAny && !signal?.aborted,
+    );
+  }
+
+  private isAbortError(err: unknown): boolean {
+    if (!err || typeof err !== 'object') return false;
+    const maybe = err as { name?: string; code?: string };
+    return (
+      maybe.name === 'CanceledError' ||
+      maybe.name === 'AbortError' ||
+      maybe.code === 'ERR_CANCELED'
+    );
+  }
+
+  private postGeminiWithRetry(url: string, body: unknown) {
+    return this.withGeminiRetry('Transient Gemini error', () =>
+      this.httpClient.post(url, body),
+    );
+  }
+
+  private isRetryableGeminiError(err: unknown): boolean {
+    if (!err || typeof err !== 'object') return false;
+    const maybeAxios = err as {
+      response?: { status?: number };
+      status?: number;
+      code?: string;
+    };
+    const status = maybeAxios.response?.status ?? maybeAxios.status;
+    if (
+      typeof status === 'number' &&
+      ADVISOR_CONSTANTS.RETRYABLE_HTTP_STATUSES.includes(status)
+    ) {
+      return true;
+    }
+    return (
+      maybeAxios.code === 'ECONNABORTED' ||
+      maybeAxios.code === 'ETIMEDOUT' ||
+      maybeAxios.code === 'ECONNRESET'
+    );
   }
 }

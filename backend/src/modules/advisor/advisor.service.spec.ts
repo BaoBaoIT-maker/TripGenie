@@ -15,6 +15,10 @@ import { CopilotAgentService } from '../itineraries/copilot/copilot-agent.servic
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { PlacesModule } from '../places/places.module';
+import { PlacesService } from '../places/places.service';
+import { WeatherCondition, WeatherSource } from '../weather/weather.constants';
+import { WeatherModule } from '../weather/weather.module';
+import { WeatherService } from '../weather/weather.service';
 import { AdvisorToolsService } from './advisor-tools.service';
 import {
   ADVISOR_CONSTANTS,
@@ -49,8 +53,13 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
       $transaction: jest.Mock;
     };
     let mockKnowledgeService: { searchKnowledge: jest.Mock };
-    let mockKnowledgeRepo: { findAreaIdBySlug: jest.Mock };
+    let mockKnowledgeRepo: {
+      findAreaIdBySlug: jest.Mock;
+      findAreaBySlug: jest.Mock;
+    };
     let mockPlaceRepo: { searchPlaces: jest.Mock; findById: jest.Mock };
+    let mockPlacesService: { searchPlaces: jest.Mock };
+    let mockWeatherService: { getTripWeather: jest.Mock };
     let mockCopilotAgent: { enqueueSessionSummarization: jest.Mock };
     let httpPostSpy: jest.SpyInstance;
 
@@ -92,11 +101,20 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
 
       mockKnowledgeRepo = {
         findAreaIdBySlug: jest.fn(),
+        findAreaBySlug: jest.fn(),
       };
 
       mockPlaceRepo = {
         searchPlaces: jest.fn(),
         findById: jest.fn(),
+      };
+
+      mockPlacesService = {
+        searchPlaces: jest.fn(),
+      };
+
+      mockWeatherService = {
+        getTripWeather: jest.fn(),
       };
 
       mockCopilotAgent = {
@@ -127,6 +145,8 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
             provide: INJECT_TOKENS.PLACE_REPOSITORY,
             useValue: mockPlaceRepo,
           },
+          { provide: PlacesService, useValue: mockPlacesService },
+          { provide: WeatherService, useValue: mockWeatherService },
           {
             provide: CopilotAgentService,
             useValue: mockCopilotAgent,
@@ -503,6 +523,258 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
         advisorService.deleteSession(MOCK_SESSION_ID, undefined),
       ).rejects.toThrow(ForbiddenException);
     });
+
+    it('5c. Tool search_places delegates to PlacesService 3-step search with landmark and openNow', async () => {
+      mockKnowledgeRepo.findAreaIdBySlug.mockResolvedValueOnce(5);
+      mockPlacesService.searchPlaces.mockResolvedValueOnce({
+        items: [
+          {
+            id: 'place-mt-1',
+            name: 'Trà sữa Biển Xanh',
+            description: 'Không gian thoáng mát view biển Mỹ Khê',
+            address: '12 Võ Nguyên Giáp',
+            district: 'Sơn Trà',
+            city: 'Đà Nẵng',
+            latitude: 16.057,
+            longitude: 108.248,
+            distanceMeters: 420,
+            ratingAvg: 4.7,
+            reviewCount: 85,
+            imageCount: 4,
+            priceLevel: 'MEDIUM',
+            phone: null,
+            website: null,
+            openingHours: null,
+            isOpenNow: true,
+            primaryImage: 'https://cdn.example.com/tea.jpg',
+            category: { id: 2, name: 'Cafe', nameVi: 'Cà phê', slug: 'ca-phe', iconUrl: null },
+            area: { id: 5, name: 'Da Nang', nameVi: 'Đà Nẵng', slug: 'da-nang' },
+          },
+        ],
+        meta: { totalItems: 1, page: 1, limit: 5, totalPages: 1 },
+        isFallback: true,
+      });
+
+      const outcome = await advisorTools.executeTool(
+        ADVISOR_TOOL_NAMES.SEARCH_PLACES,
+        {
+          keyword: 'trà sữa mát mẻ',
+          landmark: 'Mỹ Khê',
+          areaSlug: 'da-nang',
+          categorySlug: 'ca-phe',
+          openNow: true,
+          radiusMeters: 3000,
+        },
+      );
+
+      expect(mockPlacesService.searchPlaces).toHaveBeenCalledWith(
+        expect.objectContaining({
+          keyword: 'trà sữa mát mẻ gần Mỹ Khê',
+          areaId: 5,
+          areaSlug: 'da-nang',
+          categorySlugs: ['ca-phe'],
+          openNow: true,
+          radiusMeters: 3000,
+        }),
+      );
+      expect(mockPlaceRepo.searchPlaces).not.toHaveBeenCalled();
+      expect(outcome.toolResponsePayload).toMatchObject({
+        status: 'SUCCESS',
+        isSemanticFallback: true,
+      });
+      expect(outcome.discoveredPlaces[0].id).toBe('place-mt-1');
+    });
+
+    it('5d. Tool get_weather_forecast resolves area coordinates and returns WeatherService forecast', async () => {
+      mockKnowledgeRepo.findAreaBySlug.mockResolvedValueOnce({
+        id: 86,
+        slug: 'da-lat',
+        name: 'Da Lat',
+        nameVi: 'Đà Lạt',
+        bboxMinLat: 11.88,
+        bboxMaxLat: 12.0,
+        bboxMinLng: 108.38,
+        bboxMaxLng: 108.52,
+      });
+      mockWeatherService.getTripWeather.mockResolvedValueOnce({
+        destination: 'Đà Lạt',
+        coordinates: { lat: 11.94, lng: 108.45 },
+        timezone: 'Asia/Ho_Chi_Minh',
+        hasForecastDays: true,
+        days: [
+          {
+            dayNumber: 1,
+            date: '2026-12-10',
+            source: WeatherSource.FORECAST,
+            isForecast: true,
+            condition: WeatherCondition.COLD,
+            labelVi: 'Nhiều mây, dịu mát',
+            tempMinC: 13,
+            tempMaxC: 21,
+            tempAvgC: 17,
+            precipitationProbabilityMax: 15,
+            uvIndexMax: 6,
+            weatherCode: 3,
+          },
+        ],
+        guidance: 'Mang áo khoác ấm vào sáng sớm và tối.',
+      });
+
+      const outcome = await advisorTools.executeTool(
+        ADVISOR_TOOL_NAMES.GET_WEATHER_FORECAST,
+        { areaSlug: 'da-lat', startDate: '2026-12-10', days: 2 },
+      );
+
+      expect(mockWeatherService.getTripWeather).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lat: 11.94,
+          lng: 108.45,
+          destination: 'Đà Lạt',
+          startDate: '2026-12-10',
+          totalDays: 2,
+        }),
+      );
+      expect(outcome.toolResponsePayload).toMatchObject({
+        status: 'SUCCESS',
+        destination: 'Đà Lạt',
+        hasForecastDays: true,
+      });
+    });
+
+    it('5e. Gemini Retry Resilience: retries transient 503 error and succeeds without returning fallback error', async () => {
+      const transientErr = Object.assign(new Error('Service Unavailable'), {
+        response: { status: 503 },
+      });
+      httpPostSpy.mockRejectedValueOnce(transientErr).mockResolvedValueOnce({
+        data: {
+          candidates: [
+            {
+              content: {
+                parts: [{ text: 'Đà Nẵng mùa khô rất đẹp từ tháng 2 đến tháng 8.' }],
+              },
+            },
+          ],
+        },
+      });
+
+      const result = await advisorService.chat(
+        {
+          message: 'Thời tiết Đà Nẵng tháng 3 thế nào?',
+          sessionId: MOCK_SESSION_ID,
+        },
+        MOCK_USER_ID,
+      );
+
+      expect(httpPostSpy).toHaveBeenCalledTimes(2);
+      expect(result.reply).toBe(
+        'Đà Nẵng mùa khô rất đẹp từ tháng 2 đến tháng 8.',
+      );
+    }, 10000);
+
+    it('5f. SSE Streaming: emits session, status, delta chunks, and done events from Readable SSE stream & LRU cache', async () => {
+      const { Readable } = await import('stream');
+      const ssePayload = [
+        `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Xin chào ' }] } }] })}\n\n`,
+        `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Đà Lạt!' }] } }] })}\n\n`,
+        'data: [DONE]\n\n',
+      ];
+      httpPostSpy.mockResolvedValueOnce({
+        data: Readable.from(ssePayload),
+      });
+
+      const events: Array<{ type: string; [key: string]: unknown }> = [];
+      const streamRes = await advisorService.chat(
+        { message: 'Chào Đà Lạt stream', sessionId: MOCK_SESSION_ID },
+        MOCK_USER_ID,
+        'vi',
+        { onEvent: (ev) => events.push(ev as unknown as { type: string; [key: string]: unknown }) },
+      );
+
+      expect(streamRes.reply).toBe('Xin chào Đà Lạt!');
+      expect(events).toEqual([
+        { type: 'session', sessionId: MOCK_SESSION_ID },
+        { type: 'status', step: 'thinking' },
+        { type: 'delta', text: 'Xin chào ' },
+        { type: 'delta', text: 'Đà Lạt!' },
+        {
+          type: 'done',
+          sessionId: MOCK_SESSION_ID,
+          reply: 'Xin chào Đà Lạt!',
+          places: [],
+        },
+      ]);
+
+      // Subsequent identical initial query serves full streamed events from LRU cache with 0 Gemini calls
+      const cachedEvents: Array<{ type: string; [key: string]: unknown }> = [];
+      await advisorService.chat(
+        { message: 'Chào Đà Lạt stream', sessionId: MOCK_SESSION_ID },
+        MOCK_USER_ID,
+        'vi',
+        { onEvent: (ev) => cachedEvents.push(ev as unknown as { type: string; [key: string]: unknown }) },
+      );
+
+      expect(httpPostSpy).toHaveBeenCalledTimes(1);
+      expect(cachedEvents.map((e) => e.type)).toEqual([
+        'session',
+        'delta',
+        'done',
+      ]);
+      expect(cachedEvents[1]).toEqual({
+        type: 'delta',
+        text: 'Xin chào Đà Lạt!',
+      });
+    });
+
+    it('5g. Partial-Buffer Preservation: retains streamed text on mid-stream network failure without emitting duplicate done or caching truncated reply', async () => {
+      const { Readable } = await import('stream');
+      async function* failingStream() {
+        yield `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Đà Lạt tháng 12 se lạnh, ' }] } }] })}\n\n`;
+        throw new Error('ECONNRESET');
+      }
+      httpPostSpy.mockResolvedValueOnce({
+        data: Readable.from(failingStream()),
+      });
+
+      const events: Array<{ type: string; [key: string]: unknown }> = [];
+      const res = await advisorService.chat(
+        { message: 'Hỏi thời tiết Đà Lạt rớt mạng', sessionId: MOCK_SESSION_ID },
+        MOCK_USER_ID,
+        'vi',
+        { onEvent: (ev) => events.push(ev as unknown as { type: string; [key: string]: unknown }) },
+      );
+
+      expect(res.reply).toBe('Đà Lạt tháng 12 se lạnh,');
+      expect(events.map((e) => e.type)).toEqual([
+        'session',
+        'status',
+        'delta',
+        'error',
+      ]);
+      expect(events.some((e) => e.type === 'done')).toBe(false);
+      // Persists partial reply to DB
+      expect(mockPrisma.aiChatMessage.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            sender: 'AGENT',
+            content: 'Đà Lạt tháng 12 se lạnh,',
+          }),
+        }),
+      );
+
+      // Must NOT cache truncated answer in LRU cache -> 2nd call hits Gemini again
+      httpPostSpy.mockResolvedValueOnce({
+        data: Readable.from([
+          `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Đầy đủ.' }] } }] })}\n\n`,
+        ]),
+      });
+      await advisorService.chat(
+        { message: 'Hỏi thời tiết Đà Lạt rớt mạng', sessionId: MOCK_SESSION_ID },
+        MOCK_USER_ID,
+        'vi',
+        { onEvent: () => {} },
+      );
+      expect(httpPostSpy).toHaveBeenCalledTimes(2);
+    });
   });
 
   // =========================================================================
@@ -528,6 +800,7 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
           PrismaModule,
           KnowledgeModule,
           PlacesModule,
+          WeatherModule,
         ],
         providers: [AdvisorToolsService, AdvisorService],
       }).compile();
@@ -559,7 +832,9 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
       }>;
       expect(chunks.length).toBeGreaterThan(0);
       expect(chunks[0].documentTitle).toContain('TripGenie');
-      expect(chunks[0].similarityScore).toBeGreaterThan(0.5);
+      expect(chunks[0].similarityScore).toBeGreaterThanOrEqual(
+        ADVISOR_CONSTANTS.MIN_KNOWLEDGE_SIMILARITY,
+      );
     }, 25000);
 
     it('7. [Integration] query_travel_knowledge resolves areaSlug="da-nang" and retrieves Da Nang handbook chunk', async () => {

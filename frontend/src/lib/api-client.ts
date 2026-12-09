@@ -37,6 +37,7 @@ const resolveApiBaseUrl = (): string => {
 };
 
 export const API_BASE_URL = resolveApiBaseUrl();
+export const AUTH_PROBE_ENDPOINT = '/auth/me';
 
 const AUTH_REFRESH_LOCK_NAME = 'tripgenie:auth_refresh_lock';
 const AUTH_REFRESH_TIMESTAMP_KEY = 'tripgenie:auth_refreshed_at';

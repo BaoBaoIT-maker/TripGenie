@@ -1011,6 +1011,14 @@
     "inputPlaceholder": "Ask about places, local guides, ticket prices...",
     "inputAria": "Ask the travel advisor a question",
     "sendAria": "Send message",
+    "stopAria": "Stop generating",
+    "status": {
+      "thinking": "Thinking...",
+      "query_travel_knowledge": "Checking travel handbooks...",
+      "search_places": "Searching verified places...",
+      "get_place_detail": "Loading place details...",
+      "get_weather_forecast": "Checking weather forecast..."
+    },
     "connectionNotice": "Connection notice",
     "suggestedPlacesHeading": "Recommended places from our database ({count})",
     "fallbackError": "AI Advisor is temporarily busy. Please try again in a moment.",

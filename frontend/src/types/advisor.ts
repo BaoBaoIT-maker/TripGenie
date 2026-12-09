@@ -37,7 +37,32 @@ export interface AdvisorMessageItem {
   places?: AdvisorPlaceSummary[];
   createdAt: string;
   isError?: boolean;
+  isStreaming?: boolean;
 }
+
+export type AdvisorToolKey =
+  | 'query_travel_knowledge'
+  | 'search_places'
+  | 'get_place_detail'
+  | 'get_weather_forecast';
+
+export interface AdvisorStreamStatus {
+  step: 'thinking' | 'tool';
+  toolName?: AdvisorToolKey | string;
+}
+
+export type AdvisorStreamEvent =
+  | { type: 'session'; sessionId: string }
+  | { type: 'status'; step: 'thinking' | 'tool'; toolName?: string }
+  | { type: 'places'; places: AdvisorPlaceSummary[] }
+  | { type: 'delta'; text: string }
+  | {
+      type: 'done';
+      sessionId: string;
+      reply: string;
+      places: AdvisorPlaceSummary[];
+    }
+  | { type: 'error'; message: string };
 
 export interface AdvisorQuickPromptItem {
   id: string;

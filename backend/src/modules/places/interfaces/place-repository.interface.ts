@@ -177,11 +177,12 @@ export interface IPlaceRepository {
   searchSemantic(options: SemanticSearchRepoOptions): Promise<PlaceRow[]>;
 
   /**
-   * Finds places that do not yet have an embedding in place_embeddings.
+   * Finds places that do not yet have an embedding in place_embeddings (or all active places when force=true).
    */
   findPlacesWithoutEmbedding(
     limit: number,
     areaId?: number,
     placeIds?: string[],
+    force?: boolean,
   ): Promise<PlaceForEmbedding[]>;
 }

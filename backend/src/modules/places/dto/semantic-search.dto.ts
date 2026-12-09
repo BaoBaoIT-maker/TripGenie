@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -52,4 +53,9 @@ export class SyncEmbeddingsDto {
   @Min(1)
   @Max(200)
   limit?: number = 50;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  force?: boolean;
 }

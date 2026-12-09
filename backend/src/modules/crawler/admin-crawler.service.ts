@@ -735,6 +735,7 @@ export class AdminCrawlerService implements OnModuleInit, OnModuleDestroy {
     if (this.destroyed || placeIds.length === 0) return;
 
     let translationEnriched = 0;
+    let tagsEnriched = 0;
     let embeddingsSynced = 0;
 
     if (this.placeEnrichmentService) {
@@ -756,6 +757,29 @@ export class AdminCrawlerService implements OnModuleInit, OnModuleDestroy {
             err instanceof Error ? err.message : String(err)
           }`,
         );
+      }
+
+      if (this.destroyed) return;
+
+      if (this.placeEnrichmentService.enrichMissingTags) {
+        try {
+          const tagsRes = await this.placeEnrichmentService.enrichMissingTags({
+            placeIds,
+            limit: placeIds.length,
+            areaId,
+            syncEmbeddings: false,
+          });
+          tagsEnriched = tagsRes.enriched;
+          this.logger.log(
+            `[PostImport:${jobId}] Tags: enriched=${tagsRes.enriched}, failed=${tagsRes.failed}`,
+          );
+        } catch (err) {
+          this.logger.warn(
+            `[PostImport:${jobId}] Tag enrichment skipped/failed: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+        }
       }
     }
 
@@ -791,6 +815,7 @@ export class AdminCrawlerService implements OnModuleInit, OnModuleDestroy {
           action: 'POST_IMPORT_ENRICHED',
           placeCount: placeIds.length,
           translationEnriched,
+          tagsEnriched,
           embeddingsSynced,
         },
         timestamp: new Date().toISOString(),

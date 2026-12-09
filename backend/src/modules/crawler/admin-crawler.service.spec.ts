@@ -32,6 +32,7 @@ describe('AdminCrawlerService', () => {
   };
   let placeEnrichmentService: {
     enrichMissingTranslations: jest.Mock;
+    enrichMissingTags: jest.Mock;
   };
   let placesService: {
     syncEmbeddings: jest.Mock;
@@ -143,6 +144,12 @@ describe('AdminCrawlerService', () => {
 
     placeEnrichmentService = {
       enrichMissingTranslations: jest.fn().mockResolvedValue({
+        processed: 2,
+        enriched: 2,
+        skipped: 0,
+        failed: 0,
+      }),
+      enrichMissingTags: jest.fn().mockResolvedValue({
         processed: 2,
         enriched: 2,
         skipped: 0,
@@ -568,6 +575,15 @@ describe('AdminCrawlerService', () => {
           });
         },
       );
+      placeEnrichmentService.enrichMissingTags.mockImplementation(() => {
+        callOrder.push('tags');
+        return Promise.resolve({
+          processed: 2,
+          enriched: 2,
+          skipped: 0,
+          failed: 0,
+        });
+      });
       placesService.syncEmbeddings.mockImplementation(() => {
         callOrder.push('embed');
         return Promise.resolve({ processed: 2, succeeded: 2, failed: 0 });
@@ -580,10 +596,16 @@ describe('AdminCrawlerService', () => {
 
       await flushAsyncChain();
 
-      expect(callOrder).toEqual(['translate', 'embed']);
+      expect(callOrder).toEqual(['translate', 'tags', 'embed']);
       expect(
         placeEnrichmentService.enrichMissingTranslations,
       ).toHaveBeenCalledWith({
+        placeIds: ['place-uuid-1', 'place-uuid-2'],
+        limit: 2,
+        areaId: 5,
+        syncEmbeddings: false,
+      });
+      expect(placeEnrichmentService.enrichMissingTags).toHaveBeenCalledWith({
         placeIds: ['place-uuid-1', 'place-uuid-2'],
         limit: 2,
         areaId: 5,
@@ -601,6 +623,7 @@ describe('AdminCrawlerService', () => {
             action: 'POST_IMPORT_ENRICHED',
             placeCount: 2,
             translationEnriched: 2,
+            tagsEnriched: 2,
             embeddingsSynced: 2,
           }),
         }),

@@ -1060,6 +1060,39 @@ describe('PlacesService', () => {
       expect(repository.upsertPlaceEmbedding).toHaveBeenCalledTimes(2);
       expect(result).toEqual({ processed: 2, succeeded: 2, failed: 0 });
     });
+
+    it('forwards force=true and placeIds to findPlacesWithoutEmbedding when re-embedding enriched places', async () => {
+      repository.findPlacesWithoutEmbedding.mockResolvedValue([
+        {
+          id: 'p-1',
+          name: 'Trà Sữa 52',
+          address: '52 Phan Châu Trinh, Đà Nẵng',
+          tags: ['trà sữa', 'giá bình dân'],
+          category: { name: 'Cafe', nameVi: 'Cà phê' },
+        } as never,
+      ]);
+
+      const result = await service.syncEmbeddings({
+        placeIds: ['p-1'],
+        limit: 1,
+        areaId: 5,
+        force: true,
+      });
+
+      expect(repository.findPlacesWithoutEmbedding).toHaveBeenCalledWith(
+        1,
+        5,
+        ['p-1'],
+        true,
+      );
+      expect(repository.upsertPlaceEmbedding).toHaveBeenCalledWith(
+        'p-1',
+        expect.stringContaining('trà sữa'),
+        expect.any(Array),
+        'models/gemini-embedding-2',
+      );
+      expect(result).toEqual({ processed: 1, succeeded: 1, failed: 0 });
+    });
   });
 
   describe('getNearbyPlaces', () => {

@@ -66,6 +66,7 @@ describe('PlacesController', () => {
     };
     const mockEnrichmentService: Partial<jest.Mocked<PlaceEnrichmentService>> = {
       enrichMissingTranslations: jest.fn(),
+      enrichMissingTags: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -261,6 +262,19 @@ describe('PlacesController', () => {
       expect(enrichmentService.enrichMissingTranslations).toHaveBeenCalledWith(
         dto,
       );
+      expect(result).toEqual(mockResult);
+    });
+  });
+
+  describe('POST /places/enrich-tags', () => {
+    it('should delegate to placeEnrichmentService.enrichMissingTags', async () => {
+      const mockResult = { processed: 5, enriched: 5, skipped: 0, failed: 0 };
+      enrichmentService.enrichMissingTags.mockResolvedValue(mockResult);
+
+      const dto = { limit: 20, areaId: 5, syncEmbeddings: true };
+      const result = await controller.enrichTags(dto);
+
+      expect(enrichmentService.enrichMissingTags).toHaveBeenCalledWith(dto);
       expect(result).toEqual(mockResult);
     });
   });

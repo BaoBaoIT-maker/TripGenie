@@ -635,7 +635,7 @@ describe('PlacesService', () => {
       expect(result.appliedFilters?.areaId).toBeUndefined();
     });
 
-    it('overrides default dto.radiusMeters with extractedRadiusMeters on nearby queries ("quán cafe quanh đây trong khoảng 20km")', async () => {
+    it('uses extractedRadiusMeters on initial nearby query ("quán cafe quanh đây trong khoảng 20km") when dto.radiusMeters is omitted', async () => {
       repository.searchPlaces.mockResolvedValue({
         items: [mockRawPlaceRow],
         total: 1,
@@ -645,7 +645,6 @@ describe('PlacesService', () => {
         keyword: 'quán cafe quanh đây trong khoảng 20km',
         lat: 16.054,
         lng: 108.202,
-        radiusMeters: 5000,
       });
 
       expect(repository.searchPlaces).toHaveBeenCalledWith(
@@ -658,6 +657,68 @@ describe('PlacesService', () => {
       );
       expect(result.appliedFilters).toEqual({
         radiusMeters: 20000,
+        isNearbyIntent: true,
+      });
+    });
+
+    it('uses extracted 3000m on initial nearby GPS query ("quán cafe quanh đây 3km"), falls back to 5000m when omitted, and respects UI override (10000m)', async () => {
+      repository.searchPlaces.mockResolvedValue({
+        items: [mockRawPlaceRow],
+        total: 1,
+      });
+
+      const initialRes = await service.searchPlaces({
+        keyword: 'quán cafe quanh đây 3km',
+        lat: 16.054,
+        lng: 108.202,
+      });
+      expect(repository.searchPlaces).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          lat: 16.054,
+          lng: 108.202,
+          radiusMeters: 3000,
+          categorySlugs: ['ca-phe'],
+        }),
+      );
+      expect(initialRes.appliedFilters).toEqual({
+        radiusMeters: 3000,
+        isNearbyIntent: true,
+      });
+
+      const overrideRes = await service.searchPlaces({
+        keyword: 'quán cafe quanh đây 3km',
+        lat: 16.054,
+        lng: 108.202,
+        radiusMeters: 10000,
+      });
+      expect(repository.searchPlaces).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          lat: 16.054,
+          lng: 108.202,
+          radiusMeters: 10000,
+          categorySlugs: ['ca-phe'],
+        }),
+      );
+      expect(overrideRes.appliedFilters).toEqual({
+        radiusMeters: 10000,
+        isNearbyIntent: true,
+      });
+
+      const defaultRes = await service.searchPlaces({
+        keyword: 'quán cafe quanh đây',
+        lat: 16.054,
+        lng: 108.202,
+      });
+      expect(repository.searchPlaces).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          lat: 16.054,
+          lng: 108.202,
+          radiusMeters: 5000,
+          categorySlugs: ['ca-phe'],
+        }),
+      );
+      expect(defaultRes.appliedFilters).toEqual({
+        radiusMeters: 5000,
         isNearbyIntent: true,
       });
     });

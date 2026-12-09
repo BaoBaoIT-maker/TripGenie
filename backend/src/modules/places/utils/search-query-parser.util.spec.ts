@@ -554,4 +554,25 @@ describe('search-query-parser.util', () => {
     const marketUnaccented = parseSearchQuery('cho han');
     expect(marketUnaccented.categorySlugs).toEqual(['cho-sieu-thi']);
   });
+
+  it('extracts bare distance tokens only in spatial context and avoids colliding with short brands or counted trees', () => {
+    const nearbyBare = parseSearchQuery('quán cafe quanh đây 3km');
+    expect(nearbyBare.isNearbyIntent).toBe(true);
+    expect(nearbyBare.extractedRadiusMeters).toBe(3000);
+    expect(nearbyBare.categorySlugs).toEqual(['ca-phe']);
+    expect(nearbyBare.cleanedKeyword).toBe('');
+
+    const landmarkBare = parseSearchQuery('cafe gần Cầu Rồng 2km');
+    expect(landmarkBare.landmarkAnchor).toBe('Cầu Rồng');
+    expect(landmarkBare.extractedRadiusMeters).toBe(2000);
+    expect(landmarkBare.categorySlugs).toEqual(['ca-phe']);
+
+    const brand3M = parseSearchQuery('cửa hàng 3M gần đây');
+    expect(brand3M.isNearbyIntent).toBe(true);
+    expect(brand3M.extractedRadiusMeters).toBeUndefined();
+
+    const treeCount = parseSearchQuery('quán 3 cây dừa gần đây');
+    expect(treeCount.isNearbyIntent).toBe(true);
+    expect(treeCount.extractedRadiusMeters).toBeUndefined();
+  });
 });

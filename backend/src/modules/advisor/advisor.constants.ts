@@ -10,10 +10,15 @@ export const ADVISOR_CONSTANTS = {
   SLIDING_WINDOW_SIZE: 8,
   SUMMARIZATION_THRESHOLD: 10,
   MAX_TOOL_TURNS: 3,
+  MAX_RETRIES: 2,
+  RETRY_BASE_DELAY_MS: 1000,
+  RETRYABLE_HTTP_STATUSES: [429, 500, 502, 503, 504] as readonly number[],
   API_TIMEOUT_MS: 60000,
   MAX_MESSAGE_LENGTH: 2000,
   DEFAULT_PLACE_LIMIT: 5,
   MAX_PLACE_LIMIT: 10,
+  DEFAULT_WEATHER_DAYS: 3,
+  MAX_WEATHER_DAYS: 7,
   PLACE_DESCRIPTION_MAX_CHARS: 120,
   DEFAULT_KNOWLEDGE_LIMIT: 3,
   MIN_KNOWLEDGE_SIMILARITY: 0.25,
@@ -39,6 +44,7 @@ export const ADVISOR_TOOL_NAMES = {
   QUERY_TRAVEL_KNOWLEDGE: 'query_travel_knowledge',
   SEARCH_PLACES: 'search_places',
   GET_PLACE_DETAIL: 'get_place_detail',
+  GET_WEATHER_FORECAST: 'get_weather_forecast',
 } as const;
 
 export type AdvisorToolName =
@@ -141,14 +147,15 @@ ${sessionSummary ? `\n[SESSION MEMORY FROM EARLIER TURNS]:\n${sessionSummary}\n`
 
 ### 3. PLATFORM MICRO-CHEAT-SHEET
 Only mention platform pages when the user asks how to use TripGenie or asks for a full itinerary:
-- Auto-generate AI itinerary (GPS map, route & budget optimization): Planner page (/planner).
-- Browse places, interactive map & save collections: Explore page (/explore).
-- Group trips & inviting friends: Open itinerary -> "Group & Briefing" / Companions panel -> send invite or manage members.
+- Auto-generate AI itinerary (GPS map, route & budget optimization): Planner page (/planner). Edit manually or via Genie Copilot on /itineraries/:id.
+- Browse places, natural/spatial search, OSRM routing & save collections: Explore page (/explore) and Saved Collections (/collections).
+- Group trips & inviting friends: Open itinerary (/itineraries/:id) -> Companions & Invites panel -> copy invite link (/trip-invitations/:id) and manage Owner/Editor/Viewer roles & proposals.
 - Discover & clone community trips: Community page (/community).
 
 ### 4. TOOL ROUTING RULES
 - Travel handbooks, ticket prices, bans/regulations, scam warnings, seasonal weather, transit routes, emergency contacts, or TripGenie policies -> call \`${ADVISOR_TOOL_NAMES.QUERY_TRAVEL_KNOWLEDGE}\` (always pass \`areaSlug\` when a city/province is clear).
-- Searching/recommending restaurants, cafes, hotels, or attractions -> call \`${ADVISOR_TOOL_NAMES.SEARCH_PLACES}\`.
+- Searching/recommending restaurants, cafes, hotels, or attractions (supports natural landmarks, vibe keywords, and openNow) -> call \`${ADVISOR_TOOL_NAMES.SEARCH_PLACES}\`.
+- Real-time or upcoming daily weather forecast for a destination -> call \`${ADVISOR_TOOL_NAMES.GET_WEATHER_FORECAST}\` with \`areaSlug\` (and \`startDate\` / \`days\` when mentioned).
 - Deep details of a specific place (daily opening hours, phone, website) -> call \`${ADVISOR_TOOL_NAMES.GET_PLACE_DETAIL}\` with \`placeId\`.
 
 ### 5. CRAG VERIFICATION PROTOCOL (ZERO HALLUCINATION)
@@ -222,6 +229,19 @@ export const ADVISOR_FUNCTION_DECLARATIONS = [
           type: 'NUMBER',
           description: 'Kinh độ GPS nếu tìm xung quanh vị trí.',
         },
+        landmark: {
+          type: 'STRING',
+          description:
+            'Tên mốc địa danh gần đó nếu người dùng hỏi quanh một địa điểm (ví dụ: "Cầu Rồng", "Mỹ Khê", "Chợ Bến Thành").',
+        },
+        radiusMeters: {
+          type: 'INTEGER',
+          description: 'Bán kính tìm kiếm tính bằng mét (ví dụ: 2000 cho 2km, 5000 cho 5km).',
+        },
+        openNow: {
+          type: 'BOOLEAN',
+          description: 'Đặt true nếu người dùng chỉ muốn xem các địa điểm đang mở cửa.',
+        },
         limit: {
           type: 'INTEGER',
           description: `Số lượng kết quả (mặc định: ${ADVISOR_CONSTANTS.DEFAULT_PLACE_LIMIT}, tối đa: ${ADVISOR_CONSTANTS.MAX_PLACE_LIMIT}).`,
@@ -242,6 +262,31 @@ export const ADVISOR_FUNCTION_DECLARATIONS = [
         },
       },
       required: ['placeId'],
+    },
+  },
+  {
+    name: ADVISOR_TOOL_NAMES.GET_WEATHER_FORECAST,
+    description:
+      'Lấy dự báo thời tiết thực tế theo ngày (hoặc trung bình mùa nếu quá xa 16 ngày) kèm khuyến nghị trang phục/lịch trình cho điểm đến.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        areaSlug: {
+          type: 'STRING',
+          description:
+            'Slug tỉnh/thành phố cần xem thời tiết (ví dụ: "da-nang", "da-lat", "phu-quoc", "ha-noi", "ho-chi-minh", "nha-trang").',
+        },
+        startDate: {
+          type: 'STRING',
+          description:
+            'Ngày bắt đầu định dạng YYYY-MM-DD (bỏ trống nếu hỏi thời tiết hôm nay hoặc những ngày tới).',
+        },
+        days: {
+          type: 'INTEGER',
+          description: `Số ngày cần dự báo từ 1 đến ${ADVISOR_CONSTANTS.MAX_WEATHER_DAYS} (mặc định: ${ADVISOR_CONSTANTS.DEFAULT_WEATHER_DAYS}).`,
+        },
+      },
+      required: ['areaSlug'],
     },
   },
 ];

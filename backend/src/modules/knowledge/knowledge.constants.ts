@@ -8,6 +8,12 @@ export const KNOWLEDGE_CONSTANTS = {
   DEFAULT_CHUNK_LIMIT: 4,
   DEFAULT_MIN_SIMILARITY: 0.25,
   MIN_CHUNK_CHAR_LENGTH: 50,
+  SHORT_INTRO_MERGE_THRESHOLD: 220,
+  MAX_CHUNK_CHAR_LENGTH: 1800,
+  CHUNK_OVERLAP_CHARS: 200,
+  HYBRID_LEXICAL_BOOST: 0.15,
+  INGEST_BATCH_SIZE: 50,
+  INGEST_FALLBACK_DELAY_MS: 350,
   NATIONWIDE_AREA_SLUG: 'viet-nam',
 } as const;
 
@@ -49,4 +55,16 @@ export interface SearchChunksOptions {
   areaId?: number;
   limit?: number;
   minSimilarity?: number;
+  queryText?: string;
+}
+
+export interface KnowledgeAreaInfo {
+  id: number;
+  slug: string;
+  name: string;
+  nameVi: string | null;
+  bboxMinLat: number | null;
+  bboxMaxLat: number | null;
+  bboxMinLng: number | null;
+  bboxMaxLng: number | null;
 }

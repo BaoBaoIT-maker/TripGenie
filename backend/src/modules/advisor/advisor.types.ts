@@ -5,7 +5,7 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
-import { ADVISOR_CONSTANTS } from './advisor.constants';
+import { ADVISOR_CONSTANTS, AdvisorToolName } from './advisor.constants';
 
 export class AdvisorChatDto {
   @IsString()
@@ -58,4 +58,22 @@ export interface AdvisorMessageHistoryItem {
 export interface ToolExecutionOutcome {
   toolResponsePayload: Record<string, unknown>;
   discoveredPlaces: AdvisorPlaceSummary[];
+}
+
+export type AdvisorStreamEvent =
+  | { type: 'session'; sessionId: string }
+  | { type: 'status'; step: 'thinking' | 'tool'; toolName?: AdvisorToolName }
+  | { type: 'places'; places: AdvisorPlaceSummary[] }
+  | { type: 'delta'; text: string }
+  | {
+      type: 'done';
+      sessionId: string;
+      reply: string;
+      places: AdvisorPlaceSummary[];
+    }
+  | { type: 'error'; message: string };
+
+export interface AdvisorChatStreamOptions {
+  onEvent?: (event: AdvisorStreamEvent) => void;
+  signal?: AbortSignal;
 }

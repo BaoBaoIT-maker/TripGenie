@@ -1,7 +1,7 @@
 ---
 title: "Hành Lang Di Sản Miền Trung: Cẩm Nang Phố Cổ Hội An & Cố Đô Huế"
 source_type: "official_and_curated"
-area_slug: "hue"
+area_slug: "viet-nam"
 category_tags: ["hue", "hoi-an", "heritage", "railway", "cuisine", "temple-etiquette", "local-spots"]
 sources:
   - "https://visithue.vn"

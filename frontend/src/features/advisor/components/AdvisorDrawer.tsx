@@ -7,10 +7,18 @@ import {
   ADVISOR_UI_CONSTANTS,
   AdvisorMessageItem,
   AdvisorQuickPromptItem,
+  AdvisorStreamStatus,
 } from '@/types/advisor';
-import { useI18n } from '@/i18n';
+import { useI18n, type TranslationKey } from '@/i18n';
 import { AdvisorMessageBubble } from './AdvisorMessageBubble';
 import { AiThinkingIndicator } from '@/features/planner/components/itinerary/AiThinkingIndicator';
+
+const TOOL_STATUS_KEYS: Record<string, TranslationKey> = {
+  query_travel_knowledge: 'advisor.status.query_travel_knowledge',
+  search_places: 'advisor.status.search_places',
+  get_place_detail: 'advisor.status.get_place_detail',
+  get_weather_forecast: 'advisor.status.get_weather_forecast',
+};
 
 const QUICK_PROMPT_ITEMS: readonly {
   id: string;
@@ -28,8 +36,10 @@ interface AdvisorDrawerProps {
   onClose: () => void;
   messages: AdvisorMessageItem[];
   isLoading: boolean;
+  streamStatus?: AdvisorStreamStatus | null;
   isRestoring: boolean;
   onSendMessage: (message: string) => void;
+  onStopStreaming?: () => void;
   onNewSession: () => void;
 }
 
@@ -48,8 +58,10 @@ export function AdvisorDrawer({
   onClose,
   messages,
   isLoading,
+  streamStatus,
   isRestoring,
   onSendMessage,
+  onStopStreaming,
   onNewSession,
 }: AdvisorDrawerProps) {
   const { locale, t } = useI18n();
@@ -220,7 +232,21 @@ export function AdvisorDrawer({
                   />
                 ))}
                 {isLoading && (
-                  <AiThinkingIndicator context="advisor" locale={locale} />
+                  streamStatus?.step === 'tool' && streamStatus.toolName ? (
+                    <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground shadow-2xs">
+                      <i
+                        className="fa-solid fa-circle-notch fa-spin text-primary"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {TOOL_STATUS_KEYS[streamStatus.toolName]
+                          ? t(TOOL_STATUS_KEYS[streamStatus.toolName])
+                          : t('advisor.status.thinking')}
+                      </span>
+                    </div>
+                  ) : !messages[messages.length - 1]?.content?.trim() ? (
+                    <AiThinkingIndicator context="advisor" locale={locale} />
+                  ) : null
                 )}
                 <div ref={messagesEndRef} />
               </>
@@ -248,21 +274,26 @@ export function AdvisorDrawer({
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={!inputText.trim() || isLoading}
-                aria-label={t('advisor.sendAria')}
-                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs transition-all motion-reduce:transition-none hover:bg-primary-hover active:scale-95 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {isLoading ? (
-                  <i
-                    className="fa-solid fa-circle-notch fa-spin text-sm"
-                    aria-hidden="true"
-                  />
-                ) : (
+              {isLoading ? (
+                <button
+                  type="button"
+                  onClick={onStopStreaming}
+                  aria-label={t('advisor.stopAria')}
+                  title={t('advisor.stopAria')}
+                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-destructive text-destructive-foreground shadow-xs transition-all motion-reduce:transition-none hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <i className="fa-solid fa-stop text-sm" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!inputText.trim()}
+                  aria-label={t('advisor.sendAria')}
+                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs transition-all motion-reduce:transition-none hover:bg-primary-hover active:scale-95 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   <i className="fa-solid fa-paper-plane text-sm" aria-hidden="true" />
-                )}
-              </button>
+                </button>
+              )}
             </form>
           </footer>
         </Dialog.Popup>

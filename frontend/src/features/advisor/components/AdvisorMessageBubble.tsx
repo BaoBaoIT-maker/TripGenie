@@ -80,9 +80,17 @@ export function AdvisorMessageBubble({
     );
   }
 
+  const places = Array.isArray(message.places) ? message.places : [];
+  const hasTextOrError = Boolean(message.content.trim() || message.isError);
+  const hasPlaces = places.length > 0;
+  if (!hasTextOrError && !hasPlaces) {
+    return null;
+  }
+
   return (
     <div className="flex flex-col space-y-2.5">
       <div className="min-w-0 space-y-2.5">
+        {hasTextOrError && (
         <div
           className={`rounded-2xl rounded-tl-xs border px-4 py-3 text-sm leading-relaxed shadow-2xs ${
             message.isError
@@ -149,14 +157,15 @@ export function AdvisorMessageBubble({
             })}
           </div>
         </div>
+        )}
 
-        {Array.isArray(message.places) && message.places.length > 0 && (
+        {hasPlaces && (
           <div className="space-y-2">
             <p className="px-1 text-xs font-semibold text-muted-foreground">
-              {t('advisor.suggestedPlacesHeading', { count: message.places.length })}
+              {t('advisor.suggestedPlacesHeading', { count: places.length })}
             </p>
             <div className="grid grid-cols-1 gap-2">
-              {message.places.map((place) => (
+              {places.map((place) => (
                 <AdvisorPlaceCard
                   key={place.id}
                   place={place}

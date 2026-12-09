@@ -1,7 +1,7 @@
 ---
 title: "Cẩm Nang Đô Thị TP. Hồ Chí Minh & Văn Hóa Sông Nước Miền Tây"
 source_type: "official_and_curated"
-area_slug: "ho-chi-minh"
+area_slug: "viet-nam"
 category_tags: ["ho-chi-minh", "can-tho", "mekong-delta", "waterbus", "cho-lon", "cu-chi", "cuisine", "south-vietnam"]
 sources:
   - "https://visithcmc.vn"

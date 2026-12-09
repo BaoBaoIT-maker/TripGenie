@@ -13,8 +13,10 @@ export function AdvisorWidget() {
   const {
     messages,
     isLoading,
+    streamStatus,
     isRestoring,
     sendMessage,
+    stopStreaming,
     startNewSession,
   } = useAdvisorChat(isOpen);
 
@@ -37,8 +39,10 @@ export function AdvisorWidget() {
         onClose={handleCloseDrawer}
         messages={messages}
         isLoading={isLoading}
+        streamStatus={streamStatus}
         isRestoring={isRestoring}
         onSendMessage={sendMessage}
+        onStopStreaming={stopStreaming}
         onNewSession={startNewSession}
       />
 

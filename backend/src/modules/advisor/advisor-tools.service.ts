@@ -1,15 +1,22 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { BudgetLevel } from '@prisma/client';
 import { INJECT_TOKENS } from '../../common/constants/inject-tokens';
 import { PlaceSortBy, SortOrder } from '../../common/enums/places.enum';
+import { KnowledgeAreaInfo } from '../knowledge/knowledge.constants';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import type { IKnowledgeRepository } from '../knowledge/knowledge.repository';
+import { PlaceItemDto } from '../places/dto/place-response.dto';
 import { SearchPlacesDto } from '../places/dto/search-places.dto';
 import type {
   IPlaceRepository,
   PlaceDetail,
   PlaceRow,
 } from '../places/interfaces/place-repository.interface';
+import { PlacesService } from '../places/places.service';
+import {
+  resolveItineraryCoordinates,
+  WeatherService,
+} from '../weather/weather.service';
 import {
   ADVISOR_CONSTANTS,
   ADVISOR_TOOL_NAMES,
@@ -26,8 +33,9 @@ export class AdvisorToolsService {
   private readonly logger = new Logger(AdvisorToolsService.name);
   private readonly handlers: Record<AdvisorToolName, ToolHandler>;
 
-  // ponytail: In-memory Map caches immutable travel_areas slug -> id lookups (ceiling: ~63 provinces; upgrade path: Redis cache if areas become dynamically editable at runtime).
+  // ponytail: In-memory Map caches immutable travel_areas slug -> id/bbox lookups (ceiling: ~63 provinces; upgrade path: Redis cache if areas become dynamically editable at runtime).
   private readonly areaSlugCache = new Map<string, number | null>();
+  private readonly areaInfoCache = new Map<string, KnowledgeAreaInfo | null>();
 
   constructor(
     private readonly knowledgeService: KnowledgeService,
@@ -35,6 +43,10 @@ export class AdvisorToolsService {
     private readonly knowledgeRepo: IKnowledgeRepository,
     @Inject(INJECT_TOKENS.PLACE_REPOSITORY)
     private readonly placeRepo: IPlaceRepository,
+    @Optional()
+    private readonly placesService?: PlacesService,
+    @Optional()
+    private readonly weatherService?: WeatherService,
   ) {
     // Strategy/Dispatcher map: Open/Closed Principle (OCP) without switch/if-else chains
     this.handlers = {
@@ -44,6 +56,8 @@ export class AdvisorToolsService {
         this.handleSearchPlaces(args),
       [ADVISOR_TOOL_NAMES.GET_PLACE_DETAIL]: (args) =>
         this.handleGetPlaceDetail(args),
+      [ADVISOR_TOOL_NAMES.GET_WEATHER_FORECAST]: (args) =>
+        this.handleGetWeatherForecast(args),
     };
   }
 
@@ -160,12 +174,13 @@ export class AdvisorToolsService {
   }
 
   /**
-   * Tool 2: Searches structured places in PostgreSQL/PostGIS with token-compact serialization.
+   * Tool 2: Searches places via PlacesService 3-step pipeline (spatial, semantic tags, openNow)
+   * when available, falling back to direct repository search for isolated unit tests.
    */
   private async handleSearchPlaces(
     args: Record<string, unknown>,
   ): Promise<ToolExecutionOutcome> {
-    const keyword =
+    const rawKeyword =
       typeof args.keyword === 'string' ? args.keyword.trim() : undefined;
     const areaSlug =
       typeof args.areaSlug === 'string' ? args.areaSlug.trim() : undefined;
@@ -181,6 +196,14 @@ export class AdvisorToolsService {
       typeof args.minRating === 'number' ? args.minRating : undefined;
     const lat = typeof args.lat === 'number' ? args.lat : undefined;
     const lng = typeof args.lng === 'number' ? args.lng : undefined;
+    const landmark =
+      typeof args.landmark === 'string' ? args.landmark.trim() : undefined;
+    const radiusMeters =
+      typeof args.radiusMeters === 'number' && args.radiusMeters > 0
+        ? Math.round(args.radiusMeters)
+        : undefined;
+    const openNow =
+      typeof args.openNow === 'boolean' ? args.openNow : undefined;
     const requestedLimit =
       typeof args.limit === 'number'
         ? Math.min(
@@ -189,28 +212,99 @@ export class AdvisorToolsService {
           )
         : ADVISOR_CONSTANTS.DEFAULT_PLACE_LIMIT;
 
-    const areaId = await this.resolveAreaId(areaSlug);
-
     const validBudgets = Object.values(BudgetLevel) as string[];
     const budgetLevels =
       budgetLevelRaw && validBudgets.includes(budgetLevelRaw)
         ? [budgetLevelRaw as BudgetLevel]
         : undefined;
 
+    const effectiveKeyword =
+      landmark &&
+      (!rawKeyword ||
+        !rawKeyword.toLowerCase().includes(landmark.toLowerCase()))
+        ? `${rawKeyword ? `${rawKeyword} ` : ''}gần ${landmark}`
+        : rawKeyword;
+
+    const sortBy =
+      lat !== undefined && lng !== undefined
+        ? PlaceSortBy.DISTANCE
+        : PlaceSortBy.RATING;
+
+    if (this.placesService) {
+      const areaId = await this.resolveAreaId(areaSlug);
+      const searchDto: SearchPlacesDto = {
+        keyword: effectiveKeyword,
+        areaId,
+        areaSlug,
+        categorySlugs: categorySlug ? [categorySlug] : undefined,
+        budgetLevels,
+        minRating,
+        lat,
+        lng,
+        radiusMeters,
+        openNow,
+        limit: requestedLimit,
+        page: 1,
+        sortBy,
+        sortOrder: SortOrder.DESC,
+      };
+
+      const res = await this.placesService.searchPlaces(searchDto);
+      const discoveredPlaces = res.items.map((item) =>
+        this.mapPlaceItemToSummary(item),
+      );
+
+      return {
+        toolResponsePayload: {
+          status: discoveredPlaces.length > 0 ? 'SUCCESS' : 'NO_PLACES_FOUND',
+          totalMatched: res.meta.totalItems,
+          isSemanticFallback: Boolean(res.isFallback),
+          places: res.items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            category:
+              item.category?.nameVi ||
+              item.category?.name ||
+              ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+            address: item.address,
+            city: item.area?.nameVi || item.city || '',
+            rating: Number(item.ratingAvg ?? 0),
+            reviewCount: Number(item.reviewCount ?? 0),
+            priceLevel: item.priceLevel || null,
+            ...(item.distanceMeters !== null &&
+            item.distanceMeters !== undefined
+              ? { distanceMeters: item.distanceMeters }
+              : {}),
+            ...(item.isOpenNow !== null && item.isOpenNow !== undefined
+              ? { isOpenNow: item.isOpenNow }
+              : {}),
+            description: item.description
+              ? item.description.slice(
+                  0,
+                  ADVISOR_CONSTANTS.PLACE_DESCRIPTION_MAX_CHARS,
+                )
+              : undefined,
+          })),
+        },
+        discoveredPlaces,
+      };
+    }
+
+    const areaId = await this.resolveAreaId(areaSlug);
+
     const searchDto: SearchPlacesDto = {
-      keyword,
+      keyword: effectiveKeyword,
       areaId,
       categorySlugs: categorySlug ? [categorySlug] : undefined,
       budgetLevels,
       minRating,
       lat,
       lng,
+      radiusMeters,
+      openNow,
       limit: requestedLimit,
       page: 1,
-      sortBy:
-        lat !== undefined && lng !== undefined
-          ? PlaceSortBy.DISTANCE
-          : PlaceSortBy.RATING,
+      sortBy,
       sortOrder: SortOrder.DESC,
     };
 
@@ -244,6 +338,82 @@ export class AdvisorToolsService {
         })),
       },
       discoveredPlaces,
+    };
+  }
+
+  /**
+   * Tool 4: Resolves real-time 16-day forecast or seasonal climate outlook via WeatherService.
+   */
+  private async handleGetWeatherForecast(
+    args: Record<string, unknown>,
+  ): Promise<ToolExecutionOutcome> {
+    if (!this.weatherService) {
+      return {
+        toolResponsePayload: {
+          status: 'UNAVAILABLE',
+          message: 'Dịch vụ dự báo thời tiết hiện chưa khả dụng.',
+        },
+        discoveredPlaces: [],
+      };
+    }
+
+    const areaSlug =
+      typeof args.areaSlug === 'string' ? args.areaSlug.trim() : '';
+    if (!areaSlug) {
+      return {
+        toolResponsePayload: {
+          status: 'INVALID_ARGUMENT',
+          message: 'Thiếu mã khu vực areaSlug để tra cứu thời tiết.',
+        },
+        discoveredPlaces: [],
+      };
+    }
+
+    const rawDays =
+      typeof args.days === 'number'
+        ? args.days
+        : ADVISOR_CONSTANTS.DEFAULT_WEATHER_DAYS;
+    const totalDays = Math.min(
+      Math.max(1, Math.floor(rawDays)),
+      ADVISOR_CONSTANTS.MAX_WEATHER_DAYS,
+    );
+
+    const now = new Date();
+    const fallbackStartDate = now.toISOString().slice(0, 10);
+    const startDate =
+      typeof args.startDate === 'string' && args.startDate.trim()
+        ? args.startDate.trim()
+        : fallbackStartDate;
+
+    const areaInfo = await this.resolveAreaInfo(areaSlug);
+    const coords = resolveItineraryCoordinates({ area: areaInfo });
+
+    const weather = await this.weatherService.getTripWeather({
+      lat: coords?.lat,
+      lng: coords?.lng,
+      destination: areaInfo?.nameVi || areaInfo?.name || areaSlug,
+      startDate,
+      totalDays,
+      now,
+    });
+
+    return {
+      toolResponsePayload: {
+        status: 'SUCCESS',
+        destination: weather.destination,
+        hasForecastDays: weather.hasForecastDays,
+        days: weather.days.map((d) => ({
+          date: d.date,
+          source: d.source,
+          condition: d.labelVi,
+          tempMinC: d.tempMinC,
+          tempMaxC: d.tempMaxC,
+          rainProbability: d.precipitationProbabilityMax,
+          uvIndexMax: d.uvIndexMax,
+        })),
+        guidance: weather.guidance,
+      },
+      discoveredPlaces: [],
     };
   }
 
@@ -314,6 +484,45 @@ export class AdvisorToolsService {
     const resolvedId = await this.knowledgeRepo.findAreaIdBySlug(normalized);
     this.areaSlugCache.set(normalized, resolvedId);
     return resolvedId ?? undefined;
+  }
+
+  private async resolveAreaInfo(
+    areaSlug?: string,
+  ): Promise<KnowledgeAreaInfo | null> {
+    if (!areaSlug) return null;
+    const normalized = areaSlug.toLowerCase();
+
+    if (this.areaInfoCache.has(normalized)) {
+      return this.areaInfoCache.get(normalized) ?? null;
+    }
+
+    const info = this.knowledgeRepo.findAreaBySlug
+      ? await this.knowledgeRepo.findAreaBySlug(normalized)
+      : null;
+    this.areaInfoCache.set(normalized, info);
+    if (info) {
+      this.areaSlugCache.set(normalized, info.id);
+    }
+    return info;
+  }
+
+  private mapPlaceItemToSummary(item: PlaceItemDto): AdvisorPlaceSummary {
+    return {
+      id: item.id,
+      name: item.name,
+      address: item.address,
+      city: item.area?.nameVi || item.city || '',
+      categoryName:
+        item.category?.nameVi ||
+        item.category?.name ||
+        ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+      ratingAvg: Number(item.ratingAvg ?? 0),
+      reviewCount: Number(item.reviewCount ?? 0),
+      priceLevel: item.priceLevel ?? null,
+      primaryImage: item.primaryImage ?? null,
+      latitude: Number(item.latitude ?? 0),
+      longitude: Number(item.longitude ?? 0),
+    };
   }
 
   private mapPlaceRowToSummary(row: PlaceRow): AdvisorPlaceSummary {

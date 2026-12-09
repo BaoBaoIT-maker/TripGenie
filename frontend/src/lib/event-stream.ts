@@ -1,6 +1,5 @@
-import { apiClient } from '@/lib/api-client';
+import { AUTH_PROBE_ENDPOINT, apiClient } from '@/lib/api-client';
 
-const AUTH_PROBE_ENDPOINT = '/auth/me';
 const MAX_CONSECUTIVE_RECONNECTS = 3;
 const BASE_RECONNECT_DELAY_MS = 1_000;
 

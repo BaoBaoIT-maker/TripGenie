@@ -3,6 +3,7 @@
 import { useState, useMemo, memo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { Place } from "@/types/place";
 import { Badge } from "@/components/ui/badge";
 import { RatingStars } from "@/components/common/RatingStars";
@@ -10,8 +11,15 @@ import { cn } from "@/lib/utils";
 import { routingService } from "@/services/routing.service";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { useSavedPlaceIds, useToggleFavorite } from "@/features/collections/hooks/use-collections";
-import { SaveToCollectionModal } from "@/features/collections/components/SaveToCollectionModal";
 import { collectionService, DEFAULT_COLLECTION_TITLE } from "@/services/collection.service";
+
+const SaveToCollectionModal = dynamic(
+  () =>
+    import("@/features/collections/components/SaveToCollectionModal").then(
+      (m) => m.SaveToCollectionModal
+    ),
+  { ssr: false }
+);
 import { toast } from "sonner";
 import { useI18n } from "@/i18n";
 import {
@@ -30,6 +38,7 @@ interface PlaceCardProps {
   isSelected?: boolean;
   currentCollectionId?: string | null;
   collectionName?: string;
+  priority?: boolean;
 }
 
 export const PlaceCard = memo(function PlaceCard({
@@ -41,6 +50,7 @@ export const PlaceCard = memo(function PlaceCard({
   isSelected,
   currentCollectionId,
   collectionName,
+  priority = false,
 }: PlaceCardProps) {
   const { user } = useAuth();
   const { locale, t, messages } = useI18n();
@@ -181,6 +191,7 @@ export const PlaceCard = memo(function PlaceCard({
                 src={place.coverImage}
                 alt={displayName}
                 fill
+                priority={priority}
                 unoptimized={
                   place.coverImage.includes("wikimedia.org") ||
                   place.coverImage.includes("wikipedia.org")
@@ -348,11 +359,13 @@ export const PlaceCard = memo(function PlaceCard({
       </div>
 
       {/* Save to Collection Modal */}
-      <SaveToCollectionModal
-        place={place}
-        isOpen={isSaveModalOpen}
-        onClose={() => setIsSaveModalOpen(false)}
-      />
+      {isSaveModalOpen && (
+        <SaveToCollectionModal
+          place={place}
+          isOpen={isSaveModalOpen}
+          onClose={() => setIsSaveModalOpen(false)}
+        />
+      )}
     </div>
   );
 });

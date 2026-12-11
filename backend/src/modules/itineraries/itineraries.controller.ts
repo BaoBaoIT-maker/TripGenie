@@ -42,7 +42,6 @@ import {
   UpdateTransitModeDto,
   UpdateCoverPhotoDto,
   UpdateTourBriefingDto,
-  UpdatePartySizeDto,
   UpdateItineraryDto,
   AddDestinationDto,
   UpdateDestinationDto,

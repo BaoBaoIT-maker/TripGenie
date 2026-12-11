@@ -7,6 +7,11 @@ export default defineConfig({
     setupFiles: [path.resolve(__dirname, "../test/frontend/setup.ts")],
     globals: true,
     include: ["../test/frontend/**/*.{test,spec}.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.d.ts"],
+    },
   },
   server: {
     fs: {

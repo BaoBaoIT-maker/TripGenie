@@ -13,7 +13,6 @@ import {
   ReportStatus,
   ReportTargetType,
   AuditAction,
-  UserRole,
   NotificationType,
 } from '@prisma/client';
 import axios, { AxiosInstance } from 'axios';

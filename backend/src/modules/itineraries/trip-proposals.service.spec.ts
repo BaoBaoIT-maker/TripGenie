@@ -11,6 +11,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { ItineraryAccessService } from './services/itinerary-access.service';
 import { TripCompanionsRepository } from './trip-companions.repository';
 import { CopilotToolsService } from './copilot/copilot-tools.service';
+import { ItineraryEventsService } from './events/itinerary-events.service';
 import { ItineraryPlannerService } from './services/itinerary-planner.service';
 
 describe('TripProposalsService', () => {
@@ -60,6 +61,7 @@ describe('TripProposalsService', () => {
     addActivityInTx: jest.Mock;
   };
   let plannerMock: { getById: jest.Mock };
+  let eventsMock: { emit: jest.Mock };
   let service: TripProposalsService;
 
   beforeEach(() => {
@@ -119,12 +121,17 @@ describe('TripProposalsService', () => {
         .mockResolvedValue({ id: ITINERARY_ID, destinations: [] }),
     };
 
+    eventsMock = {
+      emit: jest.fn(),
+    };
+
     service = new TripProposalsService(
       prismaMock as PrismaService,
       accessMock as unknown as ItineraryAccessService,
       repoMock as unknown as TripCompanionsRepository,
       copilotToolsMock as unknown as CopilotToolsService,
       plannerMock as unknown as ItineraryPlannerService,
+      eventsMock as unknown as ItineraryEventsService,
     );
   });
 

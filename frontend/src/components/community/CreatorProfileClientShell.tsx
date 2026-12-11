@@ -71,13 +71,14 @@ export function CreatorProfileClientShell({
   > | null>(null);
 
   const profile = liveProfile || initialProfile;
+  const profileUser = profile?.user;
   const targetUser = useMemo(() => {
-    if (!profile?.user) return null;
+    if (!profileUser) return null;
     return {
-      ...profile.user,
+      ...profileUser,
       ...(overrideUser || {}),
     };
-  }, [profile?.user, overrideUser]);
+  }, [profileUser, overrideUser]);
 
   const stats = profile?.stats;
   const posts = profile?.posts || [];

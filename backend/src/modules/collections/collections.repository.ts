@@ -46,7 +46,7 @@ export class CollectionsRepository implements ICollectionsRepository {
         .map((p) => p.place.images[0]?.imageUrl)
         .filter(Boolean);
 
-      const { places, ...rest } = col;
+      const { places: _places, ...rest } = col;
       return {
         ...rest,
         previewImages,

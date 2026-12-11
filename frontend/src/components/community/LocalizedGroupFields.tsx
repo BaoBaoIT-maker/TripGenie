@@ -69,10 +69,11 @@ export function LocalizedGroupFields({
   labels,
 }: LocalizedGroupFieldsProps) {
   const [activeLocale, setActiveLocale] = useState<Locale>(DEFAULT_LOCALE);
-
-  useEffect(() => {
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
     setActiveLocale(DEFAULT_LOCALE);
-  }, [resetKey]);
+  }
 
   const isDefaultLocale = activeLocale === DEFAULT_LOCALE;
   const activeMeta = LOCALE_METADATA[activeLocale];

@@ -30,7 +30,7 @@ export function useUpdateUserPreferences() {
       queryClient.setQueryData(PREFERENCE_KEYS.me(), updated);
       toast.success('Đã lưu sở thích du lịch thành công');
     },
-    onError: (err: any) => {
+    onError: (err: Error) => {
       toast.error(err?.message || 'Không thể lưu sở thích. Vui lòng thử lại.');
     },
   });

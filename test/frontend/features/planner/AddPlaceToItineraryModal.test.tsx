@@ -209,14 +209,14 @@ describe("AddPlaceToItineraryModal component", () => {
 
     expect(screen.getByText("Cùng điểm đến")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /thêm vào ngày 1 \(chiều\)/i })
+      screen.getByRole("button", { name: /thêm vào ngày 1 \(buổi chiều\)/i })
     ).toBeEnabled();
 
     // Switch time slot to Sáng
     await user.click(screen.getByRole("button", { name: /buổi sáng/i }));
 
     const submitBtn = screen.getByRole("button", {
-      name: /thêm vào ngày 1 \(sáng\)/i,
+      name: /thêm vào ngày 1 \(buổi sáng\)/i,
     });
     await user.click(submitBtn);
 

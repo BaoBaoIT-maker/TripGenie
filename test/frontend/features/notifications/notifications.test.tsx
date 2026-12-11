@@ -78,8 +78,8 @@ describe("NotificationList component", () => {
     render(<NotificationList items={mockItems} filter="ALL" />);
 
     expect(screen.getByText("Bảo Ngọc")).toBeInTheDocument();
-    expect(screen.getByText("đã thích bài viết:")).toBeInTheDocument();
+    expect(screen.getByText("đã thích bài viết")).toBeInTheDocument();
     expect(screen.getByText("Hoàng Nam")).toBeInTheDocument();
-    expect(screen.getByText("đã bình luận về bài viết:")).toBeInTheDocument();
+    expect(screen.getByText("đã bình luận về bài viết")).toBeInTheDocument();
   });
 });

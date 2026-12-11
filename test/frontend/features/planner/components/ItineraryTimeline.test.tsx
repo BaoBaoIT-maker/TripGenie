@@ -120,7 +120,7 @@ describe("ItineraryTimeline authorization & read-only behavior", () => {
     expect(card).toBeTruthy();
 
     const heading = card.querySelector("h3") as HTMLElement;
-    const editBtn = screen.getAllByRole("button", { name: /Sửa giờ/i })[0];
+    const editBtn = screen.getAllByRole("button", { name: /Chỉnh sửa/i })[0];
     const swapBtn = screen.getAllByRole("button", { name: /Đổi điểm/i })[0];
     const voteBtn = screen.getAllByRole("button", { name: /Mở vote/i })[0];
     const overflowBtn = screen.getByRole("button", { name: /Thêm tùy chọn cho Đại Nội Huế/i });

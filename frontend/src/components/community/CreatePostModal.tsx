@@ -71,13 +71,17 @@ export function CreatePostModal({
   const [uploadedItems, setUploadedItems] = useState<UploadedMediaItem[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevDefaultGroupId, setPrevDefaultGroupId] = useState(defaultGroupId);
+  if (open !== prevOpen || defaultGroupId !== prevDefaultGroupId) {
+    setPrevOpen(open);
+    setPrevDefaultGroupId(defaultGroupId);
     if (open) {
       setSelectedGroupId(
         defaultGroupId || COMMUNITY_UI_CONSTANTS.DEFAULT_GROUP_SLUG
       );
     }
-  }, [open, defaultGroupId]);
+  }
 
   // Memoize tag suggestions so typing in title/caption never triggers regex normalization
   const suggestedTags = useMemo(() => {
@@ -243,7 +247,9 @@ export function CreatePostModal({
       const filesToUpload = initialFiles.slice(0, remainingSlots);
 
       if (filesToUpload.length > 0) {
-        uploadFiles(filesToUpload);
+        queueMicrotask(() => {
+          void uploadFiles(filesToUpload);
+        });
       }
     }
   }, [open, initialFiles, uploadedItems.length, uploadFiles]);

@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { ForbiddenException } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -780,7 +782,13 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
   // =========================================================================
   // PART 2: INTEGRATION TESTS — Real NestJS DI + Live PostgreSQL / pgvector
   // =========================================================================
-  describe('Integration Tests: Live PostgreSQL (pgvector Knowledge + PostGIS Places)', () => {
+  const hasDbConfig = Boolean(
+    process.env.DATABASE_URL ||
+      fs.existsSync(path.resolve(__dirname, '../../../.env')),
+  );
+  const describeIfDb = hasDbConfig ? describe : describe.skip;
+
+  describeIfDb('Integration Tests: Live PostgreSQL (pgvector Knowledge + PostGIS Places)', () => {
     let moduleRef: TestingModule;
     let advisorTools: AdvisorToolsService;
 

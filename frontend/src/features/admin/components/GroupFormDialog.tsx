@@ -52,22 +52,27 @@ export function GroupFormDialog({
     updateMutation.isPending ||
     uploadMediaMutation.isPending;
 
-  useEffect(() => {
-    if (!open) return;
-    if (group) {
-      setNameTranslations(
-        buildInitialLocaleMap(group.name, group.translations),
-      );
-      setSubtitleTranslations(
-        buildInitialLocaleMap(group.subtitle, group.subtitleTranslations),
-      );
-      setCoverUrl(group.coverUrl || group.iconUrl || "");
-    } else {
-      setNameTranslations(buildInitialLocaleMap(""));
-      setSubtitleTranslations(buildInitialLocaleMap(""));
-      setCoverUrl("");
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevGroup, setPrevGroup] = useState(group);
+  if (open !== prevOpen || group !== prevGroup) {
+    setPrevOpen(open);
+    setPrevGroup(group);
+    if (open) {
+      if (group) {
+        setNameTranslations(
+          buildInitialLocaleMap(group.name, group.translations),
+        );
+        setSubtitleTranslations(
+          buildInitialLocaleMap(group.subtitle, group.subtitleTranslations),
+        );
+        setCoverUrl(group.coverUrl || group.iconUrl || "");
+      } else {
+        setNameTranslations(buildInitialLocaleMap(""));
+        setSubtitleTranslations(buildInitialLocaleMap(""));
+        setCoverUrl("");
+      }
     }
-  }, [open, group]);
+  }
 
   const handleClose = useCallback(() => {
     if (!isPending) {

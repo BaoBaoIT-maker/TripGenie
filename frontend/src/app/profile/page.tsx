@@ -66,16 +66,17 @@ function ProfileContent() {
   const tabParam = searchParams.get("tab");
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
 
+  const fullName = user?.fullName;
   const userInitials = useMemo(() => {
-    if (!user?.fullName) return "TG";
-    return user.fullName
+    if (!fullName) return "TG";
+    return fullName
       .split(" ")
       .filter(Boolean)
       .map((w) => w[0])
       .join("")
       .slice(0, 2)
       .toUpperCase();
-  }, [user?.fullName]);
+  }, [fullName]);
 
   const [activeTab, setActiveTab] = useState<"account" | "preferences">(() => {
     return tabParam === "preferences" ? "preferences" : "account";
@@ -99,7 +100,10 @@ function ProfileContent() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedDietary, setSelectedDietary] = useState<string[]>([]);
 
-  const [syncedUserPref, setSyncedUserPref] = useState(userPref);
+  // Start as `undefined` (not `userPref`) so data already present on first render (warm React Query
+  // cache) is still hydrated into the form; seeding with `userPref` would skip the first sync and
+  // let "Save" overwrite stored preferences with empty defaults.
+  const [syncedUserPref, setSyncedUserPref] = useState<typeof userPref>(undefined);
   if (userPref && userPref !== syncedUserPref) {
     setSyncedUserPref(userPref);
     setSelectedBudget(userPref.budgetLevel || "MEDIUM");

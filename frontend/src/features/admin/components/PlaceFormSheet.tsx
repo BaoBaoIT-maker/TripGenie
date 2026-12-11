@@ -50,33 +50,38 @@ export function PlaceFormSheet({
     updateMutation.isPending ||
     uploadMediaMutation.isPending;
 
-  useEffect(() => {
-    if (!open) return;
-    if (place) {
-      setName(place.name);
-      setAddress(place.address);
-      setAreaId(place.areaId ? String(place.areaId) : "");
-      setCategoryId(place.categoryId ? String(place.categoryId) : "");
-      setLatitude(String(place.latitude));
-      setLongitude(String(place.longitude));
-      setDescription(place.description || "");
-      setImageUrl(place.images?.[0]?.imageUrl || "");
-    } else {
-      const defaultArea = travelAreas[0];
-      setName("");
-      setAddress("");
-      setAreaId(defaultArea ? String(defaultArea.id) : "");
-      setCategoryId(categories[0] ? String(categories[0].id) : "");
-      setLatitude(
-        defaultArea?.latitude ? String(defaultArea.latitude) : "16.0544"
-      );
-      setLongitude(
-        defaultArea?.longitude ? String(defaultArea.longitude) : "108.2022"
-      );
-      setDescription("");
-      setImageUrl("");
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevPlace, setPrevPlace] = useState(place);
+  if (open !== prevOpen || place !== prevPlace) {
+    setPrevOpen(open);
+    setPrevPlace(place);
+    if (open) {
+      if (place) {
+        setName(place.name);
+        setAddress(place.address);
+        setAreaId(place.areaId ? String(place.areaId) : "");
+        setCategoryId(place.categoryId ? String(place.categoryId) : "");
+        setLatitude(String(place.latitude));
+        setLongitude(String(place.longitude));
+        setDescription(place.description || "");
+        setImageUrl(place.images?.[0]?.imageUrl || "");
+      } else {
+        const defaultArea = travelAreas[0];
+        setName("");
+        setAddress("");
+        setAreaId(defaultArea ? String(defaultArea.id) : "");
+        setCategoryId(categories[0] ? String(categories[0].id) : "");
+        setLatitude(
+          defaultArea?.latitude ? String(defaultArea.latitude) : "16.0544"
+        );
+        setLongitude(
+          defaultArea?.longitude ? String(defaultArea.longitude) : "108.2022"
+        );
+        setDescription("");
+        setImageUrl("");
+      }
     }
-  }, [open, place, travelAreas, categories]);
+  }
 
   const handleClose = useCallback(() => {
     if (!isPending) {

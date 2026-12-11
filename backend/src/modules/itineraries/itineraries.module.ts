@@ -7,6 +7,8 @@ import { TripCompanionsRepository } from './trip-companions.repository';
 import { TripProposalsService } from './trip-proposals.service';
 import { TripProposalsController } from './trip-proposals.controller';
 import { ItineraryPlannerService } from './services/itinerary-planner.service';
+import { ItineraryLodgingService } from './services/itinerary-lodging.service';
+import { ItineraryManagementService } from './services/itinerary-management.service';
 import { ItineraryAccessService } from './services/itinerary-access.service';
 import { TransitService } from './services/transit.service';
 import { FlightTransitStrategy } from './services/transit/strategies/flight.strategy';
@@ -61,6 +63,8 @@ import { WeatherModule } from '../weather/weather.module';
     TripProposalsService,
     ItineraryEventsService,
     ItineraryAccessService,
+    ItineraryLodgingService,
+    ItineraryManagementService,
     ItineraryPlannerService,
     TransitService,
     GeminiPlannerService,
@@ -74,6 +78,8 @@ import { WeatherModule } from '../weather/weather.module';
     TripProposalsService,
     ItineraryEventsService,
     ItineraryAccessService,
+    ItineraryLodgingService,
+    ItineraryManagementService,
     ItineraryPlannerService,
     TransitService,
     CopilotToolsService,

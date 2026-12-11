@@ -120,6 +120,13 @@ export const envValidationSchema = Joi.object({
   WEATHER_TIMEZONE: Joi.string().optional().default('Asia/Ho_Chi_Minh'),
 
   // Email
+  // Defaults live in MailService constants (single source of truth).
+  EMAIL_PROVIDER: Joi.string().valid('auto', 'brevo', 'smtp').optional(),
+  EMAIL_FROM: Joi.string().optional().allow(''),
+  EMAIL_FROM_NAME: Joi.string().optional().allow(''),
+  EMAIL_TIMEOUT_MS: Joi.number().integer().min(1000).max(30000).optional(),
+  BREVO_API_KEY: Joi.string().optional().allow(''),
+  BREVO_API_URL: Joi.string().uri().optional().allow(''),
   EMAIL_HOST: Joi.string().optional().allow(''),
   EMAIL_PORT: Joi.number().optional(),
   EMAIL_USER: Joi.string().optional().allow(''),

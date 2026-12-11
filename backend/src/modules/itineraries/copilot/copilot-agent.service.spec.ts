@@ -344,4 +344,58 @@ describe('CopilotAgentService member scoping & session isolation', () => {
       service.getChatHistory(ITINERARY_ID, undefined, 'stranger-id'),
     ).rejects.toThrow(ForbiddenException);
   });
+
+  it('retries transient 503/429 Gemini errors with backoff and succeeds without failing chat', async () => {
+    const timeoutSpy = jest
+      .spyOn(global, 'setTimeout')
+      .mockImplementation(((cb: (...args: unknown[]) => void) => {
+        if (typeof cb === 'function') cb();
+        return 0 as unknown as NodeJS.Timeout;
+      }) as typeof setTimeout);
+
+    const postSpy = jest
+      .spyOn((service as any).httpClient, 'post')
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 429 } })
+      .mockResolvedValueOnce({
+        data: {
+          candidates: [
+            {
+              content: {
+                parts: [{ text: 'Mình gợi ý bạn ghé Bà Nà Hills buổi sáng nhé.' }],
+              },
+            },
+          ],
+        },
+      });
+
+    try {
+      const response = await service.chat(
+        ITINERARY_ID,
+        'Sáng mai đi đâu hợp lý?',
+        OWNER_ID,
+      );
+
+      expect(postSpy).toHaveBeenCalledTimes(3);
+      expect(response.reply).toContain('Bà Nà Hills');
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  });
+
+  it('does not retry non-retryable 400 errors and returns graceful fallback message', async () => {
+    const postSpy = jest
+      .spyOn((service as any).httpClient, 'post')
+      .mockRejectedValueOnce({ response: { status: 400 } });
+
+    const response = await service.chat(
+      ITINERARY_ID,
+      'Xin gợi ý quán ăn',
+      OWNER_ID,
+    );
+
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(response.modified).toBe(false);
+    expect(response.reply.length).toBeGreaterThan(0);
+  });
 });

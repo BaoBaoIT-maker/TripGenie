@@ -16,6 +16,7 @@ import {
   GeminiContent,
   GeminiPart,
 } from '../../../common/utils/gemini-contents.util';
+import { withGeminiRetry } from '../../../common/utils/gemini-retry.util';
 import { formatTimeOfDay } from '../../../common/utils/time-of-day.util';
 import { AppLocale, DEFAULT_LOCALE } from '../../../common/i18n/locale.util';
 import { t } from '../../../common/i18n/t.util';
@@ -346,7 +347,7 @@ export class CopilotAgentService {
     let modified = false;
 
     try {
-      const response = await this.httpClient.post(url, {
+      const response = await this.postGeminiWithRetry(url, {
         contents,
         systemInstruction: {
           parts: [{ text: systemInstruction }],
@@ -476,8 +477,10 @@ export class CopilotAgentService {
         // Synthesize natural response from LLM by preserving candidateParts (thoughtSignature)
         // and sending a spec-compliant functionResponse turn
         try {
-          const secondResponse = await this.httpClient.post(url, {
-            contents: [
+          const secondResponse = await this.postGeminiWithRetry(
+            url,
+            {
+              contents: [
               ...contents,
               {
                 role: 'model',
@@ -499,7 +502,9 @@ export class CopilotAgentService {
             generationConfig: {
               temperature: COPILOT_CONSTANTS.SYNTHESIS_TEMPERATURE,
             },
-          });
+          },
+          'Transient Copilot synthesis Gemini error',
+        );
           const secondParts: GeminiPart[] =
             secondResponse.data?.candidates?.[0]?.content?.parts || [];
           agentReply =
@@ -803,13 +808,17 @@ Return ONLY the concise summary with no greeting or preamble.`;
         : `models/${this.modelName}`;
       const url = `${this.baseUrl}/${modelPath}:generateContent?key=${this.apiKey}`;
 
-      const res = await this.httpClient.post(url, {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: COPILOT_CONSTANTS.SUMMARY_TEMPERATURE,
-          maxOutputTokens: COPILOT_CONSTANTS.SUMMARY_MAX_TOKENS,
+      const res = await this.postGeminiWithRetry(
+        url,
+        {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: COPILOT_CONSTANTS.SUMMARY_TEMPERATURE,
+            maxOutputTokens: COPILOT_CONSTANTS.SUMMARY_MAX_TOKENS,
+          },
         },
-      });
+        'Transient Copilot summary Gemini error',
+      );
 
       const summaryParts: GeminiPart[] =
         res.data?.candidates?.[0]?.content?.parts || [];
@@ -852,6 +861,22 @@ Return ONLY the concise summary with no greeting or preamble.`;
       return t(locale, 'copilot.proposals.default');
     }
     return PROPOSAL_TITLE_BUILDERS[toolName](locale, data);
+  }
+
+  private postGeminiWithRetry(
+    url: string,
+    body: unknown,
+    label = 'Transient Copilot Gemini error',
+  ) {
+    return withGeminiRetry(
+      {
+        onRetry: (attempt, delayMs) =>
+          this.logger.warn(
+            `${label} (attempt ${attempt + 1}), retrying in ${delayMs}ms...`,
+          ),
+      },
+      () => this.httpClient.post(url, body),
+    );
   }
 
   private async executeTool(

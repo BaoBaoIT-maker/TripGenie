@@ -15,6 +15,7 @@ import {
   GeminiContent,
   GeminiPart,
 } from '../../common/utils/gemini-contents.util';
+import { withGeminiRetry } from '../../common/utils/gemini-retry.util';
 import { AppLocale, DEFAULT_LOCALE } from '../../common/i18n/locale.util';
 import { CopilotAgentService } from '../itineraries/copilot/copilot-agent.service';
 import { AdvisorToolsService } from './advisor-tools.service';
@@ -662,33 +663,21 @@ export class AdvisorService {
     this.initialQueryCache.set(key, value);
   }
 
-  private async withGeminiRetry<T>(
+  private withGeminiRetry<T>(
     label: string,
     execute: () => Promise<T>,
     canRetryAfterError: () => boolean = () => true,
   ): Promise<T> {
-    let lastError: unknown;
-    for (let attempt = 0; attempt <= ADVISOR_CONSTANTS.MAX_RETRIES; attempt++) {
-      try {
-        return await execute();
-      } catch (err) {
-        lastError = err;
-        const canRetry =
-          attempt < ADVISOR_CONSTANTS.MAX_RETRIES &&
-          canRetryAfterError() &&
-          this.isRetryableGeminiError(err);
-        if (!canRetry) {
-          throw err;
-        }
-        const delayMs =
-          ADVISOR_CONSTANTS.RETRY_BASE_DELAY_MS * Math.pow(2, attempt);
-        this.logger.warn(
-          `${label} (attempt ${attempt + 1}), retrying in ${delayMs}ms...`,
-        );
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
-    }
-    throw lastError;
+    return withGeminiRetry(
+      {
+        canRetryAfterError,
+        onRetry: (attempt, delayMs) =>
+          this.logger.warn(
+            `${label} (attempt ${attempt + 1}), retrying in ${delayMs}ms...`,
+          ),
+      },
+      execute,
+    );
   }
 
   private async streamGeminiWithRetry(
@@ -779,27 +768,6 @@ export class AdvisorService {
   private postGeminiWithRetry(url: string, body: unknown) {
     return this.withGeminiRetry('Transient Gemini error', () =>
       this.httpClient.post(url, body),
-    );
-  }
-
-  private isRetryableGeminiError(err: unknown): boolean {
-    if (!err || typeof err !== 'object') return false;
-    const maybeAxios = err as {
-      response?: { status?: number };
-      status?: number;
-      code?: string;
-    };
-    const status = maybeAxios.response?.status ?? maybeAxios.status;
-    if (
-      typeof status === 'number' &&
-      ADVISOR_CONSTANTS.RETRYABLE_HTTP_STATUSES.includes(status)
-    ) {
-      return true;
-    }
-    return (
-      maybeAxios.code === 'ECONNABORTED' ||
-      maybeAxios.code === 'ETIMEDOUT' ||
-      maybeAxios.code === 'ECONNRESET'
     );
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo, useCallback } from "react";
+import { useEffect, useState, useRef, useMemo, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
@@ -70,10 +70,11 @@ export function CommunityClientShell({
 }: CommunityClientShellProps) {
   const { locale, t } = useI18n();
   const { user } = useAuth();
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  const isMounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const currentUser = isMounted ? user : null;
   const isAdmin = currentUser?.role === "ADMIN";
 

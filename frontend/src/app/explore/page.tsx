@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState, useEffect, useCallback, useMemo, useTransition, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -32,13 +33,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PlaceCard } from "@/components/place/PlaceCard";
-import { ExploreFilterModal } from "@/components/place/ExploreFilterModal";
 import { ExploreCardListSkeleton } from "@/components/place/ExploreListSkeleton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/common/EmptyState";
 import { VietMapLoader } from "@/components/map/VietMapLoader";
-import { PhotoContributeModal } from "@/components/place/PhotoContributeModal";
+
+const ExploreFilterModal = dynamic(
+  () => import("@/components/place/ExploreFilterModal").then((m) => m.ExploreFilterModal),
+  { ssr: false }
+);
+const PhotoContributeModal = dynamic(
+  () => import("@/components/place/PhotoContributeModal").then((m) => m.PhotoContributeModal),
+  { ssr: false }
+);
 import {
   placeService,
   type BackendTravelAreaItem,
@@ -1406,24 +1414,26 @@ function ExploreContent() {
       </div>
 
       {/* Advanced Filter Modal (Centered Compact Dialog) */}
-      <ExploreFilterModal
-        open={isFilterSheetOpen}
-        onOpenChange={setIsFilterSheetOpen}
-        minRating={minRating}
-        selectedBudgetLevel={selectedBudgetLevel}
-        useGpsSearch={useGpsSearch}
-        radiusKm={radiusKm}
-        onApplyFilters={({ minRating: r, budgetLevel: b, radiusKm: rad }) => {
-          setMinRating(r);
-          setSelectedBudgetLevel(b);
-          if (rad !== radiusKm) {
-            setIsRadiusOverridden(true);
-          }
-          setRadiusKm(rad);
-          setPage(1);
-        }}
-        onResetFilters={resetFilters}
-      />
+      {isFilterSheetOpen && (
+        <ExploreFilterModal
+          open={isFilterSheetOpen}
+          onOpenChange={setIsFilterSheetOpen}
+          minRating={minRating}
+          selectedBudgetLevel={selectedBudgetLevel}
+          useGpsSearch={useGpsSearch}
+          radiusKm={radiusKm}
+          onApplyFilters={({ minRating: r, budgetLevel: b, radiusKm: rad }) => {
+            setMinRating(r);
+            setSelectedBudgetLevel(b);
+            if (rad !== radiusKm) {
+              setIsRadiusOverridden(true);
+            }
+            setRadiusKm(rad);
+            setPage(1);
+          }}
+          onResetFilters={resetFilters}
+        />
+      )}
 
       {/* ================= UNIFIED SPLIT-VIEW (AIRBNB STYLE) ================= */}
       <div className="relative lg:flex-1 lg:min-h-0">
@@ -1524,7 +1534,7 @@ function ExploreContent() {
                     </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {places.map((place) => (
+                    {places.map((place, index) => (
                       <div
                         key={place.id}
                         id={`place-card-${place.id}`}
@@ -1534,6 +1544,7 @@ function ExploreContent() {
                       >
                         <PlaceCard
                           place={place}
+                          priority={index < 4}
                           isSelected={selectedPlaceId === place.id}
                           onCardClick={(e, p) => handlePlaceCardClick(p, e)}
                           onContributePhoto={(p) => setContributePlace(p)}
@@ -1717,13 +1728,15 @@ function ExploreContent() {
         </div>
 
       {/* Photo Contribution Modal with Admin Moderation Notice */}
-      <PhotoContributeModal
-        place={contributePlace}
-        open={Boolean(contributePlace)}
-        onOpenChange={(open) => {
-          if (!open) setContributePlace(null);
-        }}
-      />
+      {Boolean(contributePlace) && (
+        <PhotoContributeModal
+          place={contributePlace}
+          open={Boolean(contributePlace)}
+          onOpenChange={(open) => {
+            if (!open) setContributePlace(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -116,15 +116,30 @@ export function LodgingPickerDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itineraryId, budgetLevel, days.length]);
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevSafeInitialNight, setPrevSafeInitialNight] = useState(safeInitialNight);
+  const [prevClampedTotalNights, setPrevClampedTotalNights] = useState(clampedTotalNights);
+  if (
+    open !== prevOpen ||
+    safeInitialNight !== prevSafeInitialNight ||
+    clampedTotalNights !== prevClampedTotalNights
+  ) {
+    setPrevOpen(open);
+    setPrevSafeInitialNight(safeInitialNight);
+    setPrevClampedTotalNights(clampedTotalNights);
     if (!open) {
       setSearchQuery('');
       setSearchResults([]);
+      setIsSearching(false);
       setActiveGroup('nearest');
-      return;
+    } else {
+      setSelectedNight(safeInitialNight);
+      setTargetMode(clampedTotalNights > 1 ? safeInitialNight : 'all');
     }
-    setSelectedNight(safeInitialNight);
-    setTargetMode(clampedTotalNights > 1 ? safeInitialNight : 'all');
+  }
+
+  useEffect(() => {
+    if (!open) return;
 
     // Prefetch all remaining nights so switching tabs is instantaneous
     for (let n = 1; n <= clampedTotalNights; n++) {
@@ -163,11 +178,19 @@ export function LodgingPickerDialog({
 
   const updateLodgingMutation = useUpdateLodging(itineraryId);
 
+  const canSearch = open && searchQuery.trim().length >= 2;
+  const [prevCanSearch, setPrevCanSearch] = useState(canSearch);
+  if (canSearch !== prevCanSearch) {
+    setPrevCanSearch(canSearch);
+    if (!canSearch) {
+      setSearchResults([]);
+      setIsSearching(false);
+    }
+  }
+
   useEffect(() => {
     const q = searchQuery.trim();
     if (!open || q.length < 2) {
-      setSearchResults([]);
-      setIsSearching(false);
       return;
     }
 

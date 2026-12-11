@@ -35,9 +35,11 @@ export function PostReviewSheet({ target, onClose }: PostReviewSheetProps) {
     rejectPostMutation.isPending ||
     resolveReportMutation.isPending;
 
-  useEffect(() => {
+  const [prevTarget, setPrevTarget] = useState(target);
+  if (target !== prevTarget) {
+    setPrevTarget(target);
     setNote("");
-  }, [target]);
+  }
 
   const handleClose = useCallback(() => {
     if (!isSubmitting) {

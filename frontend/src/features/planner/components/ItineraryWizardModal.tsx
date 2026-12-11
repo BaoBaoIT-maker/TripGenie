@@ -136,7 +136,9 @@ export default function ItineraryWizardModal({
 
   // Pre-fill preferences from Taste Profile if user is logged in
   const { data: userPref } = useUserPreferences({ enabled: isOpen });
-  useEffect(() => {
+  const [prevUserPref, setPrevUserPref] = useState(userPref);
+  if (userPref !== prevUserPref) {
+    setPrevUserPref(userPref);
     if (userPref) {
       if (userPref.budgetLevel) {
         setBudgetLevel(userPref.budgetLevel as BudgetLevel);
@@ -150,14 +152,16 @@ export default function ItineraryWizardModal({
         }
       }
     }
-  }, [userPref]);
+  }
 
   // Update destination if initialDestination changes
-  useEffect(() => {
+  const [prevInitialDestination, setPrevInitialDestination] = useState(initialDestination);
+  if (initialDestination !== prevInitialDestination) {
+    setPrevInitialDestination(initialDestination);
     if (initialDestination) {
       setDestSel({ areaId: null, areaSlug: null, customText: initialDestination, fromProp: true });
     }
-  }, [initialDestination]);
+  }
 
   // Fetch travel areas from CSDL for smart autocomplete and coordinate resolution
   const { data: travelAreas = [], isLoading: isLoadingAreas } = useQuery({

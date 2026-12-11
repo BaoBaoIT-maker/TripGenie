@@ -86,8 +86,8 @@ describe('Itinerary Detail Typography & Anti-Slop Specifications', () => {
       />
     );
 
-    // Day Header (H2)
-    const dayHeading = screen.getByRole('heading', { level: 2, name: /Ngày 1: Cà phê & Ẩm thực ngõ ngách/i });
+    // Day Header (H2) — the theme is no longer part of the heading, only "Ngày N"
+    const dayHeading = screen.getByRole('heading', { level: 2, name: /^Ngày 1$/i });
     expect(dayHeading).toBeInTheDocument();
     expect(dayHeading.className).toContain('font-bold');
     expect(dayHeading.className).not.toContain('font-extrabold');

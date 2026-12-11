@@ -77,7 +77,9 @@ describe('TourBriefingPrintModal Component', () => {
 
     expect(screen.getByText(/Lộ trình tổng hợp:/i)).toBeInTheDocument();
     expect(screen.getByText('Ngày 1')).toBeInTheDocument();
-    expect(screen.getByText('Biển Mỹ Khê')).toBeInTheDocument();
+    expect(screen.getByText('Ngày 3')).toBeInTheDocument();
+    // Quick preview lists each day with its stop count (themes are only shown on the printed sheet)
+    expect(screen.getAllByText(/0 điểm/).length).toBeGreaterThanOrEqual(mockData.days.length);
   });
 
   it('syncs briefing and triggers onTriggerPrint when clicking print CTA', async () => {

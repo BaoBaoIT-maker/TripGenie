@@ -24,9 +24,11 @@ export function UserActionDialog({ target, onClose }: UserActionDialogProps) {
 
   const isPending = banMutation.isPending || promoteMutation.isPending;
 
-  useEffect(() => {
+  const [prevTarget, setPrevTarget] = useState(target);
+  if (target !== prevTarget) {
+    setPrevTarget(target);
     setReason("");
-  }, [target]);
+  }
 
   const handleClose = useCallback(() => {
     if (!isPending) {

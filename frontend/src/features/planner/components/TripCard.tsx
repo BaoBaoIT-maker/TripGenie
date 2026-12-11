@@ -46,7 +46,7 @@ export interface TripCardItem {
   budgetBreakdown?: {
     totalEstimated?: number;
   };
-  days?: Array<{ activities?: any[] }>;
+  days?: Array<{ activities?: unknown[] }>;
   viewerRole?: string | null;
   memberCount?: number;
   members?: Array<{ userId: string; fullName?: string | null; avatarUrl?: string | null; role?: string }>;
@@ -62,7 +62,7 @@ export interface TripCardProps {
   openDropdownId?: string | null;
   setOpenDropdownId?: React.Dispatch<React.SetStateAction<string | null>>;
   onOpenSelectModeWithId?: (id: string) => void;
-  onClone?: (itin: any) => void;
+  onClone?: (itin: ItineraryDetail | CommunityLinkedItinerarySummary | TripCardItem) => void;
 }
 
 export function TripCard({
@@ -106,7 +106,7 @@ export function TripCard({
   const dateText = formatTripDates(item.startDate, item.endDate, locale);
   const weather = getItineraryWeather(destinationName, item.startDate, locale);
   const totalActivities =
-    item.days?.reduce((sum: number, d: { activities?: any[] }) => sum + (d.activities?.length || 0), 0) ||
+    item.days?.reduce((sum: number, d: { activities?: unknown[] }) => sum + (d.activities?.length || 0), 0) ||
     item.totalPlaces ||
     0;
 

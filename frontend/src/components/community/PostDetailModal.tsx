@@ -340,23 +340,32 @@ export function PostDetailModal({
     }
   }, [isContextError, t]);
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (!open) {
-      hasScrolledRef.current = false;
       setReplyTarget(null);
       setDeletingCommentId(null);
       setLightboxIndex(null);
     }
+  }
+
+  useEffect(() => {
+    if (!open) {
+      hasScrolledRef.current = false;
+    }
   }, [open]);
 
+  const postMediaUrls = post.mediaUrls;
+  const itineraryCoverPhoto = post.itinerary?.coverPhoto;
   const mediaList = useMemo(
     () =>
-      post.mediaUrls && post.mediaUrls.length > 0
-        ? post.mediaUrls
-        : post.itinerary?.coverPhoto
-        ? [post.itinerary.coverPhoto]
+      postMediaUrls && postMediaUrls.length > 0
+        ? postMediaUrls
+        : itineraryCoverPhoto
+        ? [itineraryCoverPhoto]
         : [],
-    [post.mediaUrls, post.itinerary?.coverPhoto]
+    [postMediaUrls, itineraryCoverPhoto]
   );
 
   const profileIdentifier = post.author.username || post.author.id;

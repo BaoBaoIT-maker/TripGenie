@@ -59,7 +59,7 @@ const ALL_AREA_SUFFIXES = dedupeLongestFirst(
   Object.values(LOCALE_SEARCH_GRAMMAR).flatMap((g) => g.areaSuffixes),
 );
 
-const DIACRITIC_CHECK_REGEX = /[đ\u0300-\u036f]/i;
+const DIACRITIC_CHECK_REGEX = /[\u0300-\u036fđ]/i;
 
 function dedupeCategoryAliases(
   entries: Array<{ alias: string; rawAlias?: string; slugs: readonly string[] }>,

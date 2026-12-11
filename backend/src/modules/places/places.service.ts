@@ -50,7 +50,7 @@ import {
   TravelAreaItemDto,
   SearchQueryAnalysisDto,
 } from './dto/place-response.dto';
-import { BudgetLevel, PlaceImageStatus, PlaceStatus, Prisma } from '@prisma/client';
+import { BudgetLevel, PlaceImageStatus, PlaceStatus } from '@prisma/client';
 import {
   hasStructuralAddressCue,
   parseVietnamCoordinates,

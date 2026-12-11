@@ -41,13 +41,17 @@ export function StoryViewerModal({
   const toggleLikeMutation = useTogglePostLike();
   const createCommentMutation = useCreatePostComment();
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevInitialIndex, setPrevInitialIndex] = useState(initialIndex);
+  if (open !== prevOpen || initialIndex !== prevInitialIndex) {
+    setPrevOpen(open);
+    setPrevInitialIndex(initialIndex);
     if (open) {
       setCurrentIndex(initialIndex);
       setProgress(0);
       setReplyText("");
     }
-  }, [open, initialIndex]);
+  }
 
   const currentStory = stories[currentIndex] || null;
 

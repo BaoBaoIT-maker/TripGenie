@@ -45,13 +45,17 @@ export function EditProfileModal({
   const updateProfileMutation = useUpdateProfileMutation();
   const uploadMediaMutation = useUploadCommunityMedia();
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevInitialData, setPrevInitialData] = useState(initialData);
+  if (open !== prevOpen || initialData !== prevInitialData) {
+    setPrevOpen(open);
+    setPrevInitialData(initialData);
     if (open) {
       setFullName(initialData.fullName || "");
       setBio(initialData.bio || "");
       setAvatarUrl(initialData.avatarUrl || "");
     }
-  }, [open, initialData]);
+  }
 
   if (!open) return null;
 

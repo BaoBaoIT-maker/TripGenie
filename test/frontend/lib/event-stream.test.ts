@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { apiClientMock } = vi.hoisted(() => ({ apiClientMock: vi.fn() }));
-vi.mock('@/lib/api-client', () => ({ apiClient: apiClientMock }));
+vi.mock('@/lib/api-client', () => ({
+  apiClient: apiClientMock,
+  AUTH_PROBE_ENDPOINT: '/auth/me',
+}));
 
 import { openAuthenticatedEventStream } from '@/lib/event-stream';
 

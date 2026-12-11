@@ -233,7 +233,8 @@ function CopilotRecommendationCard({
     const cacheKey = rec.name.toLowerCase().trim();
     if (resolvedInfo?.imageUrl || PLACE_INFO_CACHE.has(cacheKey)) {
       if (!resolvedInfo && PLACE_INFO_CACHE.has(cacheKey)) {
-        setResolvedInfo(PLACE_INFO_CACHE.get(cacheKey) || null);
+        const cached = PLACE_INFO_CACHE.get(cacheKey) || null;
+        queueMicrotask(() => setResolvedInfo(cached));
       }
       return;
     }
@@ -587,9 +588,16 @@ export default function CopilotDrawer({
   }, [days]);
 
   // Sync prefilledInput if provided (e.g. from PlaceAlternativesModal)
-  useEffect(() => {
+  const [prevPrefilledInput, setPrevPrefilledInput] = useState(prefilledInput);
+  if (prefilledInput !== prevPrefilledInput) {
+    setPrevPrefilledInput(prefilledInput);
     if (prefilledInput) {
       setInputValue(prefilledInput);
+    }
+  }
+
+  useEffect(() => {
+    if (prefilledInput) {
       setTimeout(() => {
         if (textareaRef.current) {
           textareaRef.current.style.height = 'auto';

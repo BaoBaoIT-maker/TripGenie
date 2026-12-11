@@ -4,6 +4,20 @@ import ProfilePage from "@/app/profile/page";
 
 const mockMutateAsync = vi.fn();
 
+// React Query returns a referentially stable `data`; the page syncs state during render
+// (`userPref !== syncedUserPref`), so the mock must not allocate a new object per call.
+const { stablePreferencesResult } = vi.hoisted(() => ({
+  stablePreferencesResult: {
+    data: {
+      budgetLevel: "MEDIUM",
+      travelStyle: ["CULTURE"],
+      preferredCategories: ["am-thuc"],
+      dietaryRestrictions: ["VEGETARIAN"],
+    },
+    isLoading: false,
+  },
+}));
+
 vi.mock("next/navigation", () => ({
   useSearchParams: () => ({
     get: (param: string) => (param === "tab" ? "preferences" : null),
@@ -26,15 +40,7 @@ vi.mock("@/features/auth/hooks/use-auth", () => ({
 }));
 
 vi.mock("@/features/preferences/hooks/use-user-preferences", () => ({
-  useUserPreferences: vi.fn(() => ({
-    data: {
-      budgetLevel: "MEDIUM",
-      travelStyle: ["CULTURE"],
-      preferredCategories: ["am-thuc"],
-      dietaryRestrictions: ["VEGETARIAN"],
-    },
-    isLoading: false,
-  })),
+  useUserPreferences: vi.fn(() => stablePreferencesResult),
   useUpdateUserPreferences: vi.fn(() => ({
     mutateAsync: mockMutateAsync,
     isPending: false,

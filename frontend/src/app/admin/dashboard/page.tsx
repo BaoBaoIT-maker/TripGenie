@@ -343,12 +343,12 @@ export default function AdminDashboardPage() {
                   {categoryChartItems.map((cat) => (
                     <div
                       key={cat.id}
-                      title={cat.nameVi || cat.name}
+                      title={cat.name}
                       className={`truncate ${
                         cat.isPeak ? "text-[#0194F3] font-bold" : ""
                       }`}
                     >
-                      {cat.nameVi || cat.name}
+                      {cat.name}
                     </div>
                   ))}
                 </div>

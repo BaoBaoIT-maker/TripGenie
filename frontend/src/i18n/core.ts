@@ -98,13 +98,12 @@ export function translate(
 
 export interface BilingualEntity {
   name?: string | null;
-  nameVi?: string | null;
   translations?: Record<string, string> | null;
 }
 
 /**
  * Picks the appropriate display name from DB reference entities (Category, TravelArea, TransitHub)
- * using JSONB `translations[locale]` first, then `name` (English) / `nameVi` (Vietnamese) fallback.
+ * using JSONB `translations[locale]` first, then canonical `name` (Vietnamese) fallback.
  * Keep calls at the Presentation layer so cached TanStack Query items update at 0ms on locale switch.
  */
 export function pickLocalizedName(
@@ -116,9 +115,9 @@ export function pickLocalizedName(
   const translated = entity.translations?.[locale]?.trim();
   if (translated) return translated;
   if (locale !== DEFAULT_LOCALE) {
-    return entity.translations?.en?.trim() || entity.name?.trim() || entity.nameVi?.trim() || fallback;
+    return entity.translations?.en?.trim() || entity.name?.trim() || fallback;
   }
-  return entity.nameVi?.trim() || entity.name?.trim() || fallback;
+  return entity.name?.trim() || fallback;
 }
 
 export interface LocalizedPlaceLike {
@@ -196,8 +195,7 @@ export function getActivityCategoryLabel(
 ): string {
   return getPlaceCategoryLabel(
     {
-      categoryName: activity.categoryNameEn ?? undefined,
-      categoryNameVi: activity.categoryName ?? undefined,
+      categoryName: activity.categoryName ?? undefined,
       categoryTranslations: activity.categoryTranslations,
       categoryLabel: fallback || activity.categoryName || undefined,
     },
@@ -208,7 +206,6 @@ export function getActivityCategoryLabel(
 export function getPlaceCategoryLabel(
   place: {
     categoryName?: string;
-    categoryNameVi?: string | null;
     categoryTranslations?: Record<string, string> | null;
     categoryLabel?: string;
   },
@@ -218,7 +215,6 @@ export function getPlaceCategoryLabel(
   return pickLocalizedName(
     {
       name: place.categoryName,
-      nameVi: place.categoryNameVi,
       translations: place.categoryTranslations,
     },
     locale,
@@ -229,7 +225,6 @@ export function getPlaceCategoryLabel(
 export function getPlaceCityLabel(
   place: {
     areaName?: string;
-    areaNameVi?: string | null;
     areaTranslations?: Record<string, string> | null;
     city?: string | null;
   },
@@ -238,7 +233,6 @@ export function getPlaceCityLabel(
   return pickLocalizedName(
     {
       name: place.areaName,
-      nameVi: place.areaNameVi,
       translations: place.areaTranslations,
     },
     locale,
@@ -292,11 +286,9 @@ export function getPlaceDescription(
     address?: string | null;
     city?: string | null;
     categoryName?: string;
-    categoryNameVi?: string | null;
     categoryTranslations?: Record<string, string> | null;
     categoryLabel?: string;
     areaName?: string;
-    areaNameVi?: string | null;
     areaTranslations?: Record<string, string> | null;
     attributes?: { descriptionEn?: string } | null;
   },

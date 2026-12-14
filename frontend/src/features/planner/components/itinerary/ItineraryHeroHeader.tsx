@@ -124,14 +124,13 @@ export function ItineraryHeroHeader({
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              {(data.destination || data.areaName || data.areaNameVi) && (
+              {(data.destination || data.areaName) && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#F0F7FF] text-[#0194F3] text-xs font-bold">
                   <i className="fa-solid fa-location-dot text-[11px]" aria-hidden="true" />
                   <span>
                     {pickLocalizedName(
                       {
                         name: data.areaName,
-                        nameVi: data.areaNameVi,
                         translations: data.areaTranslations,
                       },
                       locale,

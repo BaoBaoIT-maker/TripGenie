@@ -11,7 +11,7 @@ describe('day-clustering', () => {
       latitude: 12.004,
       longitude: 108.438,
       ratingAvg: 4.8,
-      category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+      category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
     },
     {
       id: 'n2',
@@ -19,7 +19,7 @@ describe('day-clustering', () => {
       latitude: 12.012,
       longitude: 108.415,
       ratingAvg: 4.6,
-      category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+      category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
     },
     {
       id: 'n3',
@@ -27,7 +27,7 @@ describe('day-clustering', () => {
       latitude: 12.001,
       longitude: 108.441,
       ratingAvg: 4.5,
-      category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+      category: { slug: 'nha-hang', name: 'Nhà hàng' },
     },
     {
       id: 'n4',
@@ -35,7 +35,7 @@ describe('day-clustering', () => {
       latitude: 12.006,
       longitude: 108.439,
       ratingAvg: 4.4,
-      category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+      category: { slug: 'nha-hang', name: 'Nhà hàng' },
     },
     // South cluster (Tuyền Lâm / Datanla ~11.90, 108.44)
     {
@@ -44,7 +44,7 @@ describe('day-clustering', () => {
       latitude: 11.902,
       longitude: 108.435,
       ratingAvg: 4.8,
-      category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+      category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
     },
     {
       id: 's2',
@@ -52,7 +52,7 @@ describe('day-clustering', () => {
       latitude: 11.901,
       longitude: 108.449,
       ratingAvg: 4.7,
-      category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+      category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
     },
     {
       id: 's3',
@@ -60,7 +60,7 @@ describe('day-clustering', () => {
       latitude: 11.905,
       longitude: 108.442,
       ratingAvg: 4.5,
-      category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+      category: { slug: 'nha-hang', name: 'Nhà hàng' },
     },
     {
       id: 's4',
@@ -68,7 +68,7 @@ describe('day-clustering', () => {
       latitude: 11.899,
       longitude: 108.439,
       ratingAvg: 4.4,
-      category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+      category: { slug: 'nha-hang', name: 'Nhà hàng' },
     },
   ];
 

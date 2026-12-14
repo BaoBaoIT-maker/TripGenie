@@ -63,7 +63,7 @@ async function runAudit() {
         d.title,
         d.source_url,
         d.area_id,
-        a.name_vi AS area_name,
+        a.name AS area_name,
         COUNT(c.id) AS actual_chunks,
         COUNT(c.id) FILTER (WHERE c.embedding IS NOT NULL) AS embedded_chunks,
         COUNT(c.id) FILTER (WHERE c.embedding IS NULL) AS null_embeddings,
@@ -76,7 +76,7 @@ async function runAudit() {
       FROM knowledge_documents d
       LEFT JOIN travel_areas a ON d.area_id = a.id
       LEFT JOIN knowledge_chunks c ON d.id = c.document_id
-      GROUP BY d.id, d.title, d.source_url, d.area_id, a.name_vi
+      GROUP BY d.id, d.title, d.source_url, d.area_id, a.name
       ORDER BY d.source_url ASC;
     `);
 

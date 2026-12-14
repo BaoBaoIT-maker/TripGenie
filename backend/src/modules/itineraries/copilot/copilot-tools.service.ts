@@ -213,8 +213,7 @@ export class CopilotToolsService {
         reviewCount: p.reviewCount ?? 0,
         priceLevel: p.priceLevel ? String(p.priceLevel) : null,
         imageUrl: p.images[0]?.imageUrl ?? null,
-        categoryName: p.category?.nameVi ?? p.category?.name ?? 'Địa điểm',
-        categoryNameEn: p.category?.name ?? null,
+        categoryName: p.category?.name ?? 'Địa điểm',
         categoryTranslations: parseTranslationsMap(
           (p.category as { translations?: unknown } | null)?.translations,
         ),
@@ -238,7 +237,6 @@ export class CopilotToolsService {
         priceLevel?: string | null;
         category?: {
           name?: string | null;
-          nameVi?: string | null;
           slug?: string | null;
         } | null;
       };
@@ -594,14 +592,12 @@ export class CopilotToolsService {
         bboxMinLng: { not: null },
         bboxMaxLng: { not: null },
         OR: [
-          { nameVi: { contains: raw, mode: 'insensitive' } },
           { name: { contains: raw, mode: 'insensitive' } },
           { slug: { contains: norm, mode: 'insensitive' } },
         ],
       },
       select: {
         name: true,
-        nameVi: true,
         bboxMinLat: true,
         bboxMaxLat: true,
         bboxMinLng: true,
@@ -628,7 +624,7 @@ export class CopilotToolsService {
           lng >= tripBbox.minLng &&
           lng <= tripBbox.maxLng;
         if (!insideTrip) return null;
-        return { name: a.nameVi || a.name, rawName: a.name, lat, lng };
+        return { name: a.name, rawName: a.name, lat, lng };
       })
       .filter(
         (item): item is { name: string; rawName: string; lat: number; lng: number } =>
@@ -878,10 +874,7 @@ export class CopilotToolsService {
       .slice(0, limit);
 
     const places = ranked.map(({ place: p, distanceKm }) => {
-      const cat =
-        locale === 'en'
-          ? p.category?.name || p.category?.nameVi || ''
-          : p.category?.nameVi || p.category?.name || '';
+      const cat = p.category?.name || '';
       return {
         id: p.id,
         name: p.name,
@@ -1034,8 +1027,7 @@ export class CopilotToolsService {
           newPlaceId: newPlace.id,
           newPlaceName: newPlace.name,
           newPlaceRating: newPlace.ratingAvg,
-          newPlaceCategory:
-            newPlace.category?.nameVi || newPlace.category?.name,
+          newPlaceCategory: newPlace.category?.name,
           newPlaceAddress: newPlace.address,
           newPlaceCoordinates: {
             latitude: Number(newPlace.latitude),
@@ -1177,7 +1169,7 @@ export class CopilotToolsService {
           newPlaceId: place.id,
           newPlaceName: place.name,
           newPlaceRating: place.ratingAvg,
-          newPlaceCategory: place.category?.nameVi || place.category?.name,
+          newPlaceCategory: place.category?.name,
           newPlaceAddress: place.address,
           newPlaceCoordinates: {
             latitude: Number(place.latitude),
@@ -1484,7 +1476,6 @@ export class CopilotToolsService {
         name: string;
         category?: {
           name: string;
-          nameVi?: string | null;
           slug?: string;
         } | null;
       };
@@ -1520,11 +1511,7 @@ export class CopilotToolsService {
         ? FOOD_CATEGORY_SLUGS.has(a.place.category.slug)
         : false) ||
       /ăn|nhà hàng|ẩm thực|quán|cafe|cà phê|restaurant|food|street/i.test(
-        (
-          a.place.category?.nameVi ||
-          a.place.category?.name ||
-          ''
-        ).toLowerCase(),
+        (a.place.category?.name || '').toLowerCase(),
       );
 
     if (currentPlaceName) {
@@ -1665,9 +1652,6 @@ export class CopilotToolsService {
           { address: { contains: corePhrase, mode: 'insensitive' } },
           { tags: { has: corePhrase.toLowerCase() } },
           { category: { name: { contains: corePhrase, mode: 'insensitive' } } },
-          {
-            category: { nameVi: { contains: corePhrase, mode: 'insensitive' } },
-          },
         ],
       },
       include: { category: true },
@@ -1852,7 +1836,6 @@ export class CopilotToolsService {
         name: string;
         category?: {
           name?: string | null;
-          nameVi?: string | null;
           slug?: string | null;
         } | null;
         priceRange?: unknown;
@@ -1902,7 +1885,6 @@ export class CopilotToolsService {
       name: string;
       category?: {
         name?: string | null;
-        nameVi?: string | null;
         slug?: string | null;
       } | null;
       priceRange?: unknown;

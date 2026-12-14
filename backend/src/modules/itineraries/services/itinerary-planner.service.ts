@@ -154,7 +154,6 @@ export class ItineraryPlannerService {
         where: {
           OR: [
             { name: { contains: dto.destinationCity, mode: 'insensitive' } },
-            { nameVi: { contains: dto.destinationCity, mode: 'insensitive' } },
             {
               slug: {
                 contains: dto.destinationCity
@@ -255,7 +254,7 @@ export class ItineraryPlannerService {
       ratingAvg: true,
       reviewCount: true,
       category: {
-        select: { name: true, nameVi: true, slug: true },
+        select: { name: true, slug: true },
       },
       tags: true,
     } satisfies Prisma.PlaceSelect;
@@ -431,7 +430,7 @@ export class ItineraryPlannerService {
     const toPlannerPlace = (p: (typeof candidatePlaces)[number]) => ({
       id: p.id,
       name: p.name,
-      cat: p.category?.nameVi || p.category?.name || 'Điểm tham quan',
+      cat: p.category?.name || 'Điểm tham quan',
       rating: p.ratingAvg,
       tags: p.tags?.slice(0, 2) || [],
       isDining: isDiningCandidate(p),

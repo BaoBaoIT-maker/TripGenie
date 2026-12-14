@@ -657,8 +657,7 @@ describe('AdminService', () => {
         [
           {
             id: 1,
-            name: 'Food & Drink',
-            nameVi: 'Ẩm thực',
+            name: 'Ẩm thực',
             slug: 'am-thuc',
             _count: { places: 450 },
           },
@@ -691,8 +690,7 @@ describe('AdminService', () => {
       expect(stats.places.byCategory).toEqual([
         {
           id: 1,
-          name: 'Food & Drink',
-          nameVi: 'Ẩm thực',
+          name: 'Ẩm thực',
           slug: 'am-thuc',
           placeCount: 450,
         },

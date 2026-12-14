@@ -36,7 +36,7 @@ const PROPOSAL_INCLUDE = {
       priceRange: true,
       priceLevel: true,
       category: {
-        select: { name: true, nameVi: true, slug: true },
+        select: { name: true, slug: true },
       },
       images: {
         where: { status: 'APPROVED' },
@@ -519,8 +519,7 @@ export class TripProposalsService {
         id: row.place.id,
         name: row.place.name,
         address: row.place.address,
-        categoryName:
-          row.place.category?.nameVi ?? row.place.category?.name ?? null,
+        categoryName: row.place.category?.name ?? null,
         imageUrl: row.place.images[0]?.imageUrl ?? null,
         ratingAvg:
           row.place.ratingAvg != null ? Number(row.place.ratingAvg) : null,

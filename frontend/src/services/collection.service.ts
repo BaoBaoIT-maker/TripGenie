@@ -33,12 +33,10 @@ export interface CollectionPlaceItem {
     priceRange: unknown;
     category: {
       name: string;
-      nameVi: string | null;
       slug: string;
     } | null;
     area?: {
       name: string;
-      nameVi: string | null;
       slug: string;
     } | null;
     images: {

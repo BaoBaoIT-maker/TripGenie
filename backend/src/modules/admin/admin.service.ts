@@ -198,7 +198,6 @@ export class AdminService {
         select: {
           id: true,
           name: true,
-          nameVi: true,
           slug: true,
           _count: {
             select: {
@@ -279,7 +278,6 @@ export class AdminService {
         byCategory: categoriesWithCount.map((c) => ({
           id: c.id,
           name: c.name,
-          nameVi: c.nameVi,
           slug: c.slug,
           placeCount: c._count.places,
         })),

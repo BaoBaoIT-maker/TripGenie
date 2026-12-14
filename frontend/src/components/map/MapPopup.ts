@@ -30,7 +30,6 @@ export function createMapPopupElement(
     getPlaceCategoryLabel(
       {
         categoryName: "categoryName" in place ? (place as { categoryName?: string }).categoryName : undefined,
-        categoryNameVi: "categoryNameVi" in place ? (place as { categoryNameVi?: string | null }).categoryNameVi : undefined,
         categoryLabel: place.categoryLabel || place.category,
       },
       locale

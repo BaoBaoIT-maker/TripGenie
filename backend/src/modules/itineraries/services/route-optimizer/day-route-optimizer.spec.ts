@@ -131,7 +131,7 @@ describe('day-route-optimizer', () => {
         latitude: 16.0629,
         longitude: 108.2195,
         isDining: true,
-        category: { slug: 'bar-pub', nameVi: 'Bar & Cuộc sống đêm' },
+        category: { slug: 'bar-pub', name: 'Bar & Cuộc sống đêm' },
       },
       {
         placeId: 'my-quang',
@@ -143,7 +143,7 @@ describe('day-route-optimizer', () => {
         latitude: 16.0539,
         longitude: 108.2325,
         isDining: true,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng ẩm thực' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng ẩm thực' },
       },
       {
         placeId: 'bun-cha-ca',
@@ -155,7 +155,7 @@ describe('day-route-optimizer', () => {
         latitude: 16.0552,
         longitude: 108.2352,
         isDining: true,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng ẩm thực' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng ẩm thực' },
       },
       {
         placeId: 'bao-tang-cham',
@@ -167,7 +167,7 @@ describe('day-route-optimizer', () => {
         latitude: 16.0604,
         longitude: 108.2235,
         isDining: false,
-        category: { slug: 'di-tich-lich-su', nameVi: 'Di tích lịch sử' },
+        category: { slug: 'di-tich-lich-su', name: 'Di tích lịch sử' },
       },
     ];
 

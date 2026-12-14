@@ -82,14 +82,14 @@ export class CollectionsRepository implements ICollectionsRepository {
                 category: {
                   select: {
                     name: true,
-                    nameVi: true,
+                    translations: true,
                     slug: true,
                   },
                 },
                 area: {
                   select: {
                     name: true,
-                    nameVi: true,
+                    translations: true,
                     slug: true,
                   },
                 },

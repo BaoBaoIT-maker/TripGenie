@@ -494,7 +494,7 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
       reviewCount: 220,
       priceLevel: 'HIGH',
       priceRange: { min: 1_500_000, max: 3_000_000 },
-      category: { slug: 'khach-san', nameVi: 'Khách sạn' },
+      category: { slug: 'khach-san', name: 'Khách sạn' },
       images: [],
     };
 
@@ -560,7 +560,7 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
             priceLevel: 'MEDIUM',
             priceRange: { min: 50000 },
             openingHours: null,
-            category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+            category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
             images: [],
           },
         },
@@ -585,7 +585,7 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
             priceLevel: 'LOW',
             priceRange: { min: 0 },
             openingHours: null,
-            category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+            category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
             images: [],
           },
         },

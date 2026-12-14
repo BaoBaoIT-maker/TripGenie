@@ -16,7 +16,7 @@ describe('lodging-selector', () => {
       ratingAvg: 4.6,
       reviewCount: 150,
       priceLevel: 'MEDIUM',
-      category: { slug: 'khach-san', nameVi: 'Khách sạn' },
+      category: { slug: 'khach-san', name: 'Khách sạn' },
     },
     {
       id: 'hotel-far-luxury',
@@ -26,7 +26,7 @@ describe('lodging-selector', () => {
       ratingAvg: 4.9,
       reviewCount: 300,
       priceLevel: 'LUXURY',
-      category: { slug: 'khach-san', nameVi: 'Khách sạn' },
+      category: { slug: 'khach-san', name: 'Khách sạn' },
     },
     {
       id: 'homestay-near',
@@ -36,7 +36,7 @@ describe('lodging-selector', () => {
       ratingAvg: 4.4,
       reviewCount: 40,
       priceLevel: 'LOW',
-      category: { slug: 'homestay', nameVi: 'Homestay' },
+      category: { slug: 'homestay', name: 'Homestay' },
     },
     {
       id: 'spa-ignored',
@@ -46,7 +46,7 @@ describe('lodging-selector', () => {
       ratingAvg: 5.0,
       reviewCount: 500,
       priceLevel: 'MEDIUM',
-      category: { slug: 'spa', nameVi: 'Spa' },
+      category: { slug: 'spa', name: 'Spa' },
     },
   ];
 

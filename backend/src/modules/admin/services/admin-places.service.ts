@@ -140,10 +140,10 @@ export class AdminPlacesService {
         orderBy: { createdAt: 'desc' },
         include: {
           category: {
-            select: { id: true, name: true, nameVi: true, slug: true },
+            select: { id: true, name: true, slug: true },
           },
           area: {
-            select: { id: true, name: true, nameVi: true, slug: true, type: true },
+            select: { id: true, name: true, slug: true, type: true },
           },
           images: {
             where: { status: PlaceImageStatus.APPROVED },
@@ -503,7 +503,7 @@ export class AdminPlacesService {
               id: true,
               name: true,
               address: true,
-              area: { select: { id: true, name: true, nameVi: true } },
+              area: { select: { id: true, name: true } },
             },
           },
           uploadedBy: {

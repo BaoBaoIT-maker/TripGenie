@@ -62,7 +62,6 @@ export class KnowledgeRepository implements IKnowledgeRepository {
         id: true,
         slug: true,
         name: true,
-        nameVi: true,
         bboxMinLat: true,
         bboxMaxLat: true,
         bboxMinLng: true,

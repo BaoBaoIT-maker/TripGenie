@@ -53,8 +53,7 @@ describe('ItineraryLodgingService', () => {
           priceRange: null,
           priceLevel: 'LOW',
           category: {
-            name: 'Sight',
-            nameVi: 'Tham quan',
+            name: 'Tham quan',
             slug: 'diem-tham-quan',
           },
           images: [],
@@ -78,8 +77,7 @@ describe('ItineraryLodgingService', () => {
           priceRange: null,
           priceLevel: 'LOW',
           category: {
-            name: 'Sight',
-            nameVi: 'Tham quan',
+            name: 'Tham quan',
             slug: 'diem-tham-quan',
           },
           images: [],
@@ -122,7 +120,7 @@ describe('ItineraryLodgingService', () => {
     reviewCount: 300,
     priceLevel: 'MEDIUM',
     priceRange: { min: price },
-    category: { name: 'Hotel', nameVi: 'Khách sạn', slug: 'khach-san' },
+    category: { name: 'Khách sạn', slug: 'khach-san' },
   });
 
   beforeEach(() => {

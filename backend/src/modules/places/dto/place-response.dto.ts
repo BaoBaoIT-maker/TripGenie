@@ -3,7 +3,6 @@ import { BudgetLevel, PlaceImageStatus } from '@prisma/client';
 export class PlaceCategoryDto {
   id: number;
   name: string;
-  nameVi: string | null;
   translations?: Record<string, string> | null;
   slug: string;
   iconUrl: string | null;
@@ -12,7 +11,6 @@ export class PlaceCategoryDto {
 export class PlaceAreaDto {
   id: number;
   name: string;
-  nameVi: string | null;
   translations?: Record<string, string> | null;
   slug: string;
 }
@@ -121,7 +119,7 @@ export class PaginatedPlacesResponseDto {
 export class CategoryItemDto {
   id: number;
   name: string;
-  nameVi: string | null;
+  translations?: Record<string, string> | null;
   slug: string;
   iconUrl: string | null;
   sortOrder: number;
@@ -138,7 +136,6 @@ export class TravelAreaPrimaryHubDto {
 export class TravelAreaItemDto {
   id: number;
   name: string;
-  nameVi: string | null;
   translations?: Record<string, string> | null;
   slug: string;
   type: string;

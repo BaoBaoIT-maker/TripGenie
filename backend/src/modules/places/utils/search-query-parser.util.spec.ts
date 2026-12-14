@@ -150,8 +150,7 @@ describe('search-query-parser.util', () => {
     const areas = [
       {
         id: 10,
-        name: 'Quang Nam Province',
-        nameVi: 'Tỉnh Quảng Nam',
+        name: 'Tỉnh Quảng Nam',
         translations: { en: 'Quang Nam', vi: 'Quảng Nam' },
         slug: 'quang-nam',
         type: 'PROVINCE',
@@ -165,8 +164,7 @@ describe('search-query-parser.util', () => {
       },
       {
         id: 11,
-        name: 'Hoi An',
-        nameVi: 'Hội An',
+        name: 'Hội An',
         translations: { en: 'Hoi An', vi: 'Hội An' },
         slug: 'hoi-an',
         type: 'ZONE',
@@ -198,8 +196,7 @@ describe('search-query-parser.util', () => {
     const categories = [
       {
         id: 1,
-        name: 'Cafe & Dessert',
-        nameVi: 'Cà phê',
+        name: 'Cà phê',
         translations: { en: 'Cafe', vi: 'Cà phê', ja: 'カフェ' },
         slug: 'ca-phe',
         iconUrl: null,
@@ -208,8 +205,7 @@ describe('search-query-parser.util', () => {
       },
       {
         id: 2,
-        name: 'Restaurant',
-        nameVi: 'Nhà hàng',
+        name: 'Nhà hàng',
         translations: { en: 'Restaurant', vi: 'Nhà hàng', ja: 'レストラン' },
         slug: 'nha-hang',
         iconUrl: null,
@@ -221,8 +217,7 @@ describe('search-query-parser.util', () => {
     const areas = [
       {
         id: 5,
-        name: 'Da Nang City',
-        nameVi: 'Thành phố Đà Nẵng',
+        name: 'Thành phố Đà Nẵng',
         translations: { en: 'Da Nang', vi: 'Đà Nẵng', ja: 'ダナン' },
         slug: 'da-nang',
         type: 'CITY',
@@ -236,8 +231,7 @@ describe('search-query-parser.util', () => {
       },
       {
         id: 11,
-        name: 'Hoi An',
-        nameVi: 'Hội An',
+        name: 'Hội An',
         translations: { en: 'Hoi An', vi: 'Hội An', ja: 'ホイアン' },
         slug: 'hoi-an',
         type: 'ZONE',
@@ -312,8 +306,7 @@ describe('search-query-parser.util', () => {
     const hueGazetteer = buildSearchEntityGazetteer([], [
       {
         id: 3,
-        name: 'Hue',
-        nameVi: 'Thừa Thiên Huế',
+        name: 'Thừa Thiên Huế',
         translations: { en: 'Hue', vi: 'Huế' },
         slug: 'hue',
         type: 'PROVINCE',
@@ -348,8 +341,7 @@ describe('search-query-parser.util', () => {
     const daNangGazetteer = buildSearchEntityGazetteer([], [
       {
         id: 5,
-        name: 'Da Nang City',
-        nameVi: 'Thành phố Đà Nẵng',
+        name: 'Thành phố Đà Nẵng',
         translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
         slug: 'da-nang',
         type: 'CITY',
@@ -363,8 +355,7 @@ describe('search-query-parser.util', () => {
       } as unknown as TravelAreaRow,
       {
         id: 10,
-        name: 'Quang Nam Province',
-        nameVi: 'Tỉnh Quảng Nam',
+        name: 'Tỉnh Quảng Nam',
         translations: { en: 'Quang Nam', vi: 'Quảng Nam' },
         slug: 'quang-nam',
         type: 'PROVINCE',
@@ -378,8 +369,7 @@ describe('search-query-parser.util', () => {
       } as unknown as TravelAreaRow,
       {
         id: 11,
-        name: 'Hoi An',
-        nameVi: 'Hội An',
+        name: 'Hội An',
         translations: { en: 'Hoi An', vi: 'Hội An' },
         slug: 'hoi-an',
         type: 'ZONE',
@@ -481,8 +471,7 @@ describe('search-query-parser.util', () => {
     const gazetteer = buildSearchEntityGazetteer([], [
       {
         id: 5,
-        name: 'Da Nang City',
-        nameVi: 'Thành phố Đà Nẵng',
+        name: 'Thành phố Đà Nẵng',
         translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
         slug: 'da-nang',
         type: 'CITY',
@@ -496,8 +485,7 @@ describe('search-query-parser.util', () => {
       } as unknown as TravelAreaRow,
       {
         id: 11,
-        name: 'Hoi An',
-        nameVi: 'Hội An',
+        name: 'Hội An',
         translations: { en: 'Hoi An', vi: 'Hội An' },
         slug: 'hoi-an',
         type: 'ZONE',

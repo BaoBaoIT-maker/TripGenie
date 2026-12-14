@@ -62,7 +62,6 @@ export interface KnowledgeAreaInfo {
   id: number;
   slug: string;
   name: string;
-  nameVi: string | null;
   bboxMinLat: number | null;
   bboxMaxLat: number | null;
   bboxMinLng: number | null;

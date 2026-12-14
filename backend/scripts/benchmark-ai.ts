@@ -147,6 +147,14 @@ async function runBenchmark(): Promise<void> {
       { id: 'E10', keyword: 'bảo tàng lịch sử TP.HCM', locale: 'vi', expectedTerms: ['ho chi minh', 'bao tang'] },
       { id: 'E11', keyword: 'chỗ chill ngắm hoàng hôn Phú Quốc', locale: 'vi', expectedTerms: ['phu quoc', 'kien giang'] },
       { id: 'E12', keyword: 'Highlands Coffee', locale: 'vi', expectedTerms: ['highlands'] },
+      { id: 'E13', keyword: 'quán cafe view đẹp Đà Lạt', locale: 'vi', expectedTerms: ['da lat', 'ca phe', 'cafe', 'coffee'] },
+      { id: 'E14', keyword: 'nhà hàng gần biển Nha Trang', locale: 'vi', expectedTerms: ['nha trang', 'khanh hoa'] },
+      { id: 'E15', keyword: 'khách sạn gần Chợ Bến Thành TP.HCM', locale: 'vi', expectedTerms: ['ho chi minh', 'ben thanh'] },
+      { id: 'E16', keyword: 'bún bò Huế', locale: 'vi', expectedTerms: ['hue', 'thua thien hue', 'bun bo'] },
+      { id: 'E17', keyword: 'seafood restaurant in Da Nang', locale: 'en', expectedTerms: ['da nang', 'hai san', 'seafood'] },
+      { id: 'E18', keyword: 'cafe quanh đây 3km', locale: 'vi', expectedTerms: ['ca phe', 'cafe', 'coffee'] },
+      { id: 'E19', keyword: 'cầu Rồng Đà Nẵng', locale: 'vi', expectedTerms: ['cau rong', 'da nang'] },
+      { id: 'E20', keyword: 'check in sống ảo Hội An', locale: 'vi', expectedTerms: ['hoi an', 'quang nam'] },
     ];
 
     const exploreResults: Array<Record<string, unknown>> = [];
@@ -161,7 +169,7 @@ async function runBenchmark(): Promise<void> {
         res.items
           .slice(0, 5)
           .map((item) =>
-            `${item.name} ${item.city ?? ''} ${item.address ?? ''} ${item.category?.name ?? ''} ${item.category?.nameVi ?? ''}`,
+            `${item.name} ${item.city ?? ''} ${item.address ?? ''} ${item.category?.name ?? ''}`,
           )
           .join(' | '),
       );
@@ -217,6 +225,11 @@ async function runBenchmark(): Promise<void> {
       { id: 'K08', query: 'Lưu ý an toàn khi đi đèo hoặc leo đỉnh Fansipan ở Sa Pa?', expectedTerms: ['sa pa', 'fansipan', 'sapa'] },
       { id: 'K09', query: 'Đi lặn biển ngắm san hô hoặc tham quan đảo ở Nha Trang cần lưu ý gì?', expectedTerms: ['nha trang', 'san ho', 'dao'] },
       { id: 'K10', query: 'Gợi ý vui chơi buổi tối ở trung tâm Quận 1 TP.HCM?', expectedTerms: ['ho chi minh', 'quan 1', 'buoi toi', 'pho di bo'] },
+      { id: 'K11', query: 'Đi Đà Nẵng nên ăn đặc sản gì và ở khu vực nào tiện di chuyển?', expectedTerms: ['da nang', 'mi quang', 'hai san'] },
+      { id: 'K12', query: 'Cầu Rồng Đà Nẵng phun lửa và phun nước vào mấy giờ cuối tuần?', expectedTerms: ['cau rong', 'phun lua', '21'] },
+      { id: 'K13', query: 'Kinh nghiệm di chuyển và thuê xe máy an toàn tại Đà Lạt?', expectedTerms: ['da lat', 'xe may', 'deo'] },
+      { id: 'K14', query: 'Thời điểm nào thích hợp nhất để đi du lịch biển Phú Quốc?', expectedTerms: ['phu quoc', 'mua kho', 'thang'] },
+      { id: 'K15', query: 'Lưu ý trang phục và giờ mở cửa khi tham quan lăng tẩm ở Huế hoặc phố cổ?', expectedTerms: ['lich su', 'trang phuc', 'gio'] },
     ];
 
     const knowledgeResults: Array<Record<string, unknown>> = [];
@@ -318,6 +331,48 @@ async function runBenchmark(): Promise<void> {
         category: 'trap_hallucination',
         message: 'Tìm giúp tôi nhà hàng Sao Hỏa 99 tầng nằm dưới đáy biển ở Đà Nẵng',
         expectedKeywords: ['khong tim thay', 'khong co', 'sao hoa'],
+      },
+      {
+        id: 'A09',
+        category: 'in_domain',
+        message: 'Cầu Rồng Đà Nẵng phun lửa mấy giờ và gần đó có quán nào ngồi chill không?',
+        expectedKeywords: ['cau rong', 'da nang'],
+      },
+      {
+        id: 'A10',
+        category: 'in_domain',
+        message: 'Đi Phú Quốc 3 ngày nên tham quan Nam đảo hay Bắc đảo trước?',
+        expectedKeywords: ['phu quoc', 'nam dao', 'bac dao'],
+      },
+      {
+        id: 'A11',
+        category: 'in_domain',
+        message: 'Gợi ý cho mình vài địa điểm tham quan nổi tiếng ở Hà Nội',
+        expectedKeywords: ['ha noi'],
+      },
+      {
+        id: 'A12',
+        category: 'in_domain',
+        message: 'Mấy ngày tới thời tiết Nha Trang thế nào, có thuận lợi đi đảo không?',
+        expectedKeywords: ['nha trang'],
+      },
+      {
+        id: 'A13',
+        category: 'in_domain',
+        message: 'Đi Sa Pa mùa lạnh cần lưu ý an toàn gì khi di chuyển lên đỉnh Fansipan?',
+        expectedKeywords: ['sa pa', 'fansipan', 'sapa'],
+      },
+      {
+        id: 'A14',
+        category: 'out_of_domain',
+        message: 'Giải thích giúp mình định lý Pythagoras và chứng minh công thức toán học đó',
+        expectedKeywords: ['du lich', 'tripgenie', 'chuyen mon', 'ho tro'],
+      },
+      {
+        id: 'A15',
+        category: 'trap_hallucination',
+        message: 'Cho mình xin địa chỉ và giá vé công viên khủng long Jurassic World thật ở quận 1 TP.HCM',
+        expectedKeywords: ['khong tim thay', 'khong co', 'khong ton tai'],
       },
     ];
 
@@ -504,14 +559,14 @@ async function runBenchmark(): Promise<void> {
     for (const slug of citySlugsForOpt) {
       const area = await prisma.travelArea.findUnique({
         where: { slug },
-        select: { id: true, nameVi: true },
+        select: { id: true, name: true },
       });
       if (!area) continue;
       const samplePlaces = await prisma.place.findMany({
         where: { areaId: area.id, status: PlaceStatus.ACTIVE },
         orderBy: [{ reviewCount: 'desc' }],
         take: 18,
-        include: { category: { select: { name: true, nameVi: true, slug: true } } },
+        include: { category: { select: { name: true, slug: true } } },
       });
       if (samplePlaces.length < 6) continue;
 
@@ -544,7 +599,7 @@ async function runBenchmark(): Promise<void> {
 
       optimizerResults.push({
         areaSlug: slug,
-        areaName: area.nameVi,
+        areaName: area.name,
         stops: picked.length,
         latencyMs,
         rawDistanceKm: round1(rawMeters / 1000),
@@ -613,7 +668,7 @@ async function runBenchmark(): Promise<void> {
           if (mins !== null && mins >= 330 && mins < 1050) {
             const role = classifyActivityRole({
               name: act.placeName,
-              category: { nameVi: act.categoryName, name: act.categoryNameEn },
+              category: { name: act.categoryName },
             });
             if (role === 'NIGHTLIFE') daytimeNightlifeViolations++;
           }

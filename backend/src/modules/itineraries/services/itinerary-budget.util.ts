@@ -159,7 +159,6 @@ export interface ItineraryDetail {
   description: string | null;
   destination: string | null;
   areaName?: string | null;
-  areaNameVi?: string | null;
   areaTranslations?: Record<string, string> | null;
   coverPhoto?: string | null;
   startDate: string | null; // YYYY-MM-DD
@@ -211,7 +210,6 @@ export interface CachedLodgingPlace {
   priceRange: unknown;
   category: {
     name: string | null;
-    nameVi: string | null;
     slug: string | null;
   } | null;
   imageUrl?: string | null;
@@ -222,7 +220,6 @@ export const DETAIL_INCLUDE = {
     select: {
       id: true,
       name: true,
-      nameVi: true,
       translations: true,
       bboxMinLat: true,
       bboxMaxLat: true,
@@ -253,7 +250,6 @@ export const DETAIL_INCLUDE = {
           category: {
             select: {
               name: true,
-              nameVi: true,
               translations: true,
               slug: true,
             },
@@ -286,7 +282,6 @@ export const DETAIL_INCLUDE = {
           category: {
             select: {
               name: true,
-              nameVi: true,
               translations: true,
               slug: true,
             },
@@ -717,9 +712,7 @@ export function projectItineraryDetail(
       address: dest.place.address,
       imageUrl: image?.imageUrl ?? image?.thumbnailUrl ?? null,
       thumbnailUrl: image?.thumbnailUrl ?? null,
-      categoryName:
-        dest.place.category?.nameVi ?? dest.place.category?.name ?? null,
-      categoryNameEn: dest.place.category?.name ?? null,
+      categoryName: dest.place.category?.name ?? null,
       categoryTranslations: parseTranslationsMap(
         (dest.place.category as { translations?: unknown } | null)
           ?.translations,
@@ -955,7 +948,6 @@ export function projectItineraryDetail(
     description: row.description,
     destination: row.destination,
     areaName: row.area?.name ?? null,
-    areaNameVi: row.area?.nameVi ?? null,
     areaTranslations: parseTranslationsMap(row.area?.translations),
     coverPhoto: stored.coverPhoto || stored.coverImage || null,
     startDate: row.startDate?.toISOString().slice(0, 10) ?? null,

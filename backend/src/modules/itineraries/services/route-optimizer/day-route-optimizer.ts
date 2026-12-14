@@ -26,7 +26,6 @@ export interface OptimizableActivity {
   activityRole?: ActivityRole;
   category?: {
     name?: string | null;
-    nameVi?: string | null;
     slug?: string | null;
   } | null;
 }

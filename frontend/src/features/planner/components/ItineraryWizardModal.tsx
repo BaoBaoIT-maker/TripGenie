@@ -188,7 +188,6 @@ export default function ItineraryWizardModal({
       const searchText = removeVietnameseAccents(
         [
           a.name,
-          a.nameVi,
           a.slug,
           ...areaTranslations,
           a.primaryHub?.id,
@@ -201,8 +200,7 @@ export default function ItineraryWizardModal({
       return {
         id: a.id,
         name,
-        nameEn: a.name,
-        nameVi: a.nameVi,
+        rawName: a.name,
         translations: a.translations ?? null,
         slug: a.slug,
         badge,
@@ -232,8 +230,7 @@ export default function ItineraryWizardModal({
         locations.find((loc) => {
           const candidates = [
             loc.name,
-            loc.nameEn,
-            loc.nameVi,
+            loc.rawName,
             loc.slug,
             ...(loc.translations ? Object.values(loc.translations) : []),
           ].filter(Boolean) as string[];
@@ -342,7 +339,11 @@ export default function ItineraryWizardModal({
       const clean = removeVietnameseAccents(rawCity);
       if (!clean) return null;
       const found = locations.find((l) => {
-        const candidates = [l.name, l.nameEn, l.nameVi].filter(Boolean) as string[];
+        const candidates = [
+          l.name,
+          l.rawName,
+          ...(l.translations ? Object.values(l.translations) : []),
+        ].filter(Boolean) as string[];
         return candidates.some((c) => {
           const norm = removeVietnameseAccents(c);
           return norm.includes(clean) || clean.includes(norm);

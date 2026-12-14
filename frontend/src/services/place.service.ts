@@ -15,7 +15,7 @@ import {
 export interface BackendCategoryItem {
   id: number;
   name: string;
-  nameVi: string | null;
+  translations?: Record<string, string> | null;
   slug: string;
   iconUrl: string | null;
   sortOrder: number;
@@ -32,7 +32,6 @@ export interface BackendTravelAreaPrimaryHub {
 export interface BackendTravelAreaItem {
   id: number;
   name: string;
-  nameVi: string | null;
   translations?: Record<string, string> | null;
   slug: string;
   type: string;
@@ -202,7 +201,6 @@ export interface BackendPlaceItem {
   category?: {
     id?: number;
     name?: string;
-    nameVi?: string | null;
     translations?: Record<string, string> | null;
     slug?: string;
     iconUrl?: string | null;
@@ -210,7 +208,6 @@ export interface BackendPlaceItem {
   area?: {
     id?: number;
     name?: string;
-    nameVi?: string | null;
     translations?: Record<string, string> | null;
     slug?: string;
   } | null;
@@ -273,7 +270,7 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
         ? [coverImage]
         : [];
 
-  const city = dto.city || dto.area?.nameVi || dto.area?.name || "";
+  const city = dto.city || dto.area?.name || "";
   const tags: string[] = Array.isArray(dto.tags) ? dto.tags : [];
 
   const matchScore = dto.similarityScore
@@ -297,14 +294,12 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
         : null,
     category: catMapping.category,
     categorySlug: dto.category?.slug || undefined,
-    categoryLabel: dto.category?.nameVi || dto.category?.name || catMapping.label,
+    categoryLabel: dto.category?.name || catMapping.label,
     categoryName: dto.category?.name || undefined,
-    categoryNameVi: dto.category?.nameVi ?? null,
     categoryTranslations: dto.category?.translations ?? null,
     areaId: typeof dto.area?.id === "number" ? dto.area.id : undefined,
     areaSlug: dto.area?.slug || undefined,
     areaName: dto.area?.name || undefined,
-    areaNameVi: dto.area?.nameVi ?? null,
     areaTranslations: dto.area?.translations ?? null,
     address: dto.address || city,
     city,
@@ -468,18 +463,18 @@ export const placeService = {
     } catch (err) {
       console.warn("Failed to fetch categories, using default categories:", err);
       return [
-        { id: 1, name: "Attraction", nameVi: "Điểm tham quan", slug: "diem-tham-quan", iconUrl: "landmark", sortOrder: 1 },
-        { id: 2, name: "Historical", nameVi: "Di tích lịch sử", slug: "di-tich-lich-su", iconUrl: "monument", sortOrder: 2 },
-        { id: 3, name: "Nature & Beach", nameVi: "Thiên nhiên & Biển", slug: "thien-nhien", iconUrl: "mountain-sun", sortOrder: 3 },
-        { id: 4, name: "Restaurant", nameVi: "Nhà hàng ẩm thực", slug: "nha-hang", iconUrl: "utensils", sortOrder: 4 },
-        { id: 5, name: "Cafe & Dessert", nameVi: "Cà phê & Tráng miệng", slug: "ca-phe", iconUrl: "coffee", sortOrder: 5 },
-        { id: 6, name: "Street Food", nameVi: "Ẩm thực đường phố", slug: "an-vat-via-he", iconUrl: "bowl-food", sortOrder: 6 },
-        { id: 7, name: "Entertainment", nameVi: "Vui chơi giải trí", slug: "vui-choi", iconUrl: "ticket", sortOrder: 7 },
-        { id: 8, name: "Shopping & Market", nameVi: "Chợ & Mua sắm", slug: "cho-sieu-thi", iconUrl: "bag-shopping", sortOrder: 8 },
-        { id: 9, name: "Hotel & Resort", nameVi: "Khách sạn & Resort", slug: "khach-san", iconUrl: "hotel", sortOrder: 9 },
-        { id: 10, name: "Homestay", nameVi: "Homestay nghỉ dưỡng", slug: "homestay", iconUrl: "house", sortOrder: 10 },
-        { id: 11, name: "Bar & Nightlife", nameVi: "Bar & Cuộc sống đêm", slug: "bar-pub", iconUrl: "martini-glass", sortOrder: 11 },
-        { id: 12, name: "Spa & Wellness", nameVi: "Spa & Chăm sóc sức khỏe", slug: "spa", iconUrl: "spa", sortOrder: 12 },
+        { id: 1, name: "Điểm tham quan", translations: { vi: "Điểm tham quan", en: "Attraction" }, slug: "diem-tham-quan", iconUrl: "landmark", sortOrder: 1 },
+        { id: 2, name: "Di tích lịch sử", translations: { vi: "Di tích lịch sử", en: "Historical" }, slug: "di-tich-lich-su", iconUrl: "monument", sortOrder: 2 },
+        { id: 3, name: "Thiên nhiên & Biển", translations: { vi: "Thiên nhiên & Biển", en: "Nature & Beach" }, slug: "thien-nhien", iconUrl: "mountain-sun", sortOrder: 3 },
+        { id: 4, name: "Nhà hàng ẩm thực", translations: { vi: "Nhà hàng ẩm thực", en: "Restaurant" }, slug: "nha-hang", iconUrl: "utensils", sortOrder: 4 },
+        { id: 5, name: "Cà phê & Tráng miệng", translations: { vi: "Cà phê & Tráng miệng", en: "Cafe & Dessert" }, slug: "ca-phe", iconUrl: "coffee", sortOrder: 5 },
+        { id: 6, name: "Ẩm thực đường phố", translations: { vi: "Ẩm thực đường phố", en: "Street Food" }, slug: "an-vat-via-he", iconUrl: "bowl-food", sortOrder: 6 },
+        { id: 7, name: "Vui chơi giải trí", translations: { vi: "Vui chơi giải trí", en: "Entertainment" }, slug: "vui-choi", iconUrl: "ticket", sortOrder: 7 },
+        { id: 8, name: "Chợ & Mua sắm", translations: { vi: "Chợ & Mua sắm", en: "Shopping & Market" }, slug: "cho-sieu-thi", iconUrl: "bag-shopping", sortOrder: 8 },
+        { id: 9, name: "Khách sạn & Resort", translations: { vi: "Khách sạn & Resort", en: "Hotel & Resort" }, slug: "khach-san", iconUrl: "hotel", sortOrder: 9 },
+        { id: 10, name: "Homestay nghỉ dưỡng", translations: { vi: "Homestay nghỉ dưỡng", en: "Homestay" }, slug: "homestay", iconUrl: "house", sortOrder: 10 },
+        { id: 11, name: "Bar & Cuộc sống đêm", translations: { vi: "Bar & Cuộc sống đêm", en: "Bar & Nightlife" }, slug: "bar-pub", iconUrl: "martini-glass", sortOrder: 11 },
+        { id: 12, name: "Spa & Chăm sóc sức khỏe", translations: { vi: "Spa & Chăm sóc sức khỏe", en: "Spa & Wellness" }, slug: "spa", iconUrl: "spa", sortOrder: 12 },
       ];
     }
   },
@@ -494,9 +489,9 @@ export const placeService = {
     } catch (err) {
       console.warn("Failed to fetch travel areas from backend, using defaults", err);
       return [
-        { id: 5, name: "Da Nang City", nameVi: "Thành phố Đà Nẵng", slug: "da-nang", type: "CITY", bbox: { minLat: 15.9, maxLat: 16.2, minLng: 107.9, maxLng: 108.4 } },
-        { id: 1, name: "Hanoi City", nameVi: "Thành phố Hà Nội", slug: "ha-noi", type: "CITY", bbox: { minLat: 20.8, maxLat: 21.4, minLng: 105.5, maxLng: 106.1 } },
-        { id: 3, name: "Ho Chi Minh City", nameVi: "TP. Hồ Chí Minh", slug: "ho-chi-minh", type: "CITY", bbox: { minLat: 10.3, maxLat: 11.2, minLng: 106.3, maxLng: 107.1 } },
+        { id: 5, name: "Thành phố Đà Nẵng", translations: { vi: "Thành phố Đà Nẵng", en: "Da Nang City" }, slug: "da-nang", type: "CITY", bbox: { minLat: 15.9, maxLat: 16.2, minLng: 107.9, maxLng: 108.4 } },
+        { id: 1, name: "Thành phố Hà Nội", translations: { vi: "Thành phố Hà Nội", en: "Hanoi City" }, slug: "ha-noi", type: "CITY", bbox: { minLat: 20.8, maxLat: 21.4, minLng: 105.5, maxLng: 106.1 } },
+        { id: 3, name: "TP. Hồ Chí Minh", translations: { vi: "TP. Hồ Chí Minh", en: "Ho Chi Minh City" }, slug: "ho-chi-minh", type: "CITY", bbox: { minLat: 10.3, maxLat: 11.2, minLng: 106.3, maxLng: 107.1 } },
       ];
     }
   },

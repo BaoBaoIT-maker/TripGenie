@@ -35,7 +35,6 @@ export interface TripCardItem {
   title: string;
   destination?: string | null;
   areaName?: string | null;
-  areaNameVi?: string | null;
   areaTranslations?: Record<string, string> | null;
   startDate?: string | null;
   endDate?: string | null;
@@ -96,7 +95,6 @@ export function TripCard({
   const destinationName = pickLocalizedName(
     {
       name: item.areaName,
-      nameVi: item.areaNameVi,
       translations: item.areaTranslations,
     },
     locale,

@@ -45,9 +45,17 @@ enum AuthProvider {
   LOCAL
   GOOGLE
   FACEBOOK
-  GITHUB
 
   @@map("auth_provider_enum")
+}
+
+enum TransitHubType {
+  AIRPORT
+  BUS_TERMINAL
+  TRAIN_STATION
+  FERRY_TERMINAL
+
+  @@map("transit_hub_type_enum")
 }
 
 enum BudgetLevel {
@@ -244,7 +252,6 @@ model User {
   fullName          String    @map("full_name") @db.VarChar(255)
   avatarUrl         String?   @map("avatar_url")
   bio               String?   @db.VarChar(300)
-  phoneNumber       String?   @map("phone_number") @db.VarChar(20)
   role              UserRole  @default(USER)
   isActive          Boolean   @default(true) @map("is_active")
   isVerified        Boolean   @default(false) @map("is_verified")
@@ -316,10 +323,8 @@ model UserPreference {
 }
 
 model TravelArea {
-  crawlJobs    CrawlJob[]
   id           Int                                           @id @default(autoincrement())
   name         String                                        @db.VarChar(100)
-  nameVi       String?                                       @map("name_vi") @db.VarChar(100)
   translations Json?                                         @db.JsonB
   slug         String                                        @unique @db.VarChar(100)
   type         AreaType
@@ -339,19 +344,20 @@ model TravelArea {
   documents   KnowledgeDocument[]
   itineraries Itinerary[]
   transitHubs TransitHub[]
+  crawlJobs   CrawlJob[]
 
   @@map("travel_areas")
 }
 
 model TransitHub {
-  id           String  @id // "SGN", "HAN", "DAD", "BX_MIENDONG", "GA_SAIGON"
-  name         String  @db.VarChar(255)
-  translations Json?   @db.JsonB
-  hubType      String  @map("hub_type") @db.VarChar(50) // "AIRPORT", "BUS_TERMINAL", "TRAIN_STATION", "FERRY_TERMINAL"
+  id           String         @id // "SGN", "HAN", "DAD", "BX_MIENDONG", "GA_SAIGON"
+  name         String         @db.VarChar(255)
+  translations Json?          @db.JsonB
+  hubType      TransitHubType @map("hub_type")
   latitude     Float
   longitude    Float
-  areaId       Int     @map("area_id")
-  isActive     Boolean @default(true) @map("is_active")
+  areaId       Int            @map("area_id")
+  isActive     Boolean        @default(true) @map("is_active")
 
   area TravelArea @relation(fields: [areaId], references: [id], onDelete: Cascade)
 
@@ -363,7 +369,6 @@ model TransitHub {
 model Category {
   id           Int     @id @default(autoincrement())
   name         String  @db.VarChar(100)
-  nameVi       String? @map("name_vi") @db.VarChar(100)
   translations Json?   @db.JsonB
   slug         String  @unique @db.VarChar(100)
   iconUrl      String? @map("icon_url")
@@ -400,7 +405,6 @@ model Place {
   // Spatial point geography(Point, 4326) managed via PostGIS and init.sql triggers
   location       Unsupported("geography(Point, 4326)")?
   status         PlaceStatus                            @default(ACTIVE)
-  mergedInto     String?                                @map("merged_into") @db.Uuid
   deletedAt      DateTime?                              @map("deleted_at") @db.Timestamptz
   createdBy      String?                                @map("created_by") @db.Uuid
   createdAt      DateTime                               @default(now()) @map("created_at") @db.Timestamptz
@@ -409,8 +413,6 @@ model Place {
   category         Category?              @relation(fields: [categoryId], references: [id])
   area             TravelArea?            @relation(fields: [areaId], references: [id])
   creator          User?                  @relation("UserCreatedPlaces", fields: [createdBy], references: [id], onDelete: SetNull)
-  mergedTarget     Place?                 @relation("PlaceMerged", fields: [mergedInto], references: [id], onDelete: SetNull)
-  mergedSources    Place[]                @relation("PlaceMerged")
   images           PlaceImage[]
   embedding        PlaceEmbedding?
   sources          PlaceSource[]
@@ -422,7 +424,6 @@ model Place {
   crawlJobs        CrawlJob[]
   crawlCandidates  CrawlCandidate[]
 
-  @@index([areaId])
   @@index([categoryId])
   @@index([status])
   @@index([areaId, status, deletedAt, ratingAvg(sort: Desc)])
@@ -450,7 +451,6 @@ model PlaceImage {
   uploadedBy User? @relation("UserContributedPlaceImages", fields: [uploadedById], references: [id], onDelete: SetNull)
   reviewedBy User? @relation("AdminReviewedPlaceImages", fields: [reviewedById], references: [id], onDelete: SetNull)
 
-  @@index([placeId])
   @@index([placeId, status])
   @@index([status, createdAt])
   @@map("place_images")
@@ -577,7 +577,6 @@ model Itinerary {
   notifications Notification[]
   chatSessions  AiChatSession[]
 
-  @@index([creatorId])
   @@index([creatorId, deletedAt, updatedAt(sort: Desc)])
   @@index([areaId])
   @@index([status])

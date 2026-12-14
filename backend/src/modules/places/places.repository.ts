@@ -41,13 +41,11 @@ const PLACE_COLUMNS = `
         p.image_count,
         c.id AS category_id,
         c.name AS category_name,
-        c.name_vi AS category_name_vi,
         c.translations AS category_translations,
         c.slug AS category_slug,
         c.icon_url AS category_icon_url,
         a.id AS area_id,
         a.name AS area_name,
-        a.name_vi AS area_name_vi,
         a.translations AS area_translations,
         a.slug AS area_slug,
         (
@@ -357,12 +355,12 @@ export class PlacesRepository implements IPlaceRepository {
 
     // 3. Look up in travel_areas table (Districts, Wards, Zones)
     const areaSql = `
-      SELECT name_vi, name,
+      SELECT name,
              (bbox_min_lat + bbox_max_lat) / 2 as lat,
              (bbox_min_lng + bbox_max_lng) / 2 as lng
       FROM travel_areas
       WHERE bbox_min_lat IS NOT NULL
-        AND (name_vi ILIKE $1 OR name ILIKE $1)
+        AND (name ILIKE $1 OR (translations->>'en') ILIKE $1)
       LIMIT 1;
     `;
     const areaRes = await this.prisma.$queryRawUnsafe<any[]>(areaSql, raw);
@@ -370,7 +368,7 @@ export class PlacesRepository implements IPlaceRepository {
       return {
         lat: Number(areaRes[0].lat),
         lng: Number(areaRes[0].lng),
-        displayName: areaRes[0].name_vi || areaRes[0].name,
+        displayName: areaRes[0].name,
       };
     }
 
@@ -390,13 +388,13 @@ export class PlacesRepository implements IPlaceRepository {
       .toLowerCase()}%`;
 
     const areaSql = `
-      SELECT id, COALESCE(name_vi, name) as name
+      SELECT id, name
       FROM travel_areas
       WHERE is_active = true
-        AND (name_vi ILIKE $1 OR name ILIKE $1 OR slug ILIKE $2)
+        AND (name ILIKE $1 OR (translations->>'en') ILIKE $1 OR slug ILIKE $2)
       ORDER BY
         CASE
-          WHEN name_vi ILIKE $1 OR name ILIKE $1 THEN 0
+          WHEN name ILIKE $1 OR (translations->>'en') ILIKE $1 THEN 0
           ELSE 1
         END,
         id ASC
@@ -476,7 +474,6 @@ export class PlacesRepository implements IPlaceRepository {
       select: {
         id: true,
         name: true,
-        nameVi: true,
         translations: true,
         slug: true,
         iconUrl: true,
@@ -495,7 +492,6 @@ export class PlacesRepository implements IPlaceRepository {
       select: {
         id: true,
         name: true,
-        nameVi: true,
         translations: true,
         slug: true,
         type: true,

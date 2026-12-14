@@ -197,10 +197,7 @@ export function AdminPlacePhotosSection({
                         {item.place?.name || "Địa điểm"}
                       </h3>
                       <p className="text-[11px] text-slate-500 line-clamp-1">
-                        {item.place?.area?.nameVi ||
-                          item.place?.area?.name ||
-                          item.place?.address ||
-                          "—"}
+                        {item.place?.area?.name || item.place?.address || "—"}
                       </p>
                     </div>
 

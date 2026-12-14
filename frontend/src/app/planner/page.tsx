@@ -376,7 +376,6 @@ export default function PlannerListPage() {
                             {pickLocalizedName(
                               {
                                 name: spotlightTrip.areaName,
-                                nameVi: spotlightTrip.areaNameVi,
                                 translations: spotlightTrip.areaTranslations,
                               },
                               locale,

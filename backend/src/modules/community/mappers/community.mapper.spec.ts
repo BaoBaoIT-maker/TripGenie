@@ -9,7 +9,7 @@ import {
 } from './community.mapper';
 
 describe('community.mapper bilingual serialization', () => {
-  it('exposes areaName, areaNameVi, and areaTranslations on mapped itineraries', () => {
+  it('exposes areaName and areaTranslations on mapped itineraries', () => {
     const row = {
       id: 'itin-1',
       title: 'Khám phá Đà Lạt 3N2Đ',
@@ -22,8 +22,7 @@ describe('community.mapper bilingual serialization', () => {
       estimatedCost: 3500000,
       aiPreferences: { coverPhoto: 'https://example.com/dalat.jpg' },
       area: {
-        name: 'Da Lat',
-        nameVi: 'Đà Lạt',
+        name: 'Đà Lạt',
         slug: 'da-lat',
         translations: { en: 'Da Lat', vi: 'Đà Lạt' },
       },
@@ -33,8 +32,7 @@ describe('community.mapper bilingual serialization', () => {
 
     expect(mapped).toMatchObject({
       areaId: 12,
-      areaName: 'Da Lat',
-      areaNameVi: 'Đà Lạt',
+      areaName: 'Đà Lạt',
       areaSlug: 'da-lat',
       areaTranslations: { en: 'Da Lat', vi: 'Đà Lạt' },
       destination: 'Đà Lạt',
@@ -62,7 +60,6 @@ describe('community.mapper bilingual serialization', () => {
     expect(mapped).toMatchObject({
       areaId: null,
       areaName: null,
-      areaNameVi: null,
       areaTranslations: null,
       destination: 'Da Nang',
     });

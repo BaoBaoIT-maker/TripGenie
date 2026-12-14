@@ -39,13 +39,11 @@ export interface PlaceRow {
   image_count?: Numeric;
   category_id?: number | null;
   category_name?: string | null;
-  category_name_vi?: string | null;
   category_translations?: unknown;
   category_slug?: string | null;
   category_icon_url?: string | null;
   area_id?: number | null;
   area_name?: string | null;
-  area_name_vi?: string | null;
   area_translations?: unknown;
   area_slug?: string | null;
   primary_image?: string | null;
@@ -80,7 +78,6 @@ export type CategoryWithCount = Prisma.CategoryGetPayload<{
   select: {
     id: true;
     name: true;
-    nameVi: true;
     translations: true;
     slug: true;
     iconUrl: true;
@@ -93,7 +90,6 @@ export type TravelAreaRow = Prisma.TravelAreaGetPayload<{
   select: {
     id: true;
     name: true;
-    nameVi: true;
     translations: true;
     slug: true;
     type: true;

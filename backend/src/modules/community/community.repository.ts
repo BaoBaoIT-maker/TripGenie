@@ -389,7 +389,7 @@ export class CommunityRepository implements ICommunityRepository {
               { destination: { contains: q, mode: 'insensitive' } },
               { title: { contains: q, mode: 'insensitive' } },
               {
-                area: { is: { nameVi: { contains: q, mode: 'insensitive' } } },
+                area: { is: { name: { contains: q, mode: 'insensitive' } } },
               },
             ],
           },

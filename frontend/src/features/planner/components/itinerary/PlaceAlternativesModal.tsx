@@ -144,8 +144,7 @@ export default function PlaceAlternativesModal({
                 const altAddress = getPlaceDisplayAddress(alt, locale);
                 const altCategory = getPlaceCategoryLabel(
                   {
-                    categoryName: alt.categoryNameEn ?? undefined,
-                    categoryNameVi: alt.categoryName ?? undefined,
+                    categoryName: alt.categoryName ?? undefined,
                     categoryTranslations: alt.categoryTranslations,
                     categoryLabel: alt.categoryName ?? undefined,
                   },

@@ -23,12 +23,12 @@ export type CollectionPlaceDetail = CollectionPlace & {
     priceRange: unknown;
     category: {
       name: string;
-      nameVi: string | null;
+      translations: unknown;
       slug: string;
     } | null;
     area: {
       name: string;
-      nameVi: string | null;
+      translations: unknown;
       slug: string;
     } | null;
     images: {

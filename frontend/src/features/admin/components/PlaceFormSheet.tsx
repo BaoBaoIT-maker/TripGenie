@@ -290,7 +290,7 @@ export function PlaceFormSheet({
               <option value="">Chọn khu vực</option>
               {travelAreas.map((area) => (
                 <option key={area.id} value={String(area.id)}>
-                  {area.nameVi || area.name}
+                  {area.name}
                 </option>
               ))}
             </select>
@@ -312,7 +312,7 @@ export function PlaceFormSheet({
               <option value="">Chọn danh mục</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={String(cat.id)}>
-                  {cat.nameVi || cat.name}
+                  {cat.name}
                 </option>
               ))}
             </select>

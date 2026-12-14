@@ -33,13 +33,11 @@ describe('PlacesService', () => {
     review_count: 25,
     image_count: 3,
     category_id: 1,
-    category_name: 'Ca phe',
-    category_name_vi: 'Cà phê',
+    category_name: 'Cà phê',
     category_slug: 'ca-phe',
     category_icon_url: 'https://img.tripgenie.app/icons/cafe.svg',
     area_id: 1,
-    area_name: 'Da Nang',
-    area_name_vi: 'Đà Nẵng',
+    area_name: 'Đà Nẵng',
     area_slug: 'da-nang',
     primary_image: 'https://images.tripgenie.app/artcoffee-cover.jpg',
     distance_meters: 350,
@@ -288,8 +286,7 @@ describe('PlacesService', () => {
       repository.findCategories.mockResolvedValue([
         {
           id: 4,
-          name: 'Restaurant',
-          nameVi: 'Nhà hàng',
+          name: 'Nhà hàng',
           translations: { en: 'Restaurant', vi: 'Nhà hàng' },
           slug: 'nha-hang',
           iconUrl: null,
@@ -298,8 +295,7 @@ describe('PlacesService', () => {
         },
         {
           id: 5,
-          name: 'Cafe',
-          nameVi: 'Cà phê',
+          name: 'Cà phê',
           translations: { en: 'Cafe', vi: 'Cà phê' },
           slug: 'ca-phe',
           iconUrl: null,
@@ -310,8 +306,7 @@ describe('PlacesService', () => {
       repository.findTravelAreas.mockResolvedValue([
         {
           id: 5,
-          name: 'Da Nang City',
-          nameVi: 'Thành phố Đà Nẵng',
+          name: 'Thành phố Đà Nẵng',
           translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
           slug: 'da-nang',
           type: 'CITY',
@@ -349,8 +344,7 @@ describe('PlacesService', () => {
       repository.findTravelAreas.mockResolvedValue([
         {
           id: 11,
-          name: 'Hoi An',
-          nameVi: 'Hội An',
+          name: 'Hội An',
           translations: { en: 'Hoi An', vi: 'Hội An' },
           slug: 'hoi-an',
           type: 'ZONE',
@@ -425,8 +419,7 @@ describe('PlacesService', () => {
       repository.findCategories.mockResolvedValue([
         {
           id: 5,
-          name: 'Cafe',
-          nameVi: 'Cà phê',
+          name: 'Cà phê',
           translations: { en: 'Cafe', vi: 'Cà phê' },
           slug: 'ca-phe',
           iconUrl: null,
@@ -437,8 +430,7 @@ describe('PlacesService', () => {
       repository.findTravelAreas.mockResolvedValue([
         {
           id: 1,
-          name: 'Da Nang',
-          nameVi: 'Thành phố Đà Nẵng',
+          name: 'Thành phố Đà Nẵng',
           translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
           slug: 'da-nang',
           type: 'CITY',
@@ -452,8 +444,7 @@ describe('PlacesService', () => {
         },
         {
           id: 2,
-          name: 'Hoi An',
-          nameVi: 'Hội An',
+          name: 'Hội An',
           translations: { en: 'Hoi An', vi: 'Hội An' },
           slug: 'hoi-an',
           type: 'ZONE',
@@ -784,8 +775,7 @@ describe('PlacesService', () => {
       repository.findTravelAreas.mockResolvedValue([
         {
           id: 5,
-          name: 'Da Nang City',
-          nameVi: 'Đà Nẵng',
+          name: 'Đà Nẵng',
           translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
           slug: 'da-nang',
           type: 'CITY',
@@ -1061,7 +1051,7 @@ describe('PlacesService', () => {
         address: '1A Hải Phòng, Đà Nẵng',
         description: 'Mỳ quảng truyền thống ngon',
         tags: ['my-quang', 'an-sang'],
-        category: { name: 'Nha hang', nameVi: 'Nhà hàng' },
+        category: { name: 'Nhà hàng' },
       };
 
       repository.findPlacesWithoutEmbedding.mockResolvedValue([
@@ -1091,7 +1081,7 @@ describe('PlacesService', () => {
           address: 'Đà Nẵng',
           translations: { en: { name: 'Dragon Bridge' } },
           tags: [],
-          category: { name: 'Attraction', nameVi: 'Điểm tham quan' },
+          category: { name: 'Điểm tham quan' },
         } as never,
         {
           id: 'p-2',
@@ -1099,7 +1089,7 @@ describe('PlacesService', () => {
           address: '119 Trần Phú',
           translations: { en: { name: 'Han Market' } },
           tags: [],
-          category: { name: 'Shopping', nameVi: 'Mua sắm' },
+          category: { name: 'Mua sắm' },
         } as never,
       ]);
 
@@ -1129,7 +1119,7 @@ describe('PlacesService', () => {
           name: 'Trà Sữa 52',
           address: '52 Phan Châu Trinh, Đà Nẵng',
           tags: ['trà sữa', 'giá bình dân'],
-          category: { name: 'Cafe', nameVi: 'Cà phê' },
+          category: { name: 'Cà phê' },
         } as never,
       ]);
 
@@ -1202,15 +1192,13 @@ describe('PlacesService', () => {
         attributes: { wifi: true, air_conditioned: true },
         category: {
           id: 1,
-          name: 'Ca phe',
-          nameVi: 'Cà phê',
+          name: 'Cà phê',
           slug: 'ca-phe',
           iconUrl: null,
         },
         area: {
           id: 1,
-          name: 'Da Nang',
-          nameVi: 'Đà Nẵng',
+          name: 'Đà Nẵng',
           slug: 'da-nang',
         },
         images: [
@@ -1261,8 +1249,7 @@ describe('PlacesService', () => {
       repository.findCategories.mockResolvedValue([
         {
           id: 1,
-          name: 'Ca phe',
-          nameVi: 'Cà phê',
+          name: 'Cà phê',
           translations: null,
           slug: 'ca-phe',
           iconUrl: 'https://icons/cafe.svg',
@@ -1285,8 +1272,7 @@ describe('PlacesService', () => {
       repository.findTravelAreas.mockResolvedValue([
         {
           id: 1,
-          name: 'Da Nang',
-          nameVi: 'Đà Nẵng',
+          name: 'Đà Nẵng',
           slug: 'da-nang',
           translations: null,
           type: 'PROVINCE',

@@ -17,9 +17,9 @@ async function bootstrap() {
 
   const daNang = await prisma.travelArea.findUnique({
     where: { slug: 'da-nang' },
-    select: { id: true, nameVi: true },
+    select: { id: true, name: true },
   });
-  console.log(`Resolved Area: ${daNang?.nameVi} -> ID: ${daNang?.id}\n`);
+  console.log(`Resolved Area: ${daNang?.name} -> ID: ${daNang?.id}\n`);
 
   const testQueries = [
     {

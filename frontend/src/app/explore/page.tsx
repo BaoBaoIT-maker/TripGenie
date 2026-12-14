@@ -564,14 +564,14 @@ function ExploreContent() {
   const touristZones = useMemo(() => {
     return travelAreas
       .filter((a) => a.type === "ZONE")
-      .sort((a, b) => (a.nameVi || a.name).localeCompare(b.nameVi || b.name, "vi"));
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }, [travelAreas]);
 
   // Provinces and major administrative cities
   const provinceAreas = useMemo(() => {
     return travelAreas
       .filter((a) => a.type === "PROVINCE" || a.type === "CITY")
-      .sort((a, b) => (a.nameVi || a.name).localeCompare(b.nameVi || b.name, "vi"));
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }, [travelAreas]);
 
   // Find selected province name for GeoJSON boundary highlight and bounds fitting
@@ -581,7 +581,7 @@ function ExploreContent() {
   }, [travelAreas, selectedAreaId]);
 
   // Keep Vietnamese name for GeoJSON province boundary matching, while displaying localized name in UI
-  const selectedProvinceName = selectedAreaObj?.nameVi || selectedAreaObj?.name || null;
+  const selectedProvinceName = selectedAreaObj?.name || null;
   const selectedAreaDisplayName = selectedAreaObj
     ? pickLocalizedName(selectedAreaObj, locale)
     : null;

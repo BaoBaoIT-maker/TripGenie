@@ -232,7 +232,7 @@ function AdminPlacesPageContent() {
                 <option value="ALL">Tất cả khu vực</option>
                 {travelAreas.map((area) => (
                   <option key={area.id} value={String(area.id)}>
-                    {area.nameVi || area.name}
+                    {area.name}
                   </option>
                 ))}
               </select>
@@ -249,7 +249,7 @@ function AdminPlacesPageContent() {
                 <option value="ALL">Tất cả danh mục</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={String(cat.id)}>
-                    {cat.nameVi || cat.name}
+                    {cat.name}
                   </option>
                 ))}
               </select>
@@ -338,12 +338,10 @@ function AdminPlacesPageContent() {
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <span className="px-2.5 py-1 rounded-lg bg-[#E8F4FD] text-[#0194F3] font-bold text-[11px]">
-                                {p.area?.nameVi || p.area?.name || "Việt Nam"}
+                                {p.area?.name || "Việt Nam"}
                               </span>
                               <span className="text-slate-600 font-semibold ml-1.5">
-                                {p.category?.nameVi ||
-                                  p.category?.name ||
-                                  "Điểm đến"}
+                                {p.category?.name || "Điểm đến"}
                               </span>
                             </td>
                             <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px] whitespace-nowrap">

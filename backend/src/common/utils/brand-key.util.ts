@@ -11,7 +11,6 @@ export interface BrandDedupCandidate {
   reviewCount?: number | null;
   category?: {
     name?: string | null;
-    nameVi?: string | null;
     slug?: string | null;
   } | null;
 }
@@ -132,7 +131,7 @@ export function shouldDeduplicateByBrand(
 ): boolean {
   if (!category) return false;
   const slug = (category.slug || '').toLowerCase();
-  const nameNorm = toAsciiNormalized(category.nameVi || category.name || '');
+  const nameNorm = toAsciiNormalized(category.name || '');
 
   const cfg = ITINERARY_PLANNING_CONFIG.BRAND_DEDUP;
   if (cfg.DEDUP_CATEGORY_SLUGS.some((s) => slug.includes(s))) {
@@ -165,7 +164,7 @@ export function isLodgingCategory(
   }
 
   const nameNorm = toAsciiNormalized(
-    `${category?.nameVi || ''} ${category?.name || ''} ${placeName || ''}`,
+    `${category?.name || ''} ${placeName || ''}`,
   );
   if (nameNorm.includes('spa')) return false;
 
@@ -195,9 +194,7 @@ export function classifyActivityRole(place: {
 }): ActivityRole {
   const cfg = ITINERARY_PLANNING_CONFIG.ACTIVITY_ROLES;
   const slug = (place.category?.slug || '').toLowerCase();
-  const catNorm = toAsciiNormalized(
-    `${place.category?.nameVi || ''} ${place.category?.name || ''}`,
-  );
+  const catNorm = toAsciiNormalized(place.category?.name || '');
   const nameNorm = ` ${toAsciiNormalized(place.name || '')} `;
 
   // 1. Nightlife (bars, pubs, lounges, clubs) — strictly guarded to late evening

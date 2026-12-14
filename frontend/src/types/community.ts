@@ -16,7 +16,6 @@ export interface CommunityLinkedItinerarySummary {
   destination: string | null;
   areaId: number | null;
   areaName: string | null;
-  areaNameVi?: string | null;
   areaSlug: string | null;
   areaTranslations?: Record<string, string> | null;
   startDate: string | null;

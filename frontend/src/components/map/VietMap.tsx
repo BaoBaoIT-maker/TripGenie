@@ -135,14 +135,14 @@ function resolveTargetAreaCenter(
   if (travelAreas && travelAreas.length > 0) {
     const area = travelAreas.find((a) => {
       const matchSlug = targetPlace.areaSlug && a.slug === targetPlace.areaSlug;
-      const matchName = targetPlace.areaName && (
-        a.name.toLowerCase() === targetPlace.areaName.toLowerCase() ||
-        (a.nameVi && a.nameVi.toLowerCase() === targetPlace.areaName.toLowerCase())
-      );
-      const matchSelected = selectedProvinceName && (
-        a.name.toLowerCase() === selectedProvinceName.toLowerCase() ||
-        (a.nameVi && a.nameVi.toLowerCase() === selectedProvinceName.toLowerCase())
-      );
+      const matchName =
+        targetPlace.areaName &&
+        (a.name.toLowerCase() === targetPlace.areaName.toLowerCase() ||
+          a.translations?.en?.toLowerCase() === targetPlace.areaName.toLowerCase());
+      const matchSelected =
+        selectedProvinceName &&
+        (a.name.toLowerCase() === selectedProvinceName.toLowerCase() ||
+          a.translations?.en?.toLowerCase() === selectedProvinceName.toLowerCase());
       return matchSlug || matchName || matchSelected;
     });
 

@@ -95,11 +95,14 @@ describe('i18n dictionaries & helpers', () => {
   });
 
   it('picks localized DB entity names and render-time place labels with safe fallback', () => {
-    const area = { name: 'Da Nang City', nameVi: 'Thành phố Đà Nẵng' };
+    const area = {
+      name: 'Thành phố Đà Nẵng',
+      translations: { vi: 'Thành phố Đà Nẵng', en: 'Da Nang City' },
+    };
     expect(pickLocalizedName(area, 'vi')).toBe('Thành phố Đà Nẵng');
     expect(pickLocalizedName(area, 'en')).toBe('Da Nang City');
-    expect(pickLocalizedName({ name: 'Hoi An', nameVi: null }, 'vi')).toBe('Hoi An');
-    expect(pickLocalizedName({ name: null, nameVi: 'Hội An' }, 'en')).toBe('Hội An');
+    expect(pickLocalizedName({ name: 'Hội An', translations: null }, 'vi')).toBe('Hội An');
+    expect(pickLocalizedName({ name: 'Hội An', translations: null }, 'en')).toBe('Hội An');
     expect(
       pickLocalizedName(
         {
@@ -112,10 +115,10 @@ describe('i18n dictionaries & helpers', () => {
     expect(pickLocalizedName(null, 'en', 'Unknown')).toBe('Unknown');
 
     const place = {
-      categoryName: 'Cafe & Dessert',
-      categoryNameVi: 'Cà phê & Tráng miệng',
-      areaName: 'Da Nang City',
-      areaNameVi: 'Thành phố Đà Nẵng',
+      categoryName: 'Cà phê & Tráng miệng',
+      categoryTranslations: { vi: 'Cà phê & Tráng miệng', en: 'Cafe & Dessert' },
+      areaName: 'Thành phố Đà Nẵng',
+      areaTranslations: { vi: 'Thành phố Đà Nẵng', en: 'Da Nang City' },
     };
     expect(getPlaceCategoryLabel(place, 'vi')).toBe('Cà phê & Tráng miệng');
     expect(getPlaceCategoryLabel(place, 'en')).toBe('Cafe & Dessert');
@@ -189,10 +192,10 @@ describe('i18n dictionaries & helpers', () => {
 
     const placeEmptyDesc = {
       name: 'My Khe Beach',
-      categoryName: 'Beach',
-      categoryNameVi: 'Bãi biển',
-      areaName: 'Da Nang',
-      areaNameVi: 'Đà Nẵng',
+      categoryName: 'Bãi biển',
+      categoryTranslations: { vi: 'Bãi biển', en: 'Beach' },
+      areaName: 'Đà Nẵng',
+      areaTranslations: { vi: 'Đà Nẵng', en: 'Da Nang' },
     };
     expect(getPlaceDescription(placeEmptyDesc, 'en')).toContain('My Khe Beach');
     expect(getPlaceDescription(placeEmptyDesc, 'en')).toContain('Beach');
@@ -254,8 +257,7 @@ describe('i18n dictionaries & helpers', () => {
     expect(pickLocalizedName(group, 'ja' as Locale)).toBe('Cloud Hunting & Highlands');
 
     const itinerary = {
-      areaName: 'Da Lat',
-      areaNameVi: 'Đà Lạt',
+      areaName: 'Đà Lạt',
       areaTranslations: { en: 'Da Lat', vi: 'Đà Lạt' },
       destination: 'Đà Lạt',
     };
@@ -263,7 +265,7 @@ describe('i18n dictionaries & helpers', () => {
     expect(getCommunityItineraryDestination(itinerary, 'en')).toBe('Da Lat');
     expect(
       getCommunityItineraryDestination(
-        { areaName: null, areaNameVi: null, areaTranslations: null, destination: 'Phú Quốc' },
+        { areaName: null, areaTranslations: null, destination: 'Phú Quốc' },
         'en',
       ),
     ).toBe('Phú Quốc');

@@ -205,8 +205,7 @@ describe('itinerary-budget.util', () => {
         updatedAt: new Date('2026-12-10T00:00:00Z'),
         area: {
           id: 5,
-          name: 'Da Nang',
-          nameVi: 'Đà Nẵng',
+          name: 'Đà Nẵng',
           translations: null,
           bboxMinLat: 15.9,
           bboxMaxLat: 16.2,
@@ -237,8 +236,7 @@ describe('itinerary-budget.util', () => {
               priceRange: null,
               openingHours: null,
               category: {
-                name: 'Sight',
-                nameVi: 'Tham quan',
+                name: 'Tham quan',
                 translations: null,
                 slug: 'diem-tham-quan',
               },
@@ -262,8 +260,7 @@ describe('itinerary-budget.util', () => {
               priceLevel: 'MEDIUM',
               priceRange: { min: 900_000 },
               category: {
-                name: 'Hotel',
-                nameVi: 'Khách sạn',
+                name: 'Khách sạn',
                 translations: null,
                 slug: 'khach-san',
               },

@@ -45,7 +45,6 @@ export interface AdminPaginatedResponse<T> {
 export interface AdminCategoryBreakdownItem {
   id: number;
   name: string;
-  nameVi: string | null;
   slug: string;
   placeCount: number;
 }
@@ -152,13 +151,11 @@ export interface AdminPlaceItem {
   category?: {
     id: number;
     name: string;
-    nameVi: string | null;
     slug: string;
   } | null;
   area?: {
     id: number;
     name: string;
-    nameVi: string | null;
     slug: string;
     type: string;
   } | null;
@@ -369,7 +366,6 @@ export interface AdminPlacePhotoContributionItem {
     area?: {
       id: number;
       name: string;
-      nameVi: string | null;
     } | null;
   } | null;
   uploadedBy?: {

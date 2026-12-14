@@ -93,7 +93,7 @@ export class ItineraryLodgingService {
         reviewCount: true,
         priceLevel: true,
         priceRange: true,
-        category: { select: { name: true, nameVi: true, slug: true } },
+        category: { select: { name: true, slug: true } },
       },
       orderBy: [{ reviewCount: 'desc' }, { ratingAvg: 'desc' }],
       take: ITINERARY_PLANNING_CONFIG.LIMITS.CANDIDATE_MAX,

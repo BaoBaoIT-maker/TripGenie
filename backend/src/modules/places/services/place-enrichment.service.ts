@@ -416,8 +416,8 @@ export class PlaceEnrichmentService {
         p.description,
         p.address,
         p.translations,
-        COALESCE(c.name_vi, c.name) AS category_name,
-        COALESCE(ta.name_vi, ta.name) AS area_name
+        c.name AS category_name,
+        ta.name AS area_name
       FROM places p
       LEFT JOIN categories c ON c.id = p.category_id
       LEFT JOIN travel_areas ta ON ta.id = p.area_id
@@ -456,8 +456,8 @@ export class PlaceEnrichmentService {
         p.price_level::text AS price_level,
         p.opening_hours,
         p.tags,
-        COALESCE(c.name_vi, c.name) AS category_name,
-        COALESCE(ta.name_vi, ta.name) AS area_name,
+        c.name AS category_name,
+        ta.name AS area_name,
         COALESCE(
           (
             SELECT json_agg(r.comment ORDER BY r.created_at DESC)

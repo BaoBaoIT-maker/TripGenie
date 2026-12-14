@@ -107,7 +107,7 @@ export function getCommunityItineraryDestination(
     | Partial<
         Pick<
           CommunityLinkedItinerarySummary,
-          "areaName" | "areaNameVi" | "areaTranslations" | "destination"
+          "areaName" | "areaTranslations" | "destination"
         >
       >
     | null
@@ -119,7 +119,6 @@ export function getCommunityItineraryDestination(
   return pickLocalizedName(
     {
       name: itinerary.areaName,
-      nameVi: itinerary.areaNameVi,
       translations: itinerary.areaTranslations,
     },
     locale,

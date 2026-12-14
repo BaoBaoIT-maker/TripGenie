@@ -1,3 +1,4 @@
+import { TransitHubType } from '@prisma/client';
 import {
   PRICING_CONFIG,
   SafetyAdvisory,
@@ -16,7 +17,7 @@ export interface TransitHubDto {
   id: string;
   name: string;
   translations?: unknown;
-  hubType: string;
+  hubType: TransitHubType | string;
   latitude: number;
   longitude: number;
   areaId: number;

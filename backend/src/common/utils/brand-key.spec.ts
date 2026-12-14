@@ -27,49 +27,49 @@ describe('brand-key.util', () => {
         id: 'tao-1',
         name: 'Lẩu Gà Lá É Tao Ngộ - Đường 3/4',
         ratingAvg: 4.8,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       },
       {
         id: 'tao-2',
         name: 'Lẩu Gà Lá É Tao Ngộ Phú Yên',
         ratingAvg: 4.6,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       },
       {
         id: 'tao-3',
         name: 'Lẩu Gà Lá É Tao Ngộ - Lê Lai',
         ratingAvg: 4.5,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       },
       {
         id: 'tao-4',
         name: 'Lẩu Gà Lá É Tao Ngộ Khu Hòa Bình',
         ratingAvg: 4.4,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       },
       {
         id: 'attr-1',
         name: 'Thác Datanla',
         ratingAvg: 4.7,
-        category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+        category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
       },
       {
         id: 'attr-2',
         name: 'Thác Datanla Máng Trượt',
         ratingAvg: 4.6,
-        category: { slug: 'thien-nhien', nameVi: 'Thiên nhiên' },
+        category: { slug: 'thien-nhien', name: 'Thiên nhiên' },
       },
       {
         id: 'diff-1',
         name: 'Nhà Hàng Hoa Sen',
         ratingAvg: 4.5,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       },
       {
         id: 'diff-2',
         name: 'Nhà Hàng Memory Đà Lạt',
         ratingAvg: 4.5,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       },
     ];
 
@@ -84,16 +84,16 @@ describe('brand-key.util', () => {
   });
 
   it('correctly identifies lodging categories and excludes spa', () => {
-    expect(isLodgingCategory({ slug: 'khach-san', nameVi: 'Khách sạn' })).toBe(
+    expect(isLodgingCategory({ slug: 'khach-san', name: 'Khách sạn' })).toBe(
       true,
     );
-    expect(isLodgingCategory({ slug: 'homestay', nameVi: 'Homestay' })).toBe(
+    expect(isLodgingCategory({ slug: 'homestay', name: 'Homestay' })).toBe(
       true,
     );
-    expect(isLodgingCategory({ slug: 'spa', nameVi: 'Spa & Massage' })).toBe(
+    expect(isLodgingCategory({ slug: 'spa', name: 'Spa & Massage' })).toBe(
       false,
     );
-    expect(isLodgingCategory({ slug: 'nha-hang', nameVi: 'Nhà hàng' })).toBe(
+    expect(isLodgingCategory({ slug: 'nha-hang', name: 'Nhà hàng' })).toBe(
       false,
     );
   });
@@ -102,28 +102,28 @@ describe('brand-key.util', () => {
     expect(
       classifyActivityRole({
         name: 'Bar Đồ Yêu - Authentic Vietnamese Cocktail',
-        category: { slug: 'bar-pub', nameVi: 'Bar & Cuộc sống đêm' },
+        category: { slug: 'bar-pub', name: 'Bar & Cuộc sống đêm' },
       }),
     ).toBe('NIGHTLIFE');
 
     expect(
       classifyActivityRole({
         name: 'Trà Sữa Nguyên Hương',
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng ẩm thực' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng ẩm thực' },
       }),
     ).toBe('CAFE');
 
     expect(
       classifyActivityRole({
         name: 'Mỳ quảng - bánh tráng thịt heo Quê Mình',
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng ẩm thực' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng ẩm thực' },
       }),
     ).toBe('MAIN_MEAL');
 
     expect(
       classifyActivityRole({
         name: 'Bà Nà Hills',
-        category: { slug: 'diem-tham-quan', nameVi: 'Điểm tham quan' },
+        category: { slug: 'diem-tham-quan', name: 'Điểm tham quan' },
       }),
     ).toBe('ATTRACTION');
   });
@@ -135,35 +135,35 @@ describe('brand-key.util', () => {
         name: 'Da Nang Private Car (Xe du lịch Đà Nẵng)',
         ratingAvg: 5.0,
         reviewCount: 142,
-        category: { slug: 'diem-tham-quan', nameVi: 'Điểm tham quan' },
+        category: { slug: 'diem-tham-quan', name: 'Điểm tham quan' },
       },
       {
         id: 'noise-cam',
         name: 'ĐÀ THÀNH Camera Rental - Cho thuê máy ảnh',
         ratingAvg: 5.0,
         reviewCount: 516,
-        category: { slug: 'diem-tham-quan', nameVi: 'Điểm tham quan' },
+        category: { slug: 'diem-tham-quan', name: 'Điểm tham quan' },
       },
       {
         id: 'tiny-shop',
         name: 'Quán Nước Nhỏ',
         ratingAvg: 5.0,
         reviewCount: 10,
-        category: { slug: 'ca-phe', nameVi: 'Cà phê' },
+        category: { slug: 'ca-phe', name: 'Cà phê' },
       },
       {
         id: 'bana-hills',
         name: 'Bà Nà Hills',
         ratingAvg: 4.4,
         reviewCount: 99383,
-        category: { slug: 'diem-tham-quan', nameVi: 'Điểm tham quan' },
+        category: { slug: 'diem-tham-quan', name: 'Điểm tham quan' },
       },
       {
         id: 'moc-quan',
         name: 'Mộc quán Seafood Đà Nẵng',
         ratingAvg: 4.8,
         reviewCount: 32424,
-        category: { slug: 'nha-hang', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       },
     ];
 

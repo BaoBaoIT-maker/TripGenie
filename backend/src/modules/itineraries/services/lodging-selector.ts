@@ -23,7 +23,6 @@ export interface LodgingCandidate {
   images?: unknown;
   category?: {
     name?: string | null;
-    nameVi?: string | null;
     slug?: string | null;
   } | null;
 }

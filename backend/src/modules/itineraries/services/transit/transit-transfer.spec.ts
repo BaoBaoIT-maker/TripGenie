@@ -737,7 +737,7 @@ describe('Transit & Transfer Engine — Unit & Integration Test Suite', () => {
         deletedAt: null,
         createdAt: new Date('2026-10-10T00:00:00.000Z'),
         updatedAt: new Date('2026-10-10T00:00:00.000Z'),
-        area: { id: 30, name: 'Da Nang', nameVi: 'Đà Nẵng', slug: 'da-nang' },
+        area: { id: 30, name: 'Đà Nẵng', slug: 'da-nang' },
         destinations: [],
         aiPreferences: {
           originCity: 'TP. Hồ Chí Minh',

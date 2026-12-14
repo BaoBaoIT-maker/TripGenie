@@ -23,8 +23,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
     priceRange: { min: 0, max: 50000 },
     category: {
       slug: 'diem-tham-quan',
-      name: 'Sightseeing',
-      nameVi: 'Điểm tham quan',
+      name: 'Điểm tham quan',
     },
   };
 
@@ -447,7 +446,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
           priceLevel: 'LOW',
           description: longDesc,
           tags: [],
-          category: { slug: 'diem-tham-quan', name: 'Attraction', nameVi: 'Điểm tham quan' },
+          category: { slug: 'diem-tham-quan', name: 'Điểm tham quan' },
         },
         {
           id: 'hotel-1',
@@ -458,7 +457,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
           priceLevel: 'MEDIUM',
           description: longDesc,
           tags: [],
-          category: { slug: 'khach-san', name: 'Hotel', nameVi: 'Khách sạn' },
+          category: { slug: 'khach-san', name: 'Khách sạn' },
         },
         {
           id: 'veg-low-rev',
@@ -469,7 +468,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
           priceLevel: 'LOW',
           description: longDesc,
           tags: ['chay'],
-          category: { slug: 'nha-hang', name: 'Restaurant', nameVi: 'Nhà hàng' },
+          category: { slug: 'nha-hang', name: 'Nhà hàng' },
         },
         {
           id: 'veg-top',
@@ -480,7 +479,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
           priceLevel: 'LOW',
           description: longDesc,
           tags: ['chay'],
-          category: { slug: 'nha-hang', name: 'Restaurant', nameVi: 'Nhà hàng' },
+          category: { slug: 'nha-hang', name: 'Nhà hàng' },
         },
       ]);
 
@@ -511,7 +510,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
           priceLevel: 'MEDIUM',
           description: 'Homestay gần biển Mỹ Khê',
           tags: ['homestay'],
-          category: { slug: 'homestay', name: 'Homestay', nameVi: 'Homestay' },
+          category: { slug: 'homestay', name: 'Homestay' },
         },
       ]);
 
@@ -565,7 +564,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
             reviewCount: 5000,
             priceLevel: 'LOW',
             tags: [],
-            category: { slug: 'diem-tham-quan', name: 'Attraction', nameVi: 'Điểm tham quan' },
+            category: { slug: 'diem-tham-quan', name: 'Điểm tham quan' },
           },
           {
             id: 'cafe-corner-outside-circle',
@@ -577,7 +576,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
             reviewCount: 999,
             priceLevel: 'MEDIUM',
             tags: ['cafe'],
-            category: { slug: 'ca-phe', name: 'Cafe', nameVi: 'Cà phê' },
+            category: { slug: 'ca-phe', name: 'Cà phê' },
           },
           {
             id: 'cafe-farther',
@@ -589,7 +588,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
             reviewCount: 600,
             priceLevel: 'MEDIUM',
             tags: ['cafe'],
-            category: { slug: 'ca-phe', name: 'Cafe', nameVi: 'Cà phê' },
+            category: { slug: 'ca-phe', name: 'Cà phê' },
           },
           {
             id: 'cafe-closest',
@@ -601,7 +600,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
             reviewCount: 80,
             priceLevel: 'LOW',
             tags: ['cafe'],
-            category: { slug: 'ca-phe', name: 'Cafe', nameVi: 'Cà phê' },
+            category: { slug: 'ca-phe', name: 'Cà phê' },
           },
         ]);
 
@@ -638,13 +637,12 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
             reviewCount: 150,
             priceLevel: 'MEDIUM',
             tags: ['cafe'],
-            category: { slug: 'ca-phe', name: 'Cafe', nameVi: 'Cà phê' },
+            category: { slug: 'ca-phe', name: 'Cà phê' },
           },
         ]);
       prismaMock.travelArea.findMany.mockResolvedValueOnce([
         {
-          name: 'Son Tra',
-          nameVi: 'Sơn Trà',
+          name: 'Sơn Trà',
           bboxMinLat: 16.08,
           bboxMaxLat: 16.12,
           bboxMinLng: 108.22,
@@ -696,7 +694,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
         reviewCount: 100 - i,
         priceLevel: 'MEDIUM',
         tags: [],
-        category: { slug: 'nha-hang', name: 'Restaurant', nameVi: 'Nhà hàng' },
+        category: { slug: 'nha-hang', name: 'Nhà hàng' },
       }));
       prismaMock.place.findMany.mockResolvedValueOnce(candidates);
 

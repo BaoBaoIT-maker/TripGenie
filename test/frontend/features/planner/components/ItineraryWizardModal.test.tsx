@@ -145,7 +145,8 @@ describe('ItineraryWizardModal', () => {
       {
         id: 48,
         name: 'Da Nang',
-        nameVi: 'Đà Nẵng',
+        name: 'Đà Nẵng',
+        translations: { vi: 'Đà Nẵng', en: 'Da Nang' },
         translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
         slug: 'da-nang',
         type: 'CITY',

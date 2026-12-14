@@ -345,7 +345,6 @@ export default function ItineraryView({ id }: Props) {
         const localizedAreaName = pickLocalizedName(
           {
             name: data?.areaName,
-            nameVi: data?.areaNameVi,
             translations: data?.areaTranslations,
           },
           locale,
@@ -380,7 +379,6 @@ export default function ItineraryView({ id }: Props) {
       const localizedAreaName = pickLocalizedName(
         {
           name: data?.areaName,
-          nameVi: data?.areaNameVi,
           translations: data?.areaTranslations,
         },
         locale,
@@ -426,7 +424,7 @@ export default function ItineraryView({ id }: Props) {
       .map((a) => [Number(a.longitude), Number(a.latitude)]);
 
     return { mapPlaces: places, markerLabels: labels, markerColors: colors, pathLine: fallbackLine };
-  }, [visibleDays, data?.areaName, data?.areaNameVi, data?.areaTranslations, data?.destination, locale, t]);
+  }, [visibleDays, data?.areaName, data?.areaTranslations, data?.destination, locale, t]);
 
   // Preview place for map inspection (Copilot proposals or chat place cards)
   const [previewPlace, setPreviewPlace] = useState<DiscoveryPlace | null>(null);
@@ -1088,7 +1086,6 @@ export default function ItineraryView({ id }: Props) {
                   destination={pickLocalizedName(
                     {
                       name: data.areaName,
-                      nameVi: data.areaNameVi,
                       translations: data.areaTranslations,
                     },
                     locale,

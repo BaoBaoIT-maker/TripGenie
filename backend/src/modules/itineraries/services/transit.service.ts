@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { TransitHubType } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { PRICING_CONFIG } from '../../../config/pricing.config';
 import { INJECT_TOKENS } from '../../../common/constants/inject-tokens';
@@ -92,7 +93,6 @@ export class TransitService {
     lng: number;
     areaId?: number;
     name?: string;
-    nameVi?: string | null;
     translations?: unknown;
   }> {
     const fallback = PRICING_CONFIG.DEFAULTS.FALLBACK_COORDS;
@@ -111,16 +111,15 @@ export class TransitService {
             lng: number;
             area_id: number;
             name?: string;
-            name_vi?: string | null;
             translations?: unknown;
           }>
         >`
-          SELECT (bbox_min_lat + bbox_max_lat) / 2 AS lat, (bbox_min_lng + bbox_max_lng) / 2 AS lng, id AS area_id, name, name_vi, translations
+          SELECT (bbox_min_lat + bbox_max_lat) / 2 AS lat, (bbox_min_lng + bbox_max_lng) / 2 AS lng, id AS area_id, name, translations
           FROM travel_areas
           WHERE type != 'COUNTRY'
             AND (
               unaccent(name) ILIKE '%' || unaccent(${term}) || '%'
-              OR (name_vi IS NOT NULL AND unaccent(name_vi) ILIKE '%' || unaccent(${term}) || '%')
+              OR (translations->>'en' IS NOT NULL AND unaccent(translations->>'en') ILIKE '%' || unaccent(${term}) || '%')
               OR unaccent(slug) ILIKE '%' || unaccent(${term}) || '%'
             )
             AND bbox_min_lat IS NOT NULL AND bbox_max_lat IS NOT NULL
@@ -133,7 +132,6 @@ export class TransitService {
             lng: Number(areas[0].lng),
             areaId: areas[0].area_id,
             name: areas[0].name,
-            nameVi: areas[0].name_vi,
             translations: areas[0].translations,
           };
         }
@@ -146,16 +144,15 @@ export class TransitService {
             lng: number;
             area_id: number;
             name?: string;
-            name_vi?: string | null;
             translations?: unknown;
           }>
         >`
-          SELECT h.latitude AS lat, h.longitude AS lng, a.id AS area_id, a.name, a.name_vi, a.translations
+          SELECT h.latitude AS lat, h.longitude AS lng, a.id AS area_id, a.name, a.translations
           FROM travel_areas a
           JOIN transit_hubs h ON h.area_id = a.id AND h.is_active = true
           WHERE (
             unaccent(a.name) ILIKE '%' || unaccent(${term}) || '%'
-            OR (a.name_vi IS NOT NULL AND unaccent(a.name_vi) ILIKE '%' || unaccent(${term}) || '%')
+            OR (a.translations->>'en' IS NOT NULL AND unaccent(a.translations->>'en') ILIKE '%' || unaccent(${term}) || '%')
             OR unaccent(a.slug) ILIKE '%' || unaccent(${term}) || '%'
           )
           ORDER BY CASE WHEN h.hub_type = 'AIRPORT' THEN 1 WHEN h.hub_type = 'BUS_TERMINAL' THEN 2 ELSE 3 END
@@ -167,7 +164,6 @@ export class TransitService {
             lng: Number(areaHub[0].lng),
             areaId: areaHub[0].area_id,
             name: areaHub[0].name,
-            nameVi: areaHub[0].name_vi,
             translations: areaHub[0].translations,
           };
         }
@@ -213,9 +209,9 @@ export class TransitService {
 
     try {
       const ferryHubs = activeHubs
-        ? activeHubs.filter((h) => h.hubType === 'FERRY_TERMINAL')
+        ? activeHubs.filter((h) => h.hubType === TransitHubType.FERRY_TERMINAL)
         : await this.prisma.transitHub.findMany({
-            where: { isActive: true, hubType: 'FERRY_TERMINAL' },
+            where: { isActive: true, hubType: TransitHubType.FERRY_TERMINAL },
           });
       for (const hub of ferryHubs) {
         const dist = this.computeHaversineDistance(
@@ -301,22 +297,14 @@ export class TransitService {
       rawCity: string,
       resolved: {
         name?: string;
-        nameVi?: string | null;
         translations?: unknown;
       },
     ): string => {
-      if (!resolved.name && !resolved.nameVi && !resolved.translations) {
+      if (!resolved.name && !resolved.translations) {
         return rawCity;
       }
-      if (locale === 'en') {
-        return resolveLocalizedText(
-          resolved.name || rawCity,
-          resolved.translations,
-          'en',
-        );
-      }
       return resolveLocalizedText(
-        resolved.nameVi || rawCity,
+        resolved.name || rawCity,
         resolved.translations,
         locale,
       );

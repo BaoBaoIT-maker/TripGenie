@@ -267,7 +267,6 @@ export interface ItineraryDetail {
   description: string | null;
   destination: string | null;
   areaName?: string | null;
-  areaNameVi?: string | null;
   areaTranslations?: Record<string, string> | null;
   coverPhoto?: string | null;
   startDate: string | null; // YYYY-MM-DD

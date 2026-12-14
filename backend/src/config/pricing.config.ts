@@ -444,7 +444,6 @@ export interface PlaceCostEstimate {
 export function calculatePlaceEstimatedCost(params: {
   category?: {
     name?: string | null;
-    nameVi?: string | null;
     slug?: string | null;
   } | null;
   priceRange?: any;
@@ -453,11 +452,7 @@ export function calculatePlaceEstimatedCost(params: {
 }): PlaceCostEstimate {
   const cfg = PRICING_CONFIG.PLACE_COST_ESTIMATES;
   const catSlug = params.category?.slug?.toLowerCase() || '';
-  const catName = (
-    params.category?.nameVi ||
-    params.category?.name ||
-    ''
-  ).toLowerCase();
+  const catName = (params.category?.name || '').toLowerCase();
   const placeName = (params.placeName || '').toLowerCase();
   const levelKey = (
     params.priceLevel || cfg.DEFAULT_PRICE_LEVEL

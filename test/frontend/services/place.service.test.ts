@@ -20,7 +20,7 @@ describe("placeService.searchPlaces", () => {
           slug: "ba-na-hills",
           latitude: 15.99,
           longitude: 107.98,
-          category: { slug: "diem-tham-quan", nameVi: "Điểm tham quan" },
+          category: { slug: "diem-tham-quan", name: "Điểm tham quan" },
           coverImage: "https://example.com/bana.jpg",
           rating: 4.8,
           reviewCount: 1500,

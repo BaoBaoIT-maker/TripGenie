@@ -161,7 +161,6 @@ export function buildSearchEntityGazetteer(
     const translations = parseTranslationsMap(cat.translations);
     const rawLabels = [
       cat.name,
-      cat.nameVi ?? '',
       cat.slug.replace(/-/g, ' '),
       ...(translations ? Object.values(translations) : []),
     ];
@@ -184,7 +183,7 @@ export function buildSearchEntityGazetteer(
   for (const area of areas) {
     if (area.slug === 'viet-nam') continue;
     const translations = parseTranslationsMap(area.translations);
-    const displayName = area.nameVi || area.name;
+    const displayName = translations?.vi || area.name;
     const hasBbox =
       area.bboxMinLat != null &&
       area.bboxMaxLat != null &&
@@ -201,7 +200,6 @@ export function buildSearchEntityGazetteer(
 
     const rawNameCandidates = [
       area.name,
-      area.nameVi ?? '',
       area.slug.replace(/-/g, ' '),
       ...(translations ? Object.values(translations) : []),
       ...(Array.isArray(area.oldNames) ? area.oldNames : []),

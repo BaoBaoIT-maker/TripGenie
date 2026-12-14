@@ -40,7 +40,7 @@ describe('TripProposalsService', () => {
       ratingAvg: 4.7,
       priceRange: { min: 150000, max: 350000 },
       priceLevel: 'MEDIUM',
-      category: { name: 'Restaurant', nameVi: 'Nhà hàng', slug: 'nha-hang' },
+      category: { name: 'Nhà hàng', slug: 'nha-hang' },
       images: [{ imageUrl: 'https://example.com/be-man.jpg' }],
     },
     votes: [

@@ -57,7 +57,6 @@ export const ITINERARY_SUMMARY_SELECT = {
   area: {
     select: {
       name: true,
-      nameVi: true,
       slug: true,
       translations: true,
     },
@@ -172,7 +171,6 @@ export function mapItinerarySummary(
     destination: raw.destination ?? null,
     areaId: raw.areaId ?? null,
     areaName: raw.area?.name ?? null,
-    areaNameVi: raw.area?.nameVi ?? null,
     areaSlug: raw.area?.slug ?? null,
     areaTranslations: parseTranslationsMap(raw.area?.translations),
     startDate: raw.startDate ?? null,

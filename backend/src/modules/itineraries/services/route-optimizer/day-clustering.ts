@@ -10,7 +10,6 @@ export interface ClusterablePlace {
   ratingAvg?: unknown;
   category?: {
     name?: string | null;
-    nameVi?: string | null;
     slug?: string | null;
   } | null;
 }

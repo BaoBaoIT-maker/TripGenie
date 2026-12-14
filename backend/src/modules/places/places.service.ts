@@ -647,11 +647,11 @@ export class PlacesService {
       category: row.category_id
         ? {
             id: row.category_id,
-            name: row.category_name_vi || row.category_name || '',
+            name: row.category_name || '',
           }
         : null,
       area: row.area_id
-        ? { id: row.area_id, name: row.area_name_vi || row.area_name || '' }
+        ? { id: row.area_id, name: row.area_name || '' }
         : null,
       distanceMeters:
         row.distance_meters !== null && row.distance_meters !== undefined
@@ -839,8 +839,8 @@ export class PlacesService {
       ReturnType<IPlaceRepository['findPlacesWithoutEmbedding']>
     >[number],
   ): string {
-    const categoryName = place.category?.nameVi || place.category?.name || '';
-    const areaName = place.area?.nameVi || place.area?.name || '';
+    const categoryName = place.category?.name || '';
+    const areaName = place.area?.name || '';
     const address = place.address || '';
     const tags =
       Array.isArray(place.tags) && place.tags.length > 0
@@ -897,7 +897,7 @@ export class PlacesService {
       translations: (place as { translations?: unknown }).translations,
       address: place.address,
       district: null,
-      city: place.area?.nameVi || place.area?.name || null,
+      city: place.area?.name || null,
       latitude: Number(place.latitude),
       longitude: Number(place.longitude),
       price_level: place.priceLevel,
@@ -909,13 +909,11 @@ export class PlacesService {
       image_count: place.imageCount,
       category_id: place.category?.id,
       category_name: place.category?.name,
-      category_name_vi: place.category?.nameVi,
       category_translations: (place.category as { translations?: unknown } | null)?.translations,
       category_slug: place.category?.slug,
       category_icon_url: place.category?.iconUrl,
       area_id: place.area?.id,
       area_name: place.area?.name,
-      area_name_vi: place.area?.nameVi,
       area_translations: (place.area as { translations?: unknown } | null)?.translations,
       area_slug: place.area?.slug,
       primary_image: approvedImages[0]?.imageUrl || null,
@@ -952,7 +950,7 @@ export class PlacesService {
     return categories.map((cat) => ({
       id: cat.id,
       name: cat.name,
-      nameVi: cat.nameVi,
+      translations: parseTranslationsMap(cat.translations),
       slug: cat.slug,
       iconUrl: cat.iconUrl,
       sortOrder: cat.sortOrder,
@@ -987,7 +985,6 @@ export class PlacesService {
       return {
         id: area.id,
         name: area.name,
-        nameVi: area.nameVi,
         translations: parseTranslationsMap(area.translations),
         slug: area.slug,
         type: area.type,
@@ -1046,7 +1043,6 @@ export class PlacesService {
         ? {
             id: row.category_id,
             name: row.category_name as string,
-            nameVi: row.category_name_vi as string,
             translations: parseTranslationsMap(row.category_translations),
             slug: row.category_slug as string,
             iconUrl: row.category_icon_url ?? null,
@@ -1056,7 +1052,6 @@ export class PlacesService {
         ? {
             id: row.area_id,
             name: row.area_name as string,
-            nameVi: row.area_name_vi as string,
             translations: parseTranslationsMap(row.area_translations),
             slug: row.area_slug as string,
           }

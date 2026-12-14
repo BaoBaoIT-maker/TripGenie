@@ -17,7 +17,11 @@ import {
 } from '../../../common/utils/gemini-contents.util';
 import { withGeminiRetry } from '../../../common/utils/gemini-retry.util';
 import { formatTimeOfDay } from '../../../common/utils/time-of-day.util';
-import { AppLocale, DEFAULT_LOCALE } from '../../../common/i18n/locale.util';
+import {
+  AppLocale,
+  DEFAULT_LOCALE,
+  resolveLocalizedText,
+} from '../../../common/i18n/locale.util';
 import { t } from '../../../common/i18n/t.util';
 import { ItineraryPlannerService } from '../services/itinerary-planner.service';
 import { ItineraryAccessService } from '../services/itinerary-access.service';
@@ -986,7 +990,7 @@ Return ONLY the concise summary with no greeting or preamble.`;
       place: {
         name: string;
         address: string;
-        category?: { nameVi?: string | null; name: string } | null;
+        category?: { name: string; translations?: unknown } | null;
       };
     }>;
     sessionSummary?: string | null;
@@ -999,9 +1003,13 @@ Return ONLY the concise summary with no greeting or preamble.`;
     for (const d of itinerary.destinations) {
       if (!dayGroups[d.dayNumber]) dayGroups[d.dayNumber] = [];
       const timeStr = formatTimeOfDay(d.startTime);
-      const cat = isEn
-        ? d.place.category?.name || d.place.category?.nameVi || ''
-        : d.place.category?.nameVi || d.place.category?.name || '';
+      const cat = d.place.category
+        ? resolveLocalizedText(
+            d.place.category.name,
+            d.place.category.translations,
+            locale,
+          )
+        : '';
       dayGroups[d.dayNumber].push(
         `${timeStr ? `[${timeStr}] ` : ''}${d.place.name}${cat ? ` (${cat})` : ''} - ${d.place.address}`,
       );

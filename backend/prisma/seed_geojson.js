@@ -79,21 +79,21 @@ const LEGACY_AREA_MIGRATIONS = {
 // Các khu/điểm du lịch trọng điểm trực thuộc tỉnh mới sau sáp nhập (Phương án 2)
 const TOURIST_ZONES = [
   // Đà Nẵng scenic zones (gắn trực tiếp về da-nang)
-  { name: 'Son Tra Peninsula', nameVi: 'Bán đảo Sơn Trà', slug: 'ban-dao-son-tra', parentSlug: 'da-nang', minLat: 16.09, maxLat: 16.15, minLng: 108.24, maxLng: 108.33 },
-  { name: 'Ba Na Hills', nameVi: 'Khu du lịch Bà Nà Hills', slug: 'ba-na-hills', parentSlug: 'da-nang', minLat: 15.98, maxLat: 16.02, minLng: 107.97, maxLng: 108.01 },
-  { name: 'Marble Mountains', nameVi: 'Danh thắng Ngũ Hành Sơn', slug: 'danh-thang-ngu-hanh-son', parentSlug: 'da-nang', minLat: 16.00, maxLat: 16.02, minLng: 108.25, maxLng: 108.27 },
+  { name: 'Bán đảo Sơn Trà', en: 'Son Tra Peninsula', slug: 'ban-dao-son-tra', parentSlug: 'da-nang', minLat: 16.09, maxLat: 16.15, minLng: 108.24, maxLng: 108.33 },
+  { name: 'Khu du lịch Bà Nà Hills', en: 'Ba Na Hills', slug: 'ba-na-hills', parentSlug: 'da-nang', minLat: 15.98, maxLat: 16.02, minLng: 107.97, maxLng: 108.01 },
+  { name: 'Danh thắng Ngũ Hành Sơn', en: 'Marble Mountains', slug: 'danh-thang-ngu-hanh-son', parentSlug: 'da-nang', minLat: 16.00, maxLat: 16.02, minLng: 108.25, maxLng: 108.27 },
   // Major regional tourist hubs under post-merger provinces
-  { name: 'Hoi An', nameVi: 'Hội An', slug: 'hoi-an', parentSlug: 'da-nang', code: '503', minLat: 15.85, maxLat: 15.94, minLng: 108.28, maxLng: 108.40 },
-  { name: 'Phu Quoc', nameVi: 'Phú Quốc', slug: 'phu-quoc', parentSlug: 'an-giang', minLat: 9.99, maxLat: 10.46, minLng: 103.82, maxLng: 104.09 },
-  { name: 'Da Lat', nameVi: 'Đà Lạt', slug: 'da-lat', parentSlug: 'lam-dong', minLat: 11.82, maxLat: 12.02, minLng: 108.35, maxLng: 108.58 },
-  { name: 'Mui Ne - Phan Thiet', nameVi: 'Mũi Né - Phan Thiết', slug: 'mui-ne', parentSlug: 'lam-dong', minLat: 10.88, maxLat: 11.00, minLng: 108.08, maxLng: 108.34 },
-  { name: 'Nha Trang', nameVi: 'Nha Trang', slug: 'nha-trang', parentSlug: 'khanh-hoa', minLat: 12.16, maxLat: 12.34, minLng: 109.10, maxLng: 109.26 },
-  { name: 'Vung Tau', nameVi: 'Vũng Tàu', slug: 'vung-tau', parentSlug: 'ho-chi-minh', minLat: 10.30, maxLat: 10.46, minLng: 107.04, maxLng: 107.20 },
-  { name: 'Con Dao', nameVi: 'Côn Đảo', slug: 'con-dao', parentSlug: 'ho-chi-minh', minLat: 8.62, maxLat: 8.76, minLng: 106.54, maxLng: 106.72 },
-  { name: 'Sa Pa', nameVi: 'Sa Pa', slug: 'sa-pa', parentSlug: 'lao-cai', minLat: 22.24, maxLat: 22.42, minLng: 103.75, maxLng: 103.94 },
-  { name: 'Ha Long', nameVi: 'Hạ Long', slug: 'ha-long', parentSlug: 'quang-ninh', minLat: 20.82, maxLat: 21.02, minLng: 106.95, maxLng: 107.25 },
-  { name: 'Cat Ba', nameVi: 'Cát Bà', slug: 'cat-ba', parentSlug: 'hai-phong', minLat: 20.70, maxLat: 20.86, minLng: 106.94, maxLng: 107.12 },
-  { name: 'Ly Son', nameVi: 'Lý Sơn', slug: 'ly-son', parentSlug: 'quang-ngai', minLat: 15.36, maxLat: 15.40, minLng: 109.08, maxLng: 109.15 },
+  { name: 'Hội An', en: 'Hoi An', slug: 'hoi-an', parentSlug: 'da-nang', code: '503', minLat: 15.85, maxLat: 15.94, minLng: 108.28, maxLng: 108.40 },
+  { name: 'Phú Quốc', en: 'Phu Quoc', slug: 'phu-quoc', parentSlug: 'an-giang', minLat: 9.99, maxLat: 10.46, minLng: 103.82, maxLng: 104.09 },
+  { name: 'Đà Lạt', en: 'Da Lat', slug: 'da-lat', parentSlug: 'lam-dong', minLat: 11.82, maxLat: 12.02, minLng: 108.35, maxLng: 108.58 },
+  { name: 'Mũi Né - Phan Thiết', en: 'Mui Ne - Phan Thiet', slug: 'mui-ne', parentSlug: 'lam-dong', minLat: 10.88, maxLat: 11.00, minLng: 108.08, maxLng: 108.34 },
+  { name: 'Nha Trang', en: 'Nha Trang', slug: 'nha-trang', parentSlug: 'khanh-hoa', minLat: 12.16, maxLat: 12.34, minLng: 109.10, maxLng: 109.26 },
+  { name: 'Vũng Tàu', en: 'Vung Tau', slug: 'vung-tau', parentSlug: 'ho-chi-minh', minLat: 10.30, maxLat: 10.46, minLng: 107.04, maxLng: 107.20 },
+  { name: 'Côn Đảo', en: 'Con Dao', slug: 'con-dao', parentSlug: 'ho-chi-minh', minLat: 8.62, maxLat: 8.76, minLng: 106.54, maxLng: 106.72 },
+  { name: 'Sa Pa', en: 'Sa Pa', slug: 'sa-pa', parentSlug: 'lao-cai', minLat: 22.24, maxLat: 22.42, minLng: 103.75, maxLng: 103.94 },
+  { name: 'Hạ Long', en: 'Ha Long', slug: 'ha-long', parentSlug: 'quang-ninh', minLat: 20.82, maxLat: 21.02, minLng: 106.95, maxLng: 107.25 },
+  { name: 'Cát Bà', en: 'Cat Ba', slug: 'cat-ba', parentSlug: 'hai-phong', minLat: 20.70, maxLat: 20.86, minLng: 106.94, maxLng: 107.12 },
+  { name: 'Lý Sơn', en: 'Ly Son', slug: 'ly-son', parentSlug: 'quang-ngai', minLat: 15.36, maxLat: 15.40, minLng: 109.08, maxLng: 109.15 },
 ];
 
 function loadLocalEnv() {
@@ -173,18 +173,18 @@ function computeMainlandPolygonBbox(geometry) {
 function buildProvinceSeedRecords(geojsonData) {
   return geojsonData.features.map((feature) => {
     const props = feature.properties || {};
-    const nameVi = (props.ten_tinh || props.name || props.Ten || '').trim();
+    const name = (props.ten_tinh || props.name || props.Ten || '').trim();
     const code = String(props.ma_tinh || props.id || props.Ma || '');
-    const slug = PROVINCE_SLUG_OVERRIDES[nameVi] || slugify(nameVi);
+    const slug = PROVINCE_SLUG_OVERRIDES[name] || slugify(name);
     const type = CENTRAL_CITY_EN_NAMES[slug] ? 'CITY' : 'PROVINCE';
-    const name = CENTRAL_CITY_EN_NAMES[slug] || stripVietnameseDiacritics(nameVi);
-    const oldNames = PROVINCE_OLD_NAMES[nameVi] || [];
+    const nameEn = CENTRAL_CITY_EN_NAMES[slug] || stripVietnameseDiacritics(name);
+    const oldNames = PROVINCE_OLD_NAMES[name] || [];
     const bbox = METRO_BBOX_OVERRIDES[slug] || computeMainlandPolygonBbox(feature.geometry);
 
     return {
       slug,
       name,
-      nameVi,
+      translations: { vi: name, en: nameEn },
       type,
       code,
       oldNames,
@@ -254,17 +254,17 @@ async function seedGeoJson(existingClient = null) {
       await client.query(
         `
         INSERT INTO travel_areas (
-          name, name_vi, slug, type, code, parent_id, old_names,
+          name, translations, slug, type, code, parent_id, old_names,
           bbox_min_lat, bbox_max_lat, bbox_min_lng, bbox_max_lng, boundary
         )
         VALUES (
-          $1, $2, $3, $4::area_type_enum, $5, $6, $7,
+          $1, $2::jsonb, $3, $4::area_type_enum, $5, $6, $7,
           $8, $9, $10, $11,
           ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON($12), 4326))::geography
         )
         ON CONFLICT (slug) DO UPDATE SET
           name = EXCLUDED.name,
-          name_vi = EXCLUDED.name_vi,
+          translations = COALESCE(travel_areas.translations, '{}'::jsonb) || EXCLUDED.translations,
           type = EXCLUDED.type,
           code = EXCLUDED.code,
           parent_id = EXCLUDED.parent_id,
@@ -277,7 +277,7 @@ async function seedGeoJson(existingClient = null) {
         `,
         [
           prov.name,
-          prov.nameVi,
+          JSON.stringify(prov.translations),
           prov.slug,
           prov.type,
           prov.code,
@@ -304,11 +304,11 @@ async function seedGeoJson(existingClient = null) {
 
       await client.query(
         `
-        INSERT INTO travel_areas (name, name_vi, slug, type, code, parent_id, bbox_min_lat, bbox_max_lat, bbox_min_lng, bbox_max_lng)
-        VALUES ($1, $2, $3, 'ZONE', $4, $5, $6, $7, $8, $9)
+        INSERT INTO travel_areas (name, translations, slug, type, code, parent_id, bbox_min_lat, bbox_max_lat, bbox_min_lng, bbox_max_lng)
+        VALUES ($1, $2::jsonb, $3, 'ZONE', $4, $5, $6, $7, $8, $9)
         ON CONFLICT (slug) DO UPDATE SET
           name = EXCLUDED.name,
-          name_vi = EXCLUDED.name_vi,
+          translations = COALESCE(travel_areas.translations, '{}'::jsonb) || EXCLUDED.translations,
           type = EXCLUDED.type,
           code = COALESCE(EXCLUDED.code, travel_areas.code),
           parent_id = EXCLUDED.parent_id,
@@ -317,7 +317,7 @@ async function seedGeoJson(existingClient = null) {
           bbox_min_lng = EXCLUDED.bbox_min_lng,
           bbox_max_lng = EXCLUDED.bbox_max_lng;
         `,
-        [z.name, z.nameVi, z.slug, z.code || null, parentId, z.minLat, z.maxLat, z.minLng, z.maxLng],
+        [z.name, JSON.stringify({ vi: z.name, en: z.en }), z.slug, z.code || null, parentId, z.minLat, z.maxLat, z.minLng, z.maxLng],
       );
     }
     console.log(`Seeded ${TOURIST_ZONES.length} tourist zones.`);
@@ -354,7 +354,7 @@ function runSelfCheck() {
   assert.ok(!provinceSlugs.has('tp-ho-chi-minh'), 'Duplicate slug tp-ho-chi-minh must not exist');
 
   for (const p of provinces) {
-    assert.ok(p.name.length > 0 && p.nameVi.length > 0 && p.code.length > 0, `Missing metadata on ${p.slug}`);
+    assert.ok(p.name.length > 0 && p.translations.en.length > 0 && p.code.length > 0, `Missing metadata on ${p.slug}`);
     assert.ok(p.bbox.minLat < p.bbox.maxLat && p.bbox.minLng < p.bbox.maxLng, `Invalid bbox on ${p.slug}`);
     assert.ok(p.bbox.maxLng <= 110.0, `Mainland/metro bbox lng skewed offshore on ${p.slug}: ${p.bbox.maxLng}`);
   }

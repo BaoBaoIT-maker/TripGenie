@@ -34,15 +34,13 @@ describe('PlacesController', () => {
     primaryImage: 'https://images.tripgenie.app/artcoffee.jpg',
     category: {
       id: 1,
-      name: 'Ca phe',
-      nameVi: 'Cà phê',
+      name: 'Cà phê',
       slug: 'ca-phe',
       iconUrl: null,
     },
     area: {
       id: 1,
-      name: 'Da Nang',
-      nameVi: 'Đà Nẵng',
+      name: 'Đà Nẵng',
       slug: 'da-nang',
     },
   };
@@ -160,8 +158,7 @@ describe('PlacesController', () => {
       const mockCategories = [
         {
           id: 1,
-          name: 'Ca phe',
-          nameVi: 'Cà phê',
+          name: 'Cà phê',
           slug: 'ca-phe',
           iconUrl: null,
           sortOrder: 1,
@@ -182,8 +179,7 @@ describe('PlacesController', () => {
       const mockAreas = [
         {
           id: 1,
-          name: 'Da Nang',
-          nameVi: 'Đà Nẵng',
+          name: 'Đà Nẵng',
           slug: 'da-nang',
           type: 'PROVINCE',
           bbox: {

@@ -76,12 +76,10 @@ export interface Place {
   categorySlug?: string;
   categoryLabel: string;
   categoryName?: string;
-  categoryNameVi?: string | null;
   categoryTranslations?: Record<string, string> | null;
   areaId?: number;
   areaSlug?: string;
   areaName?: string;
-  areaNameVi?: string | null;
   areaTranslations?: Record<string, string> | null;
   address: string;
   city: string;

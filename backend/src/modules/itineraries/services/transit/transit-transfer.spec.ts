@@ -863,5 +863,14 @@ describe('Transit & Transfer Engine — Unit & Integration Test Suite', () => {
       expect(body.details.notes).toContain('After landing at');
       expect(body.allModesSummary[0].title).toBe('Flight');
     });
+
+    it('does not misclassify mainland port cities near ferry terminals as islands', () => {
+      const service = app.get(TransitService);
+      expect(service.isIslandDestination('Phú Quốc')).toBe(true);
+      expect(service.isIslandDestination('Lý Sơn')).toBe(true);
+      expect(service.isIslandDestination('Rạch Giá')).toBe(false);
+      expect(service.isIslandDestination('Hà Tiên')).toBe(false);
+      expect(service.isIslandDestination('Trần Đề')).toBe(false);
+    });
   });
 });

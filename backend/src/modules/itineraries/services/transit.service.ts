@@ -1,5 +1,4 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { TransitHubType } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { PRICING_CONFIG } from '../../../config/pricing.config';
 import { INJECT_TOKENS } from '../../../common/constants/inject-tokens';
@@ -193,40 +192,13 @@ export class TransitService {
   }
 
   /**
-   * Determine if destination is an island or isolated by water requiring sea transit.
+   * Determine if destination is an island requiring sea transit.
+   * Note: FERRY_TERMINAL hubs in DB are mainland departure ports (Rach Gia, Ha Tien, Tran De),
+   * so proximity to a ferry terminal must not classify a mainland port city as an island.
    */
-  async isIslandDestination(
-    destCity: string,
-    destLat: number,
-    destLng: number,
-    activeHubs?: TransitHubDto[],
-  ): Promise<boolean> {
+  isIslandDestination(destCity: string): boolean {
     const norm = normalizeVietnamese(destCity || '').replace(/đ/g, 'd');
-
-    if (PRICING_CONFIG.ISLAND_KEYWORDS.some((kw) => norm.includes(kw))) {
-      return true;
-    }
-
-    try {
-      const ferryHubs = activeHubs
-        ? activeHubs.filter((h) => h.hubType === TransitHubType.FERRY_TERMINAL)
-        : await this.prisma.transitHub.findMany({
-            where: { isActive: true, hubType: TransitHubType.FERRY_TERMINAL },
-          });
-      for (const hub of ferryHubs) {
-        const dist = this.computeHaversineDistance(
-          destLat,
-          destLng,
-          hub.latitude,
-          hub.longitude,
-        );
-        if (dist <= PRICING_CONFIG.INTERCITY.TRANSFER.ISLAND_PORT_DISTANCE_KM) {
-          return true;
-        }
-      }
-    } catch {}
-
-    return false;
+    return PRICING_CONFIG.ISLAND_KEYWORDS.some((kw) => norm.includes(kw));
   }
 
   /**
@@ -280,12 +252,7 @@ export class TransitService {
       destCoords.lng,
     );
 
-    const isIsland = await this.isIslandDestination(
-      destCity,
-      destCoords.lat,
-      destCoords.lng,
-      activeHubs,
-    );
+    const isIsland = this.isIslandDestination(destCity);
     const nearestFerryHub = findNearestHub(
       activeHubs,
       'FERRY_TERMINAL',

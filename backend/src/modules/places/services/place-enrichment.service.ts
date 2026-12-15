@@ -135,16 +135,17 @@ export class PlaceEnrichmentService {
         }
 
         if (pendingUpdates.length > 0 && !options.dryRun) {
-          await this.prisma.$transaction(
-            pendingUpdates.map(({ row, merged }) =>
-              this.prisma.place.update({
-                where: { id: row.id },
-                data: {
-                  translations: merged as unknown as Prisma.InputJsonValue,
-                },
-              }),
-            ),
+          const ids = pendingUpdates.map(({ row }) => row.id);
+          const payloads = pendingUpdates.map(({ merged }) =>
+            JSON.stringify(merged),
           );
+          await this.prisma.$executeRaw`
+            UPDATE places AS p
+            SET translations = u.translations::jsonb,
+                updated_at = NOW()
+            FROM UNNEST(${ids}::uuid[], ${payloads}::text[]) AS u(id, translations)
+            WHERE p.id = u.id
+          `;
         }
 
         for (const { row, merged } of pendingUpdates) {
@@ -245,14 +246,17 @@ export class PlaceEnrichmentService {
         }
 
         if (pendingUpdates.length > 0 && !options.dryRun) {
-          await this.prisma.$transaction(
-            pendingUpdates.map(({ row, mergedTags }) =>
-              this.prisma.place.update({
-                where: { id: row.id },
-                data: { tags: mergedTags },
-              }),
-            ),
+          const ids = pendingUpdates.map(({ row }) => row.id);
+          const tagPayloads = pendingUpdates.map(({ mergedTags }) =>
+            JSON.stringify(mergedTags),
           );
+          await this.prisma.$executeRaw`
+            UPDATE places AS p
+            SET tags = ARRAY(SELECT jsonb_array_elements_text(u.tags_json::jsonb)),
+                updated_at = NOW()
+            FROM UNNEST(${ids}::uuid[], ${tagPayloads}::text[]) AS u(id, tags_json)
+            WHERE p.id = u.id
+          `;
           for (const { row } of pendingUpdates) {
             updatedPlaceIds.push(row.id);
           }

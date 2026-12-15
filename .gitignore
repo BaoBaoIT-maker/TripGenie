@@ -54,6 +54,9 @@ Thumbs.db
 # Database backups
 tripgenie_backup.*
 *.dump
+*.json.gz
+backups/
+backend/backups/
 
 
 # Local uploaded media

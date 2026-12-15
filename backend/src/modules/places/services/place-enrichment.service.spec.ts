@@ -8,8 +8,7 @@ describe('PlaceEnrichmentService', () => {
   let service: PlaceEnrichmentService;
   let prisma: {
     $queryRaw: jest.Mock;
-    $transaction: jest.Mock;
-    place: { update: jest.Mock };
+    $executeRaw: jest.Mock;
   };
   let placesService: { syncEmbeddings: jest.Mock };
   let fetchSpy: jest.SpyInstance;
@@ -17,10 +16,7 @@ describe('PlaceEnrichmentService', () => {
   beforeEach(async () => {
     prisma = {
       $queryRaw: jest.fn(),
-      $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
-      place: {
-        update: jest.fn(async (args) => args),
-      },
+      $executeRaw: jest.fn().mockResolvedValue(1),
     };
     placesService = {
       syncEmbeddings: jest.fn().mockResolvedValue({
@@ -103,18 +99,15 @@ describe('PlaceEnrichmentService', () => {
     expect(result.processed).toBe(1);
     expect(result.enriched).toBe(1);
     expect(result.failed).toBe(0);
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(prisma.place.update).toHaveBeenCalledWith({
-      where: { id: 'place-1' },
-      data: {
-        translations: {
-          ja: { name: 'ドラゴン橋' },
-          en: {
-            name: 'Dragon Bridge',
-            description: 'Iconic bridge in Da Nang.',
-            address: 'Nguyen Van Linh Street, Da Nang',
-          },
-        },
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    const [, idsArg, payloadsArg] = prisma.$executeRaw.mock.calls[0];
+    expect(idsArg).toEqual(['place-1']);
+    expect(JSON.parse(payloadsArg[0])).toEqual({
+      ja: { name: 'ドラゴン橋' },
+      en: {
+        name: 'Dragon Bridge',
+        description: 'Iconic bridge in Da Nang.',
+        address: 'Nguyen Van Linh Street, Da Nang',
       },
     });
   });
@@ -153,7 +146,7 @@ describe('PlaceEnrichmentService', () => {
     expect(result.processed).toBe(2);
     expect(result.enriched).toBe(0);
     expect(result.failed).toBe(2);
-    expect(prisma.place.update).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
   it('returns samples in dryRun mode without persisting to DB', async () => {
@@ -206,8 +199,7 @@ describe('PlaceEnrichmentService', () => {
     expect(result.enriched).toBe(1);
     expect(result.samples).toHaveLength(1);
     expect(result.samples?.[0].translations.en?.name).toBe('My Khe Beach');
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.place.update).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
     expect(placesService.syncEmbeddings).not.toHaveBeenCalled();
   });
 
@@ -281,20 +273,17 @@ describe('PlaceEnrichmentService', () => {
       expect(result.processed).toBe(1);
       expect(result.enriched).toBe(1);
       expect(result.failed).toBe(0);
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(prisma.place.update).toHaveBeenCalledWith({
-        where: { id: 'place-1' },
-        data: {
-          tags: [
-            'Cà phê & Tráng miệng',
-            'Thành phố Đà Nẵng',
-            'trà sữa',
-            'mát mẻ',
-            'giá bình dân',
-            'mở cửa 24/7',
-          ],
-        },
-      });
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+      const [, idsArg, tagPayloadsArg] = prisma.$executeRaw.mock.calls[0];
+      expect(idsArg).toEqual(['place-1']);
+      expect(JSON.parse(tagPayloadsArg[0])).toEqual([
+        'Cà phê & Tráng miệng',
+        'Thành phố Đà Nẵng',
+        'trà sữa',
+        'mát mẻ',
+        'giá bình dân',
+        'mở cửa 24/7',
+      ]);
       expect(placesService.syncEmbeddings).toHaveBeenCalledWith({
         placeIds: ['place-1'],
         limit: 1,
@@ -345,8 +334,7 @@ describe('PlaceEnrichmentService', () => {
 
       expect(result.enriched).toBe(1);
       expect(result.samples?.[0].addedTags).toEqual(['hải sản', 'ven biển']);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-      expect(prisma.place.update).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
       expect(placesService.syncEmbeddings).not.toHaveBeenCalled();
     });
 

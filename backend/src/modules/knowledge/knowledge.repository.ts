@@ -78,62 +78,74 @@ export class KnowledgeRepository implements IKnowledgeRepository {
     docData: UpsertKnowledgeDocumentData,
     chunks: EmbeddedChunkData[],
   ): Promise<{ id: string; title: string; chunkCount: number }> {
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.knowledgeDocument.findFirst({
-        where: { sourceUrl: docData.sourceUrl },
-        select: { id: true },
-      });
-
-      let docId: string;
-
-      if (existing) {
-        docId = existing.id;
-        await tx.knowledgeDocument.update({
-          where: { id: docId },
-          data: {
-            title: docData.title,
-            content: docData.content,
-            areaId: docData.areaId,
-          },
+    return this.prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.knowledgeDocument.findFirst({
+          where: { sourceUrl: docData.sourceUrl },
+          select: { id: true },
         });
 
-        await tx.$executeRaw`DELETE FROM knowledge_chunks WHERE document_id = ${docId}::uuid;`;
-      } else {
-        const created = await tx.knowledgeDocument.create({
-          data: {
-            title: docData.title,
-            sourceUrl: docData.sourceUrl,
-            content: docData.content,
-            areaId: docData.areaId,
-          },
-        });
-        docId = created.id;
-      }
+        let docId: string;
 
-      // Insert embedded chunks using raw SQL for Unsupported("vector(1536)")
-      for (const item of chunks) {
-        const vectorString = `[${item.vector.join(',')}]`;
+        if (existing) {
+          docId = existing.id;
+          await tx.knowledgeDocument.update({
+            where: { id: docId },
+            data: {
+              title: docData.title,
+              content: docData.content,
+              areaId: docData.areaId,
+            },
+          });
 
-        await tx.$executeRaw`
-          INSERT INTO knowledge_chunks (
-            document_id, chunk_index, content, embedding, breadcrumbs, created_at
-          ) VALUES (
-            ${docId}::uuid,
-            ${item.index},
-            ${item.content},
-            ${vectorString}::vector,
-            ${item.breadcrumbs},
-            NOW()
-          );
-        `;
-      }
+          await tx.$executeRaw`DELETE FROM knowledge_chunks WHERE document_id = ${docId}::uuid;`;
+        } else {
+          const created = await tx.knowledgeDocument.create({
+            data: {
+              title: docData.title,
+              sourceUrl: docData.sourceUrl,
+              content: docData.content,
+              areaId: docData.areaId,
+            },
+          });
+          docId = created.id;
+        }
 
-      return {
-        id: docId,
-        title: docData.title,
-        chunkCount: chunks.length,
-      };
-    });
+        // Batch-insert all embedded chunks in 1 SQL round-trip for Unsupported("vector(1536)")
+        if (chunks.length > 0) {
+          const indices = chunks.map((item) => item.index);
+          const contents = chunks.map((item) => item.content);
+          const vectors = chunks.map((item) => `[${item.vector.join(',')}]`);
+          const breadcrumbsList = chunks.map((item) => item.breadcrumbs);
+
+          await tx.$executeRaw`
+            INSERT INTO knowledge_chunks (
+              document_id, chunk_index, content, embedding, breadcrumbs, created_at
+            )
+            SELECT
+              ${docId}::uuid,
+              u.chunk_index,
+              u.content,
+              u.vec::vector,
+              u.breadcrumbs,
+              NOW()
+            FROM UNNEST(
+              ${indices}::int[],
+              ${contents}::text[],
+              ${vectors}::text[],
+              ${breadcrumbsList}::text[]
+            ) AS u(chunk_index, content, vec, breadcrumbs);
+          `;
+        }
+
+        return {
+          id: docId,
+          title: docData.title,
+          chunkCount: chunks.length,
+        };
+      },
+      { timeout: KNOWLEDGE_CONSTANTS.INGEST_TRANSACTION_TIMEOUT_MS },
+    );
   }
 
   async searchSimilarChunks(

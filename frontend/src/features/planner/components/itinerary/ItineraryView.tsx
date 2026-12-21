@@ -204,8 +204,11 @@ export default function ItineraryView({ id }: Props) {
     }
   }, [historyMessages]);
 
+  const shouldScrollToCardRef = useRef(false);
+
   useEffect(() => {
-    if (!selectedPlaceId || effectiveTab !== 'itinerary') return;
+    if (!selectedPlaceId || effectiveTab !== 'itinerary' || !shouldScrollToCardRef.current) return;
+    shouldScrollToCardRef.current = false;
     const cardEl = document.getElementById(`itinerary-activity-${selectedPlaceId}`);
     if (cardEl) {
       cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -812,19 +815,23 @@ export default function ItineraryView({ id }: Props) {
 
   // Map inspection & jump handlers
   const handleSelectPlace = useCallback((placeId: string | null) => {
+    shouldScrollToCardRef.current = Boolean(placeId);
     setSelectedPlaceId(placeId);
     setPreviewPlace((prev) => (prev && (!placeId || placeId !== prev.id) ? null : prev));
   }, []);
 
   const handleSelectTimelinePlace = useCallback(
     (placeId: string) => {
-      handleSelectPlace(placeId);
+      shouldScrollToCardRef.current = false;
+      setSelectedPlaceId(placeId);
+      setPreviewPlace((prev) => (prev && prev.id !== placeId ? null : prev));
       setMobileTab((prev) => (prev === 'timeline' ? 'map' : prev));
     },
-    [handleSelectPlace]
+    []
   );
 
   const handleJumpToStop = useCallback((placeId: string) => {
+    shouldScrollToCardRef.current = true;
     setActiveTab('itinerary');
     setDayScope('all');
     setSelectedPlaceId(placeId);

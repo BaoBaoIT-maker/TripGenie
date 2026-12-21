@@ -1436,6 +1436,7 @@ export default function VietMap({
     const popup = new Popup({
       closeButton: true,
       closeOnClick: false,
+      focusAfterOpen: false,
       offset: MAP_CAMERA_CONFIG.POPUP_OFFSET_PX,
       maxWidth: MAP_CAMERA_CONFIG.POPUP_MAX_WIDTH,
     })

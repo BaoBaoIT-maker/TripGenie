@@ -1424,4 +1424,120 @@ describe('PlacesService', () => {
       expect(res.image.status).toBe('PENDING');
     });
   });
+
+  describe('getPlaceById external content sanitization', () => {
+    const basePlaceDetail = {
+      id: mockRawPlaceRow.id,
+      name: mockRawPlaceRow.name,
+      description: mockRawPlaceRow.description,
+      translations: null,
+      address: mockRawPlaceRow.address,
+      latitude: mockRawPlaceRow.latitude,
+      longitude: mockRawPlaceRow.longitude,
+      priceLevel: mockRawPlaceRow.price_level,
+      priceRange: { text: '120.000đ - 350.000đ', currency: 'VND' },
+      openingHours: { rawText: 'Mở cửa cả ngày (07:00 - 22:30)' },
+      phone: mockRawPlaceRow.phone,
+      website: mockRawPlaceRow.website,
+      ratingAvg: 4.8,
+      reviewCount: 412,
+      imageCount: 1,
+      tags: ['quán nướng', 'hàn quốc'],
+      attributes: {},
+      category: {
+        id: 1,
+        name: 'Nhà hàng',
+        translations: null,
+        slug: 'nha-hang',
+        iconUrl: null,
+      },
+      area: {
+        id: 33,
+        name: 'TP. Hồ Chí Minh',
+        translations: null,
+        slug: 'ho-chi-minh',
+      },
+      images: [],
+    };
+
+    it('sanitizes crawled amenities and externalReviews while stripping untrusted image hosts', async () => {
+      repository.findById.mockResolvedValue({
+        ...basePlaceDetail,
+        sources: [
+          {
+            provider: 'google_maps',
+            externalUrl: 'https://maps.google.com/?cid=123',
+            sourceRating: 4.8,
+            sourceReviewCount: 412,
+            rawData: {
+              amenities: [
+                '  Có bàn ngoài trời ',
+                'có bàn ngoài trời',
+                '',
+                'Thanh toán QR',
+              ],
+              externalReviews: [
+                {
+                  authorName: 'Khang Nguyễn',
+                  rating: 9,
+                  comment: 'Thịt nướng rất ngon!',
+                  relativeTime: '2 tháng trước',
+                  source: 'google_maps',
+                  images: [
+                    'https://lh3.googleusercontent.com/p/photo-1=w800-h600-k-no',
+                    'http://lh3.googleusercontent.com/p/insecure-http',
+                    'https://evil.example.com/tracker.png',
+                    'javascript:alert(1)',
+                  ],
+                },
+                {
+                  authorName: 'Empty Review',
+                  rating: 5,
+                  comment: '   ',
+                  images: ['https://evil.example.com/only-bad.png'],
+                },
+              ],
+            },
+          },
+        ],
+      } as unknown as Awaited<ReturnType<IPlaceRepository['findById']>>);
+
+      const dto = await service.getPlaceById(mockRawPlaceRow.id);
+
+      expect(dto.amenities).toEqual(['Có bàn ngoài trời', 'Thanh toán QR']);
+      expect(dto.externalReviews).toEqual([
+        {
+          authorName: 'Khang Nguyễn',
+          rating: 5,
+          comment: 'Thịt nướng rất ngon!',
+          relativeTime: '2 tháng trước',
+          images: ['https://lh3.googleusercontent.com/p/photo-1=w800-h600-k-no'],
+          provider: 'google_maps',
+        },
+      ]);
+      expect(
+        (dto.sources[0] as unknown as Record<string, unknown>).rawData,
+      ).toBeUndefined();
+    });
+
+    it('returns empty arrays safely when sources have null or malformed rawData', async () => {
+      repository.findById.mockResolvedValue({
+        ...basePlaceDetail,
+        sources: [
+          {
+            provider: 'google_maps',
+            externalUrl: null,
+            sourceRating: null,
+            sourceReviewCount: null,
+            rawData: 'malformed-string',
+          },
+        ],
+      } as unknown as Awaited<ReturnType<IPlaceRepository['findById']>>);
+
+      const dto = await service.getPlaceById(mockRawPlaceRow.id);
+
+      expect(dto.amenities).toEqual([]);
+      expect(dto.externalReviews).toEqual([]);
+    });
+  });
 });

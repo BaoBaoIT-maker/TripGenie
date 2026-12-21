@@ -69,6 +69,7 @@ export type PlaceDetail = Prisma.PlaceGetPayload<{
         externalUrl: true;
         sourceRating: true;
         sourceReviewCount: true;
+        rawData: true;
       };
     };
   };

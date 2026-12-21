@@ -352,3 +352,17 @@ export const PLACE_REVIEW_ERRORS = {
     message: 'Đường dẫn hình ảnh đính kèm không hợp lệ.',
   },
 } as const;
+
+export const PLACE_EXTERNAL_CONTENT_CONFIG = {
+  MAX_EXTERNAL_REVIEWS: 3,
+  MAX_IMAGES_PER_EXTERNAL_REVIEW: 3,
+  MAX_AMENITIES: 12,
+  MAX_COMMENT_LENGTH: 1500,
+  MAX_AUTHOR_NAME_LENGTH: 120,
+  MAX_RELATIVE_TIME_LENGTH: 60,
+  MAX_AMENITY_LENGTH: 80,
+  MIN_RATING: 1,
+  MAX_RATING: 5,
+  ALLOWED_IMAGE_HOST_SUFFIX: '.googleusercontent.com',
+  GOOGLE_MAPS_PROVIDER: 'google_maps',
+} as const;

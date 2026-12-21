@@ -462,6 +462,7 @@ export class PlacesRepository implements IPlaceRepository {
             externalUrl: true,
             sourceRating: true,
             sourceReviewCount: true,
+            rawData: true,
           },
         },
       },

@@ -64,3 +64,7 @@ backend/uploads/
 
 # Generated crawler datasets and local backups
 backend/src/modules/crawler/data/
+
+# Playwright persistent Google session profile
+.playwright-google-profile/
+backend/.playwright-google-profile/

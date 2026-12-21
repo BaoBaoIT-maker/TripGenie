@@ -104,6 +104,18 @@ export interface Place {
   attributes?: PlaceAttributes;
   featured?: boolean;
   distanceKm?: number;
+  amenities?: string[];
+  externalReviews?: PlaceExternalReview[];
+  googleMapsUrl?: string;
+}
+
+export interface PlaceExternalReview {
+  authorName: string;
+  rating: number;
+  comment: string;
+  relativeTime: string | null;
+  images: string[];
+  provider: string;
 }
 
 export const PLACE_REVIEW_UI_CONFIG = {
@@ -111,6 +123,7 @@ export const PLACE_REVIEW_UI_CONFIG = {
   MAX_RATING: 5,
   MAX_COMMENT_LENGTH: 1500,
   MAX_IMAGES: 4,
+  MAX_DISPLAY_TAGS: 6,
   PAGE_SIZE: 6,
   SKELETON_COUNT: 3,
   RATING_TIERS: [5, 4, 3, 2, 1] as const,

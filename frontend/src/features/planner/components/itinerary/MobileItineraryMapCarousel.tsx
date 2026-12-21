@@ -43,11 +43,16 @@ export function MobileItineraryMapCarousel({
 
   // Auto-scroll selected card to center of carousel when selectedPlaceId changes
   useEffect(() => {
-    if (!selectedPlaceId) return;
+    const container = containerRef.current;
+    if (!selectedPlaceId || !container || container.clientWidth === 0) return;
     const cardEl = document.getElementById(`mobile-itinerary-stop-${selectedPlaceId}`);
     if (cardEl) {
       isProgrammaticScrollRef.current = true;
-      cardEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      const targetLeft =
+        cardEl.offsetLeft -
+        container.offsetLeft -
+        (container.clientWidth - cardEl.clientWidth) / 2;
+      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
       const timer = setTimeout(() => {
         isProgrammaticScrollRef.current = false;
       }, 450);

@@ -405,9 +405,9 @@ function ExploreContent() {
   const [keyword, setKeyword] = useState<string>(parsedQuery.keyword || "");
   const [selectedAreaId, setSelectedAreaId] = useState<number | "all">(parsedQuery.areaId || "all");
   const [selectedSuperCategoryId, setSelectedSuperCategoryId] = useState<string>(parsedQuery.category || "all");
-  const [selectedSort, setSelectedSort] = useState<ExploreSort>(parsedQuery.sort || "rating");
+  const [selectedSort, setSelectedSort] = useState<ExploreSort>(parsedQuery.sort || "reviews");
   const clearDistanceSort = useCallback(() => {
-    setSelectedSort((prev) => (prev === "distance" ? "rating" : prev));
+    setSelectedSort((prev) => (prev === "distance" ? "reviews" : prev));
   }, []);
 
   // Multi-criteria GPS & Radius & Quality Filters
@@ -657,7 +657,7 @@ function ExploreContent() {
         pinNearbyCenter || (useGpsSearch && userLocation) || keyword.trim()
       );
       const effectiveSortBy =
-        selectedSort === "distance" && !canSortByDistance ? "rating" : selectedSort;
+        selectedSort === "distance" && !canSortByDistance ? "reviews" : selectedSort;
 
       const res = await placeService.searchPlaces({
         keyword: keyword.trim() || undefined,
@@ -930,7 +930,7 @@ function ExploreContent() {
     setQueryAnalysis(null);
     setSelectedAreaId("all");
     setSelectedSuperCategoryId("all");
-    setSelectedSort("rating");
+    setSelectedSort("reviews");
     setUseGpsSearch(false);
     setRadiusKm(5);
     setIsRadiusOverridden(false);

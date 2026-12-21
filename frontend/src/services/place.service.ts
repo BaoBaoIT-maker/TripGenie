@@ -5,6 +5,7 @@ import {
   PendingContributedPhoto,
   Place,
   PlaceCategory,
+  PlaceExternalReview,
   PlaceReviewMutationResponse,
   PlaceReviewsResponse,
   PlaceTranslationFields,
@@ -186,6 +187,7 @@ export interface BackendPlaceItem {
   website?: string | null;
   openingHours?: Record<string, unknown> | null;
   isOpenNow?: boolean | null;
+  priceRange?: unknown;
   primaryImage?: string | null;
   images?: Array<
     | string
@@ -213,6 +215,23 @@ export interface BackendPlaceItem {
   } | null;
   similarityScore?: number | null;
   distanceMeters?: number | null;
+  sources?: Array<{ provider?: string; externalUrl?: string | null }>;
+  amenities?: string[];
+  externalReviews?: PlaceExternalReview[];
+}
+
+function normalizeOpeningHoursText(
+  openingHours?: Record<string, unknown> | null,
+): string | undefined {
+  const raw =
+    openingHours && typeof openingHours.rawText === "string"
+      ? openingHours.rawText.trim()
+      : "";
+  if (!raw) return undefined;
+  const cleaned = raw
+    .replace(/[·•]\s*(Xem thêm giờ|See more hours)\s*$/i, "")
+    .trim();
+  return cleaned || undefined;
 }
 
 export function optimizeImageUrl(rawUrl?: string | null): string {
@@ -279,6 +298,18 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
 
   const realRating = dto.ratingAvg ? Number(dto.ratingAvg) : 0;
   const realReviews = dto.reviewCount ? Number(dto.reviewCount) : 0;
+  const rawPriceRangeText =
+    dto.priceRange &&
+    typeof dto.priceRange === "object" &&
+    !Array.isArray(dto.priceRange) &&
+    typeof (dto.priceRange as { text?: unknown }).text === "string"
+      ? (dto.priceRange as { text: string }).text.trim()
+      : "";
+  const googleMapsUrl = Array.isArray(dto.sources)
+    ? dto.sources.find(
+        (src) => src.provider === "google_maps" && Boolean(src.externalUrl?.trim())
+      )?.externalUrl?.trim() || undefined
+    : undefined;
 
   return {
     id: dto.id,
@@ -308,7 +339,7 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
     rating: realRating,
     reviewCount: realReviews,
     priceLevel,
-    priceRangeText,
+    priceRangeText: rawPriceRangeText || priceRangeText,
     images: imagesList,
     pendingContributedImages,
     coverImage,
@@ -317,6 +348,14 @@ export function mapBackendPlaceToPlace(dto: BackendPlaceItem): Place {
     tags,
     matchScore,
     isOpenNow: dto.isOpenNow ?? null,
+    openingHoursText: normalizeOpeningHoursText(dto.openingHours),
+    amenities: Array.isArray(dto.amenities)
+      ? dto.amenities.filter((item) => typeof item === "string" && item.trim().length > 0)
+      : undefined,
+    externalReviews: Array.isArray(dto.externalReviews)
+      ? dto.externalReviews
+      : undefined,
+    googleMapsUrl,
     attributes:
       dto.attributes && typeof dto.attributes === "object"
         ? dto.attributes

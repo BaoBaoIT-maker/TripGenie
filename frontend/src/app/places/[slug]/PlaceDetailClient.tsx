@@ -17,7 +17,7 @@ import { SectionHeader } from "@/components/common/SectionHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
 import { placeService } from "@/services/place.service";
-import { Place } from "@/types/place";
+import { PLACE_REVIEW_UI_CONFIG, Place } from "@/types/place";
 import { toast } from "sonner";
 import { useGeolocation } from "@/features/map/hooks/use-geolocation";
 import { buildExploreHref } from "@/features/map/lib/explore-query";
@@ -235,10 +235,27 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
   const hasPracticalDetails = Boolean(
     priceDisplay ||
       openStatusDisplay ||
+      place.openingHoursText ||
       place.phone ||
       place.website ||
       cityDisplay
   );
+
+  const redundantTagKeys = new Set(
+    [place.categoryName, place.categoryLabel, place.city, place.areaName]
+      .filter((val): val is string => Boolean(val?.trim()))
+      .map((val) => val.trim().toLowerCase())
+  );
+  const displayTags = (place.tags || [])
+    .map((tag) => tag.trim())
+    .filter((tag, idx, arr) => {
+      if (!tag) return false;
+      const lower = tag.toLowerCase();
+      if (redundantTagKeys.has(lower)) return false;
+      return arr.findIndex((item) => item.trim().toLowerCase() === lower) === idx;
+    })
+    .slice(0, PLACE_REVIEW_UI_CONFIG.MAX_DISPLAY_TAGS);
+  const amenities = place.amenities ?? [];
 
   return (
     <div className="max-w-[1280px] mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 space-y-6 pb-16 font-sans text-[#10243A]">
@@ -535,13 +552,25 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
         {/* Left Column: Place Details (Span 8) */}
         <div className="lg:col-span-8 space-y-6">
           {/* Description Card */}
-          <div className="rounded-2xl border border-slate-200/85 bg-white p-6 space-y-3 shadow-2xs">
+          <div className="rounded-2xl border border-slate-200/85 bg-white p-6 space-y-3.5 shadow-2xs">
             <h2 className="text-lg font-extrabold text-[#10243A] tracking-tight">
               {pd.aboutHeading}
             </h2>
             <p className="text-sm text-slate-700 font-medium leading-relaxed whitespace-pre-line">
               {getPlaceDescription(place, locale)}
             </p>
+            {displayTags.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {displayTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#F5F9FF] border border-[#D6E8FA] text-xs font-semibold text-[#10243A]"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Factual Practical Information Card */}
@@ -571,7 +600,7 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                   </div>
                 )}
 
-                {openStatusDisplay && (
+                {(openStatusDisplay || place.openingHoursText) && (
                   <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
                     <div className="size-8 rounded-lg bg-white border border-slate-200/80 text-[#10243A] flex items-center justify-center shrink-0">
                       <i
@@ -579,13 +608,26 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
                         aria-hidden="true"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-slate-500 font-medium">
                         {pd.statusLabel}
                       </div>
-                      <div className="text-sm font-bold text-[#10243A] mt-0.5 tabular-nums">
-                        {openStatusDisplay}
-                      </div>
+                      {openStatusDisplay && (
+                        <div className="text-sm font-bold text-[#10243A] mt-0.5 tabular-nums">
+                          {openStatusDisplay}
+                        </div>
+                      )}
+                      {place.openingHoursText && (
+                        <div
+                          className={
+                            openStatusDisplay
+                              ? "text-xs font-medium text-slate-600 mt-0.5 tabular-nums"
+                              : "text-sm font-bold text-[#10243A] mt-0.5 tabular-nums"
+                          }
+                        >
+                          {place.openingHoursText}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -651,6 +693,29 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
             </div>
           )}
 
+          {/* Amenities Card (Only shown when real crawled amenities exist) */}
+          {amenities.length > 0 && (
+            <div className="rounded-2xl border border-slate-200/85 bg-white p-6 space-y-4 shadow-2xs">
+              <h2 className="text-lg font-extrabold text-[#10243A] tracking-tight">
+                {pd.amenitiesHeading}
+              </h2>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                {amenities.map((amenity) => (
+                  <li
+                    key={amenity}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200/80 flex items-center gap-2.5 text-[#10243A] font-semibold"
+                  >
+                    <i
+                      className="fa-solid fa-circle-check text-[#0194F3] text-sm shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{amenity}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Community Reviews & Ratings Section */}
           <PlaceReviewsSection
             placeId={place.id}
@@ -658,6 +723,8 @@ export default function PlaceDetailClient({ params }: PlaceDetailClientProps) {
             placeSlug={initialSlug || place.slug}
             initialRating={place.rating}
             initialReviewCount={place.reviewCount}
+            externalReviews={place.externalReviews}
+            externalSourceUrl={place.googleMapsUrl}
             onPlaceRatingUpdated={(rating, reviewCount) =>
               setPlace((prev) =>
                 prev ? { ...prev, rating, reviewCount } : prev

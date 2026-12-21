@@ -37,6 +37,15 @@ export class PlaceSourceDto {
   sourceReviewCount: number | null;
 }
 
+export class PlaceExternalReviewDto {
+  authorName: string;
+  rating: number;
+  comment: string;
+  relativeTime: string | null;
+  images: string[];
+  provider: string;
+}
+
 export class PlaceItemDto {
   id: string;
   name: string;
@@ -68,6 +77,8 @@ export class PlaceDetailDto extends PlaceItemDto {
   attributes: Record<string, unknown>;
   images: PlaceImageDto[];
   sources: PlaceSourceDto[];
+  amenities: string[];
+  externalReviews: PlaceExternalReviewDto[];
 }
 
 export class PaginationMetaDto {

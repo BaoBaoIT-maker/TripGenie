@@ -17,6 +17,7 @@ import { AdminEventsService } from '../admin/events/admin-events.service';
 import { AdminLiveEventType } from '../admin/events/admin-events.constants';
 import {
   PLACE_ENRICHMENT_CONFIG,
+  PLACE_EXTERNAL_CONTENT_CONFIG,
   PLACE_PHOTO_CONTRIBUTION_CONFIG,
   PLACE_SEARCH_CONFIG,
 } from './places.constants';
@@ -45,6 +46,7 @@ import {
   AppliedSearchFiltersDto,
   PaginatedPlacesResponseDto,
   PlaceDetailDto,
+  PlaceExternalReviewDto,
   PlaceItemDto,
   CategoryItemDto,
   TravelAreaItemDto,
@@ -920,6 +922,9 @@ export class PlacesService {
       distance_meters: null,
     });
 
+    const { amenities, externalReviews } =
+      this.extractSanitizedExternalContent(place.sources || []);
+
     return {
       ...baseDto,
       priceRange: place.priceRange as Record<string, unknown> | null,
@@ -939,7 +944,114 @@ export class PlacesService {
         sourceRating: src.sourceRating,
         sourceReviewCount: src.sourceReviewCount,
       })),
+      amenities,
+      externalReviews,
     };
+  }
+
+  /**
+   * Trust-boundary sanitizer for external crawled payload stored in `place_sources.raw_data`.
+   * Validates types, clamps ratings/lengths, deduplicates amenities, and restricts image URLs
+   * strictly to HTTPS Google User Content hosts before exposing them via the public API.
+   */
+  private extractSanitizedExternalContent(
+    sources: Array<{ provider: string; rawData?: unknown }>,
+  ): {
+    amenities: string[];
+    externalReviews: PlaceExternalReviewDto[];
+  } {
+    const cfg = PLACE_EXTERNAL_CONTENT_CONFIG;
+    const amenities: string[] = [];
+    const seenAmenities = new Set<string>();
+    const externalReviews: PlaceExternalReviewDto[] = [];
+
+    const isTrustedImageUrl = (rawUrl: unknown): rawUrl is string => {
+      if (typeof rawUrl !== 'string') return false;
+      try {
+        const parsed = new URL(rawUrl.trim());
+        return (
+          parsed.protocol === 'https:' &&
+          parsed.hostname
+            .toLowerCase()
+            .endsWith(cfg.ALLOWED_IMAGE_HOST_SUFFIX)
+        );
+      } catch {
+        return false;
+      }
+    };
+
+    for (const src of sources) {
+      const raw = src.rawData;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const record = raw as Record<string, unknown>;
+
+      if (Array.isArray(record.amenities)) {
+        for (const item of record.amenities) {
+          if (amenities.length >= cfg.MAX_AMENITIES) break;
+          if (typeof item !== 'string') continue;
+          const clean = item.trim().slice(0, cfg.MAX_AMENITY_LENGTH);
+          if (!clean) continue;
+          const key = clean.toLowerCase();
+          if (seenAmenities.has(key)) continue;
+          seenAmenities.add(key);
+          amenities.push(clean);
+        }
+      }
+
+      if (Array.isArray(record.externalReviews)) {
+        for (const entry of record.externalReviews) {
+          if (externalReviews.length >= cfg.MAX_EXTERNAL_REVIEWS) break;
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+            continue;
+          }
+          const rev = entry as Record<string, unknown>;
+
+          const authorName =
+            typeof rev.authorName === 'string'
+              ? rev.authorName.trim().slice(0, cfg.MAX_AUTHOR_NAME_LENGTH)
+              : '';
+          const numericRating = Number(rev.rating);
+          if (!authorName || !Number.isFinite(numericRating)) continue;
+
+          const rating = Math.min(
+            cfg.MAX_RATING,
+            Math.max(cfg.MIN_RATING, Math.round(numericRating)),
+          );
+          const comment =
+            typeof rev.comment === 'string'
+              ? rev.comment.trim().slice(0, cfg.MAX_COMMENT_LENGTH)
+              : '';
+          const relativeTime =
+            typeof rev.relativeTime === 'string' && rev.relativeTime.trim()
+              ? rev.relativeTime.trim().slice(0, cfg.MAX_RELATIVE_TIME_LENGTH)
+              : null;
+          const images = Array.isArray(rev.images)
+            ? rev.images
+                .filter(isTrustedImageUrl)
+                .map((url) => url.trim())
+                .slice(0, cfg.MAX_IMAGES_PER_EXTERNAL_REVIEW)
+            : [];
+
+          if (!comment && images.length === 0) continue;
+
+          const provider =
+            typeof rev.source === 'string' && rev.source.trim()
+              ? rev.source.trim()
+              : src.provider || cfg.GOOGLE_MAPS_PROVIDER;
+
+          externalReviews.push({
+            authorName,
+            rating,
+            comment,
+            relativeTime,
+            images,
+            provider,
+          });
+        }
+      }
+    }
+
+    return { amenities, externalReviews };
   }
 
   /**

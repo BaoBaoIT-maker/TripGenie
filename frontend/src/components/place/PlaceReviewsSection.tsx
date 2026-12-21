@@ -17,6 +17,7 @@ import { placeService } from "@/services/place.service";
 import {
   PLACE_REVIEW_UI_CONFIG,
   type CreatePlaceReviewPayload,
+  type PlaceExternalReview,
   type PlaceReviewItem,
   type PlaceReviewSortMode,
   type UpdatePlaceReviewPayload,
@@ -28,6 +29,8 @@ interface PlaceReviewsSectionProps {
   placeSlug: string;
   initialRating: number;
   initialReviewCount: number;
+  externalReviews?: PlaceExternalReview[];
+  externalSourceUrl?: string;
   onPlaceRatingUpdated?: (ratingAvg: number, reviewCount: number) => void;
 }
 
@@ -37,6 +40,8 @@ export function PlaceReviewsSection({
   placeSlug,
   initialRating,
   initialReviewCount,
+  externalReviews = [],
+  externalSourceUrl,
   onPlaceRatingUpdated,
 }: PlaceReviewsSectionProps) {
   const router = useRouter();
@@ -402,37 +407,55 @@ export function PlaceReviewsSection({
           </button>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-[#F8FAFC] p-8 text-center space-y-2.5">
-          <div className="size-10 mx-auto rounded-full bg-white border border-slate-200/80 text-slate-400 flex items-center justify-center">
-            <i className="fa-regular fa-comment-dots text-base" aria-hidden="true" />
-          </div>
-          <h3 className="text-sm font-bold text-[#10243A]">
-            {hasActiveFilters ? r.emptyFilteredTitle : r.emptyTitle}
-          </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-            {hasActiveFilters ? r.emptyFilteredDesc : r.emptyDesc}
-          </p>
-          {hasActiveFilters ? (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-[#10243A] cursor-pointer"
-            >
-              {r.resetFilter}
-            </button>
-          ) : (
-            !ownedReview && (
+        !hasActiveFilters && externalReviews.length > 0 ? (
+          <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-medium text-slate-600">
+              {r.beFirstCompact}
+            </p>
+            {!ownedReview && (
               <button
                 type="button"
                 onClick={handleOpenCreateModal}
-                className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0194F3] hover:bg-[#0084DE] text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0194F3] hover:bg-[#0084DE] text-white text-xs font-bold shrink-0 cursor-pointer"
               >
                 <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
                 <span>{r.writeButton}</span>
               </button>
-            )
-          )}
-        </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-[#F8FAFC] p-8 text-center space-y-2.5">
+            <div className="size-10 mx-auto rounded-full bg-white border border-slate-200/80 text-slate-400 flex items-center justify-center">
+              <i className="fa-regular fa-comment-dots text-base" aria-hidden="true" />
+            </div>
+            <h3 className="text-sm font-bold text-[#10243A]">
+              {hasActiveFilters ? r.emptyFilteredTitle : r.emptyTitle}
+            </h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+              {hasActiveFilters ? r.emptyFilteredDesc : r.emptyDesc}
+            </p>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-[#10243A] cursor-pointer"
+              >
+                {r.resetFilter}
+              </button>
+            ) : (
+              !ownedReview && (
+                <button
+                  type="button"
+                  onClick={handleOpenCreateModal}
+                  className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0194F3] hover:bg-[#0084DE] text-white text-xs font-bold cursor-pointer"
+                >
+                  <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                  <span>{r.writeButton}</span>
+                </button>
+              )
+            )}
+          </div>
+        )
       ) : visibleItems.length > 0 || totalPages > 1 ? (
         <div className="space-y-4">
           {visibleItems.map((review) => {
@@ -484,6 +507,116 @@ export function PlaceReviewsSection({
           )}
         </div>
       ) : null}
+
+      {/* Google Maps Reference Reviews (Only shown when crawled externalReviews exist & unfiltered) */}
+      {!hasActiveFilters && externalReviews.length > 0 && (
+        <div className="pt-4 border-t border-slate-200/80 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#10243A]">
+                {r.externalHeading}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {r.externalDisclaimer}
+              </p>
+            </div>
+            {externalSourceUrl && (
+              <a
+                href={externalSourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-[#F0F7FF] hover:text-[#0194F3] hover:border-[#0194F3]/40 text-xs font-semibold text-[#10243A] transition-colors shrink-0"
+              >
+                <span>{r.viewOnGoogleMaps}</span>
+                <i
+                  className="fa-solid fa-arrow-up-right-from-square text-[10px]"
+                  aria-hidden="true"
+                />
+              </a>
+            )}
+          </div>
+
+          <div className="space-y-3.5">
+            {externalReviews.map((ext, idx) => {
+              const initialLetter =
+                ext.authorName.trim().charAt(0).toUpperCase() ||
+                PLACE_REVIEW_UI_CONFIG.FALLBACK_AVATAR_INITIAL;
+              return (
+                <article
+                  key={`${ext.authorName}-${idx}`}
+                  className="p-4 rounded-xl border border-slate-200/80 bg-[#F8FAFC] space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="size-9 rounded-full bg-white border border-slate-200/90 text-[#10243A] font-extrabold text-xs flex items-center justify-center shrink-0">
+                        {initialLetter}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#10243A] truncate">
+                          {ext.authorName}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <RatingStars rating={ext.rating} size="sm" />
+                          {ext.relativeTime && (
+                            <span className="text-[11px] font-medium text-slate-500">
+                              {ext.relativeTime}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200/80 text-[11px] font-semibold text-slate-600 shrink-0">
+                      <i
+                        className="fa-solid fa-location-dot text-[#0194F3] text-[10px]"
+                        aria-hidden="true"
+                      />
+                      <span>{r.externalSourceBadge}</span>
+                    </span>
+                  </div>
+
+                  {ext.comment && (
+                    <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                      {ext.comment}
+                    </p>
+                  )}
+
+                  {ext.images && ext.images.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {ext.images.map((imgUrl, imgIdx) => (
+                        <button
+                          key={`${imgUrl}-${imgIdx}`}
+                          type="button"
+                          onClick={() =>
+                            setLightboxState({
+                              images: ext.images,
+                              index: imgIdx,
+                            })
+                          }
+                          aria-label={t("place.reviews.photoAlt", {
+                            index: imgIdx + 1,
+                          })}
+                          className="size-20 rounded-xl overflow-hidden border border-slate-200/80 hover:opacity-90 transition-opacity cursor-pointer shrink-0 bg-slate-100"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={imgUrl}
+                            alt={t("place.reviews.photoAlt", {
+                              index: imgIdx + 1,
+                            })}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Write / Edit Review Dialog */}
       {isModalOpen && (

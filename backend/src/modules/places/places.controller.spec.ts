@@ -208,6 +208,8 @@ describe('PlacesController', () => {
         attributes: {},
         images: [],
         sources: [],
+        amenities: [],
+        externalReviews: [],
       };
       service.getPlaceById.mockResolvedValue(mockDetail);
 

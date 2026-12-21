@@ -58,6 +58,12 @@ import { EditDestinationDialog } from './EditDestinationDialog';
 import { EditItineraryMetaDialog } from './EditItineraryMetaDialog';
 import { ItineraryHeroHeader } from './ItineraryHeroHeader';
 import ItineraryMap from './ItineraryMap';
+
+const TIMELINE_SCROLL_CONFIG = {
+  DESKTOP_BREAKPOINT_PX: 1024,
+  STICKY_HEADER_OFFSET_PX: 128,
+  CENTER_DEADZONE_PX: 80,
+} as const;
 import { ItineraryPrintSheet } from './ItineraryPrintSheet';
 import ItineraryTimeline from './ItineraryTimeline';
 import { MobileItineraryMapCarousel, type MobileItineraryStop } from './MobileItineraryMapCarousel';
@@ -210,9 +216,20 @@ export default function ItineraryView({ id }: Props) {
     if (!selectedPlaceId || effectiveTab !== 'itinerary' || !shouldScrollToCardRef.current) return;
     shouldScrollToCardRef.current = false;
     const cardEl = document.getElementById(`itinerary-activity-${selectedPlaceId}`);
-    if (cardEl) {
-      cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (!cardEl || cardEl.clientHeight === 0) return;
+
+    const rect = cardEl.getBoundingClientRect();
+    const cardCenter = rect.top + rect.height / 2;
+    const viewportCenter = (TIMELINE_SCROLL_CONFIG.STICKY_HEADER_OFFSET_PX + window.innerHeight) / 2;
+    if (Math.abs(cardCenter - viewportCenter) <= TIMELINE_SCROLL_CONFIG.CENTER_DEADZONE_PX) {
+      return;
     }
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cardEl.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
   }, [selectedPlaceId, effectiveTab]);
 
   const days = useMemo(() => data?.days ?? [], [data?.days]);
@@ -822,7 +839,9 @@ export default function ItineraryView({ id }: Props) {
 
   const handleSelectTimelinePlace = useCallback(
     (placeId: string) => {
-      shouldScrollToCardRef.current = false;
+      shouldScrollToCardRef.current =
+        typeof window !== 'undefined' &&
+        window.innerWidth >= TIMELINE_SCROLL_CONFIG.DESKTOP_BREAKPOINT_PX;
       setSelectedPlaceId(placeId);
       setPreviewPlace((prev) => (prev && prev.id !== placeId ? null : prev));
       setMobileTab((prev) => (prev === 'timeline' ? 'map' : prev));

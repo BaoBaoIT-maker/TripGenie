@@ -1,4 +1,6 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
+import { SEO_CONFIG, buildPlaceJsonLd, serializeJsonLd } from '@/config/seo';
 import { placeService } from '@/services/place.service';
 import PlaceDetailClient from './PlaceDetailClient';
 
@@ -6,10 +8,12 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
+const getCachedPlace = cache((slug: string) => placeService.getPlaceBySlug(slug));
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
-    const place = await placeService.getPlaceBySlug(slug);
+    const place = await getCachedPlace(slug);
     if (!place) {
       return {
         title: 'Chi tiết địa điểm',
@@ -25,16 +29,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const imageUrl =
       place.coverImage ||
       place.images?.[0] ||
-      '/images/curated/da-nang.jpg';
+      SEO_CONFIG.DEFAULT_OG_IMAGE;
 
     return {
       title: placeTitle,
       description,
+      alternates: {
+        canonical: `/places/${place.id}`,
+      },
       openGraph: {
         title: `${placeTitle} | TripGenie`,
         description,
         type: 'article',
-        url: `/places/${slug}`,
+        url: `/places/${place.id}`,
         images: [
           {
             url: imageUrl,
@@ -60,5 +67,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PlaceDetailPage({ params }: Props) {
-  return <PlaceDetailClient params={params} />;
+  const { slug } = await params;
+  const place = await getCachedPlace(slug).catch(() => null);
+
+  return (
+    <>
+      {place && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd(buildPlaceJsonLd(place)),
+          }}
+        />
+      )}
+      <PlaceDetailClient params={params} />
+    </>
+  );
 }

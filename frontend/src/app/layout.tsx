@@ -13,6 +13,7 @@ import {
   type Locale,
 } from "@/i18n/config";
 import { getMessages } from "@/i18n/core";
+import { SEO_CONFIG } from "@/config/seo";
 
 const inter = Inter({
   variable: "--font-sans",
@@ -31,9 +32,6 @@ const playfair = Playfair_Display({
   display: "swap",
 });
 
-const APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL || "https://tripgenie-vn.vercel.app";
-
 async function resolveServerLocale(): Promise<Locale> {
   const cookieStore = await cookies();
   return parseLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
@@ -44,7 +42,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const { meta } = getMessages(locale);
 
   return {
-    metadataBase: new URL(APP_URL),
+    metadataBase: new URL(SEO_CONFIG.SITE_URL),
+    alternates: {
+      canonical: "/",
+    },
     title: {
       default: meta.siteTitle,
       template: "%s | TripGenie",
@@ -78,13 +79,13 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       locale: LOCALE_METADATA[locale].ogLocale,
-      url: APP_URL,
-      siteName: "TripGenie Vietnam",
+      url: SEO_CONFIG.SITE_URL,
+      siteName: SEO_CONFIG.SITE_NAME,
       title: meta.siteTitle,
       description: meta.ogDescription,
       images: [
         {
-          url: "/images/curated/da-nang.jpg",
+          url: SEO_CONFIG.DEFAULT_OG_IMAGE,
           width: 1200,
           height: 630,
           alt: meta.siteTitle,
@@ -95,7 +96,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: meta.siteTitle,
       description: meta.ogDescription,
-      images: ["/images/curated/da-nang.jpg"],
+      images: [SEO_CONFIG.DEFAULT_OG_IMAGE],
       creator: "@tripgenie_vn",
     },
   };

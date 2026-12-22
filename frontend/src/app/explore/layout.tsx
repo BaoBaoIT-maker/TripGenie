@@ -3,6 +3,9 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Khám phá địa điểm du lịch',
   description: 'Khám phá hàng ngàn điểm đến, danh lam thắng cảnh, ẩm thực và văn hoá đặc sắc trên khắp Việt Nam với bản đồ tương tác.',
+  alternates: {
+    canonical: '/explore',
+  },
   openGraph: {
     title: 'Khám phá địa điểm du lịch | TripGenie',
     description: 'Khám phá hàng ngàn điểm đến, danh lam thắng cảnh, ẩm thực và văn hoá đặc sắc trên khắp Việt Nam với bản đồ tương tác.',

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { placeService } from "@/services/place.service";
+import { mapBackendPlaceToPlace, placeService } from "@/services/place.service";
+import { buildPlaceJsonLd, serializeJsonLd } from "@/config/seo";
 import { apiClient } from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", () => ({
@@ -70,5 +71,83 @@ describe("placeService.searchPlaces", () => {
     expect(apiClient).toHaveBeenCalledWith(
       expect.stringContaining("sortBy=NAME&sortOrder=ASC")
     );
+  });
+
+  it("maps openingHoursText cleanly, prefers priceRange.text, and preserves amenities & externalReviews", () => {
+    const mapped = mapBackendPlaceToPlace({
+      id: "place-999",
+      name: "Quán Nướng Sài Gòn",
+      address: "123 Lê Lợi",
+      latitude: 10.77,
+      longitude: 106.69,
+      openingHours: { rawText: "Đang mở cửa · Đóng cửa vào 22:00·Xem thêm giờ" },
+      priceRange: { text: "150.000đ - 300.000đ", currency: "VND" },
+      sources: [
+        { provider: "google_maps", externalUrl: "https://maps.google.com/?cid=999" },
+      ],
+      amenities: ["Thanh toán QR", "  "],
+      externalReviews: [
+        {
+          authorName: "Lan",
+          rating: 5,
+          comment: "Đồ ăn ngon",
+          relativeTime: "1 tháng trước",
+          images: ["https://lh3.googleusercontent.com/p/test=w800-h600-k-no"],
+          provider: "google_maps",
+        },
+      ],
+    });
+
+    expect(mapped.openingHoursText).toBe("Đang mở cửa · Đóng cửa vào 22:00");
+    expect(mapped.priceRangeText).toBe("150.000đ - 300.000đ");
+    expect(mapped.googleMapsUrl).toBe("https://maps.google.com/?cid=999");
+    expect(mapped.amenities).toEqual(["Thanh toán QR"]);
+    expect(mapped.externalReviews).toHaveLength(1);
+  });
+});
+
+describe("SEO JSON-LD helpers", () => {
+  it("builds FoodEstablishment JSON-LD with aggregateRating only when reviewCount > 0 and escapes XSS", () => {
+    const place = mapBackendPlaceToPlace({
+      id: "place-1",
+      name: "Bánh Đa Cua </script><script>alert(1)</script>",
+      address: "10 Nguyễn Huệ",
+      city: "TP. Hồ Chí Minh",
+      latitude: 10.77,
+      longitude: 106.7,
+      ratingAvg: 4.8,
+      reviewCount: 412,
+      category: { slug: "nha-hang", name: "Nhà hàng" },
+    });
+
+    const jsonLd = buildPlaceJsonLd(place);
+    expect(jsonLd["@type"]).toBe("FoodEstablishment");
+    expect(jsonLd.aggregateRating).toEqual({
+      "@type": "AggregateRating",
+      ratingValue: 4.8,
+      reviewCount: 412,
+      bestRating: 5,
+    });
+
+    const serialized = serializeJsonLd(jsonLd);
+    expect(serialized).not.toContain("</script>");
+    expect(serialized).toContain("\\u003c/script>");
+  });
+
+  it("omits aggregateRating when place has zero reviews", () => {
+    const place = mapBackendPlaceToPlace({
+      id: "place-2",
+      name: "Công viên Gia Định",
+      address: "Hoàng Minh Giám",
+      latitude: 10.81,
+      longitude: 106.67,
+      ratingAvg: 0,
+      reviewCount: 0,
+      category: { slug: "thien-nhien", name: "Thiên nhiên" },
+    });
+
+    const jsonLd = buildPlaceJsonLd(place);
+    expect(jsonLd["@type"]).toBe("TouristAttraction");
+    expect(jsonLd.aggregateRating).toBeUndefined();
   });
 });

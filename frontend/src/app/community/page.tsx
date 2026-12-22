@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   title: "Cộng đồng Du lịch & Chia sẻ Lịch trình",
   description:
     "Khám phá kinh nghiệm du lịch thực tế, check-in mới nhất từ các Thổ địa xác thực và nhân bản lịch trình thông minh chỉ với 1 chạm.",
+  alternates: {
+    canonical: "/community",
+  },
   openGraph: {
     title: "Cộng đồng Du lịch & Chia sẻ Lịch trình | TripGenie Vietnam",
     description:

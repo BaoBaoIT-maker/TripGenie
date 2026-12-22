@@ -6,6 +6,9 @@ export const SEO_CONFIG = {
   ).replace(/\/+$/, ""),
   SITE_NAME: "TripGenie Vietnam",
   DEFAULT_OG_IMAGE: "/images/curated/da-nang.jpg",
+  GOOGLE_SITE_VERIFICATION:
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+    "uycMDs0b1MCXCCn8eEuQRKMypnbsmjceHX3F3QsPGk4",
   DISALLOWED_PATHS: [
     "/admin/",
     "/api/",

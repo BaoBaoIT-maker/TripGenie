@@ -46,6 +46,9 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: {
       canonical: "/",
     },
+    verification: {
+      google: SEO_CONFIG.GOOGLE_SITE_VERIFICATION,
+    },
     title: {
       default: meta.siteTitle,
       template: "%s | TripGenie",

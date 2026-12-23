@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { mapBackendPlaceToPlace, placeService } from "@/services/place.service";
-import { buildPlaceJsonLd, serializeJsonLd } from "@/config/seo";
+import { buildPlaceJsonLd, buildWebsiteJsonLd, serializeJsonLd } from "@/config/seo";
 import { apiClient } from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", () => ({
@@ -149,5 +149,13 @@ describe("SEO JSON-LD helpers", () => {
     const jsonLd = buildPlaceJsonLd(place);
     expect(jsonLd["@type"]).toBe("TouristAttraction");
     expect(jsonLd.aggregateRating).toBeUndefined();
+  });
+
+  it("builds WebSite JSON-LD declaring TripGenie as the Google Search site name", () => {
+    const schema = buildWebsiteJsonLd();
+    expect(schema["@type"]).toBe("WebSite");
+    expect(schema.name).toBe("TripGenie");
+    expect(schema.alternateName).toContain("TripGenie Vietnam");
+    expect(schema.url).toMatch(/^https?:\/\/.+\/$/);
   });
 });

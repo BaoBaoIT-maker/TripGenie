@@ -74,11 +74,6 @@ export async function generateMetadata(): Promise<Metadata> {
       address: false,
       telephone: false,
     },
-    icons: {
-      icon: { url: "/images/logo_transparent.png", type: "image/png" },
-      shortcut: "/images/logo_transparent.png",
-      apple: "/images/logo_transparent.png",
-    },
     openGraph: {
       type: "website",
       locale: LOCALE_METADATA[locale].ogLocale,

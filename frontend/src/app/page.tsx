@@ -3,12 +3,19 @@ import { DestinationsSection } from "@/features/landing/components/DestinationsS
 import { CoreFeaturesSection } from "@/features/landing/components/CoreFeaturesSection";
 import { EditorialMosaicSection } from "@/features/landing/components/EditorialMosaicSection";
 import { Footer } from "@/components/common/Footer";
+import { buildWebsiteJsonLd, serializeJsonLd } from "@/config/seo";
 
 export const revalidate = 3600;
 
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-[#0194F3] selection:text-white antialiased">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(buildWebsiteJsonLd()),
+        }}
+      />
       {/* Hero Section with Local Video Background, Floating Nav & Quick Planner */}
       <HeroSection />
 

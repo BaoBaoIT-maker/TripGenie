@@ -4,7 +4,8 @@ export const SEO_CONFIG = {
   SITE_URL: (
     process.env.NEXT_PUBLIC_APP_URL || "https://tripgenie-vn.vercel.app"
   ).replace(/\/+$/, ""),
-  SITE_NAME: "TripGenie Vietnam",
+  SITE_NAME: "TripGenie",
+  SITE_ALTERNATE_NAMES: ["TripGenie Vietnam", "TripGenie VN"] as const,
   DEFAULT_OG_IMAGE: "/images/curated/da-nang.jpg",
   GOOGLE_SITE_VERIFICATION:
     process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
@@ -97,6 +98,16 @@ export function buildPlaceJsonLd(place: Place): Record<string, unknown> {
   }
 
   return schema;
+}
+
+export function buildWebsiteJsonLd(): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SEO_CONFIG.SITE_NAME,
+    alternateName: [...SEO_CONFIG.SITE_ALTERNATE_NAMES],
+    url: `${SEO_CONFIG.SITE_URL}/`,
+  };
 }
 
 export function serializeJsonLd(data: unknown): string {

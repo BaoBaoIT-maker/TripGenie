@@ -20,8 +20,36 @@ export const DEFAULT_MAX_RADIUS_KM: RadiusKm = 20;
 
 export const NEARBY_PREFLIGHT_CONFIG = {
   phrasesByLocale: {
-    vi: ["xung quanh day", "quanh day", "gan toi", "gan day", "quanh minh", "o day"],
-    en: ["around here", "around me", "close by", "near me", "nearby"],
+    vi: [
+      "xung quanh vi tri hien tai cua toi",
+      "quanh vi tri hien tai cua toi",
+      "gan vi tri hien tai cua toi",
+      "xung quanh vi tri hien tai",
+      "quanh vi tri hien tai",
+      "gan vi tri hien tai",
+      "vi tri hien tai cua toi",
+      "vi tri hien tai",
+      "quanh vi tri cua toi",
+      "gan vi tri cua toi",
+      "vi tri cua toi",
+      "xung quanh day",
+      "quanh day",
+      "gan toi",
+      "gan day",
+      "quanh minh",
+      "o day",
+    ],
+    en: [
+      "around my current location",
+      "near my current location",
+      "my current location",
+      "current location",
+      "around here",
+      "around me",
+      "close by",
+      "near me",
+      "nearby",
+    ],
   } as Record<AppLocale, readonly string[]>,
   conjunctions: ["cung voi", "hoac", "hay", "va", "and", "or"] as const,
 } as const;

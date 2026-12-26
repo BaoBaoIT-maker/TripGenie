@@ -563,4 +563,21 @@ describe('search-query-parser.util', () => {
     expect(treeCount.isNearbyIntent).toBe(true);
     expect(treeCount.extractedRadiusMeters).toBeUndefined();
   });
+
+  it('recognizes natural current-location phrases as nearby GPS intent without treating them as landmarks', () => {
+    const viRes = parseSearchQuery(
+      'Tìm các quán cà phê có không gian yên tĩnh, phù hợp để làm việc, trong bán kính 5 km quanh vị trí hiện tại của tôi.',
+    );
+    expect(viRes.isNearbyIntent).toBe(true);
+    expect(viRes.extractedRadiusMeters).toBe(5000);
+    expect(viRes.categorySlugs).toEqual(expect.arrayContaining(['ca-phe']));
+    expect(viRes.landmarkAnchor).toBeUndefined();
+
+    const enRes = parseSearchQuery(
+      'quiet cafe within 5km around my current location',
+    );
+    expect(enRes.isNearbyIntent).toBe(true);
+    expect(enRes.extractedRadiusMeters).toBe(5000);
+    expect(enRes.landmarkAnchor).toBeUndefined();
+  });
 });

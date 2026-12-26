@@ -87,6 +87,17 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
   vi: {
     wordOrder: 'prepositional',
     nearbyPhrases: [
+      'xung quanh vi tri hien tai cua toi',
+      'quanh vi tri hien tai cua toi',
+      'gan vi tri hien tai cua toi',
+      'xung quanh vi tri hien tai',
+      'quanh vi tri hien tai',
+      'gan vi tri hien tai',
+      'vi tri hien tai cua toi',
+      'vi tri hien tai',
+      'quanh vi tri cua toi',
+      'gan vi tri cua toi',
+      'vi tri cua toi',
       'xung quanh day',
       'quanh day',
       'gan toi',
@@ -137,6 +148,10 @@ export const LOCALE_SEARCH_GRAMMAR: Record<AppLocale, LocaleSearchGrammar> = {
   en: {
     wordOrder: 'prepositional',
     nearbyPhrases: [
+      'around my current location',
+      'near my current location',
+      'my current location',
+      'current location',
       'around here',
       'around me',
       'close by',

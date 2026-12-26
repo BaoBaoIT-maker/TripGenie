@@ -41,6 +41,16 @@ const NEARBY_PHRASE_REGEXES = Array.from(
     return new RegExp(`(?:^|[\\s,.;:!?()|+\\-])${escaped}(?=$|[\\s,.;:!?()|+\\-])`, "i");
   });
 
+const SPATIAL_CONNECTOR_ALT = [...NEARBY_PREFLIGHT_CONFIG.spatialConnectors]
+  .sort((a, b) => b.length - a.length)
+  .map((c) => escapeRegex(c).replace(/\s+/g, "\\s+"))
+  .join("|");
+
+const SPATIAL_CONNECTOR_REGEX = new RegExp(
+  `(?:^|[\\s,.;:!?()|+\\-])(?:${SPATIAL_CONNECTOR_ALT})\\s+\\S`,
+  "i",
+);
+
 /**
  * Snaps any numeric distance (in km) to the closest supported system RadiusKm.
  */
@@ -55,7 +65,18 @@ export function snapToRadiusKm(val: number): RadiusKm {
 export function hasNearbyIntent(rawQuery: string): boolean {
   const norm = normalizeIntentText(rawQuery || "");
   if (!norm) return false;
-  const firstClause = norm.split(FIRST_CLAUSE_DELIMITER_REGEX)[0]?.trim() ?? "";
-  if (!firstClause) return false;
-  return NEARBY_PHRASE_REGEXES.some((regex) => regex.test(firstClause));
+  const clauses = norm
+    .split(FIRST_CLAUSE_DELIMITER_REGEX)
+    .map((c) => c.trim())
+    .filter(Boolean);
+  for (const clause of clauses) {
+    if (NEARBY_PHRASE_REGEXES.some((regex) => regex.test(clause))) {
+      return true;
+    }
+    // Stop at the first non-nearby spatial clause (e.g. "ở Đà Nẵng", "gần Cầu Rồng") to match Backend First-Clause Wins.
+    if (SPATIAL_CONNECTOR_REGEX.test(clause)) {
+      return false;
+    }
+  }
+  return false;
 }

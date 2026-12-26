@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { mapBackendPlaceToPlace, placeService } from "@/services/place.service";
 import { buildPlaceJsonLd, buildWebsiteJsonLd, serializeJsonLd } from "@/config/seo";
+import { hasNearbyIntent } from "@/features/map/lib/search-intent";
 import { apiClient } from "@/lib/api-client";
 
 vi.mock("@/lib/api-client", () => ({
@@ -157,5 +158,20 @@ describe("SEO JSON-LD helpers", () => {
     expect(schema.name).toBe("TripGenie");
     expect(schema.alternateName).toContain("TripGenie Vietnam");
     expect(schema.url).toMatch(/^https?:\/\/.+\/$/);
+  });
+});
+
+describe("hasNearbyIntent", () => {
+  it("detects nearby intent in trailing clause after descriptive comma-separated clauses", () => {
+    expect(
+      hasNearbyIntent(
+        "Tìm các quán cà phê có không gian yên tĩnh, phù hợp để làm việc, trong bán kính 5 km quanh vị trí hiện tại của tôi."
+      )
+    ).toBe(true);
+  });
+
+  it("respects First-Clause Wins when an earlier comma-separated clause specifies another area", () => {
+    expect(hasNearbyIntent("quán cafe ở Đà Nẵng, quán ăn gần tôi")).toBe(false);
+    expect(hasNearbyIntent("quán ăn gần tôi, quán cafe ở Đà Nẵng")).toBe(true);
   });
 });

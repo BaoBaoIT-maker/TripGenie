@@ -52,6 +52,22 @@ export const NEARBY_PREFLIGHT_CONFIG = {
     ],
   } as Record<AppLocale, readonly string[]>,
   conjunctions: ["cung voi", "hoac", "hay", "va", "and", "or"] as const,
+  spatialConnectors: [
+    "ke ben",
+    "gan",
+    "quanh",
+    "sat",
+    "canh",
+    "tai",
+    "o",
+    "close to",
+    "next to",
+    "near",
+    "around",
+    "by",
+    "in",
+    "at",
+  ] as const,
 } as const;
 export const DEFAULT_MAP_CENTER: MapCoordinate = { latitude: 16.0544, longitude: 108.2022 };
 export const DEFAULT_MAP_ZOOM = 13;

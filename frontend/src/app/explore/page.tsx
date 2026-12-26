@@ -697,6 +697,15 @@ function ExploreContent() {
         if (lastAppliedSyncKeyRef.current !== syncKey) {
           lastAppliedSyncKeyRef.current = syncKey;
           if (
+            res.appliedFilters.isNearbyIntent === true &&
+            !useGpsSearch &&
+            !pinNearbyCenter
+          ) {
+            setSelectedAreaId("all");
+            setUseGpsSearch(true);
+            setSelectedSort("distance");
+            requestLocation();
+          } else if (
             res.appliedFilters.areaId !== undefined &&
             !res.appliedFilters.isNearbyIntent
           ) {

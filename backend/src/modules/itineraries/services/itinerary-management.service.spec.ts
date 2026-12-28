@@ -85,7 +85,9 @@ describe('ItineraryManagementService', () => {
       communityPost: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $transaction: jest.fn((cb: (tx: unknown) => unknown) =>
+        Promise.resolve(cb(prisma)),
+      ),
     };
     transitService = {
       calculateIntercityTransit: jest.fn().mockResolvedValue({

@@ -217,8 +217,11 @@ export function CommunityClientShell({
     initialSidebarDiscovery
   );
 
-  const groups = sidebarData?.groups ?? [];
-  const topClonedPosts = sidebarData?.topClonedPosts ?? [];
+  const groups = useMemo(() => sidebarData?.groups ?? [], [sidebarData?.groups]);
+  const topClonedPosts = useMemo(
+    () => sidebarData?.topClonedPosts ?? [],
+    [sidebarData?.topClonedPosts]
+  );
   const checkinHighlights = sidebarData?.checkinHighlights ?? [];
   const topCreators = sidebarData?.topCreators ?? [];
 

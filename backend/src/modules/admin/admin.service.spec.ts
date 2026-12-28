@@ -203,7 +203,11 @@ describe('AdminService', () => {
           action: AuditAction.BAN,
           targetType: 'USER',
           createdAt: new Date('2026-11-16T10:00:00Z'),
-          actor: { id: 'admin-1', fullName: 'Super Admin', email: 'admin@tripgenie.vn' },
+          actor: {
+            id: 'admin-1',
+            fullName: 'Super Admin',
+            email: 'admin@tripgenie.vn',
+          },
         },
       ];
 
@@ -233,10 +237,14 @@ describe('AdminService', () => {
         const mockTx = {
           user: { findUnique: jest.fn().mockResolvedValue(null) },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         await expect(
-          usersService.banUser(mockAdminUser, 'user-999', { reason: 'Violating rules' }),
+          usersService.banUser(mockAdminUser, 'user-999', {
+            reason: 'Violating rules',
+          }),
         ).rejects.toThrow(NotFoundException);
       });
 
@@ -250,14 +258,20 @@ describe('AdminService', () => {
             }),
           },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         try {
-          await usersService.banUser(mockAdminUser, 'admin-2', { reason: 'Test' });
+          await usersService.banUser(mockAdminUser, 'admin-2', {
+            reason: 'Test',
+          });
           fail('Should have thrown BadRequestException');
         } catch (err: any) {
           expect(err).toBeInstanceOf(BadRequestException);
-          expect(err.getResponse().code).toBe(ADMIN_ERROR_CODES.CANNOT_MANAGE_ADMIN);
+          expect(err.getResponse().code).toBe(
+            ADMIN_ERROR_CODES.CANNOT_MANAGE_ADMIN,
+          );
         }
       });
 
@@ -275,7 +289,9 @@ describe('AdminService', () => {
           },
           auditLog: { create: jest.fn().mockResolvedValue({}) },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         const result = await usersService.banUser(
           mockAdminUser,
@@ -311,7 +327,9 @@ describe('AdminService', () => {
           },
           auditLog: { create: jest.fn().mockResolvedValue({}) },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         const result = await usersService.promoteUserToAdmin(
           mockAdminUser,
@@ -336,7 +354,9 @@ describe('AdminService', () => {
     describe('createPlace', () => {
       it('should reject coordinates outside WGS84 or at Null Island (0, 0)', async () => {
         const mockTx = {};
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         try {
           await placesService.createPlace(mockAdminUser, {
@@ -348,7 +368,9 @@ describe('AdminService', () => {
           fail('Should have thrown BadRequestException');
         } catch (err: any) {
           expect(err).toBeInstanceOf(BadRequestException);
-          expect(err.getResponse().code).toBe(ADMIN_ERROR_CODES.INVALID_COORDINATES);
+          expect(err.getResponse().code).toBe(
+            ADMIN_ERROR_CODES.INVALID_COORDINATES,
+          );
         }
       });
 
@@ -366,7 +388,9 @@ describe('AdminService', () => {
             }),
           },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         try {
           await placesService.createPlace(mockAdminUser, {
@@ -380,7 +404,9 @@ describe('AdminService', () => {
           fail('Should have thrown BadRequestException');
         } catch (err: any) {
           expect(err).toBeInstanceOf(BadRequestException);
-          expect(err.getResponse().code).toBe(ADMIN_ERROR_CODES.COORDINATES_OUTSIDE_AREA);
+          expect(err.getResponse().code).toBe(
+            ADMIN_ERROR_CODES.COORDINATES_OUTSIDE_AREA,
+          );
         }
       });
 
@@ -410,7 +436,9 @@ describe('AdminService', () => {
           auditLog: { create: jest.fn().mockResolvedValue({}) },
           $executeRaw: jest.fn().mockResolvedValue(1),
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         const result = await placesService.createPlace(
           mockAdminUser,
@@ -421,7 +449,9 @@ describe('AdminService', () => {
             longitude: 107.9881,
             areaId: 5,
             categoryId: 2,
-            imageUrls: ['https://res.cloudinary.com/demo/image/upload/bana.jpg'],
+            imageUrls: [
+              'https://res.cloudinary.com/demo/image/upload/bana.jpg',
+            ],
           },
           mockMeta,
         );
@@ -462,7 +492,9 @@ describe('AdminService', () => {
           },
           auditLog: { create: jest.fn().mockResolvedValue({}) },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         const result = await placesService.deletePlace(
           mockAdminUser,
@@ -500,7 +532,9 @@ describe('AdminService', () => {
           },
           auditLog: { create: jest.fn().mockResolvedValue({}) },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         const result = await communityService.createCommunityGroup(
           mockAdminUser,
@@ -533,7 +567,9 @@ describe('AdminService', () => {
             }),
           },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         try {
           await communityService.createCommunityGroup(mockAdminUser, {
@@ -542,7 +578,9 @@ describe('AdminService', () => {
           fail('Should have thrown ConflictException');
         } catch (err: any) {
           expect(err).toBeInstanceOf(ConflictException);
-          expect(err.getResponse().code).toBe(ADMIN_ERROR_CODES.GROUP_SLUG_EXISTS);
+          expect(err.getResponse().code).toBe(
+            ADMIN_ERROR_CODES.GROUP_SLUG_EXISTS,
+          );
         }
       });
     });
@@ -563,12 +601,18 @@ describe('AdminService', () => {
             findUnique: jest.fn().mockResolvedValue(defaultGroupMock),
           },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         try {
-          await communityService.updateCommunityGroup(mockAdminUser, 'default-group-id', {
-            isActive: false,
-          });
+          await communityService.updateCommunityGroup(
+            mockAdminUser,
+            'default-group-id',
+            {
+              isActive: false,
+            },
+          );
           fail('Should have thrown BadRequestException');
         } catch (err: any) {
           expect(err).toBeInstanceOf(BadRequestException);
@@ -578,7 +622,10 @@ describe('AdminService', () => {
         }
 
         try {
-          await communityService.deleteCommunityGroup(mockAdminUser, 'default-group-id');
+          await communityService.deleteCommunityGroup(
+            mockAdminUser,
+            'default-group-id',
+          );
           fail('Should have thrown BadRequestException');
         } catch (err: any) {
           expect(err).toBeInstanceOf(BadRequestException);
@@ -618,7 +665,9 @@ describe('AdminService', () => {
           $executeRaw: jest.fn().mockResolvedValue(1),
           auditLog: { create: jest.fn().mockResolvedValue({}) },
         };
-        mockPrisma.$transaction.mockImplementation(async (callback) => callback(mockTx));
+        mockPrisma.$transaction.mockImplementation((callback) =>
+          Promise.resolve(callback(mockTx)),
+        );
 
         const result = await communityService.deleteCommunityGroup(
           mockAdminUser,
@@ -732,8 +781,8 @@ describe('AdminService', () => {
         },
         auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
       };
-      mockPrisma.$transaction.mockImplementation(async (cb: (tx: typeof txMock) => unknown) =>
-        cb(txMock),
+      mockPrisma.$transaction.mockImplementation(
+        (cb: (tx: typeof txMock) => unknown) => Promise.resolve(cb(txMock)),
       );
 
       const res = await placesService.approvePlacePhoto(
@@ -779,8 +828,8 @@ describe('AdminService', () => {
         },
         auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-2' }) },
       };
-      mockPrisma.$transaction.mockImplementation(async (cb: (tx: typeof txMock) => unknown) =>
-        cb(txMock),
+      mockPrisma.$transaction.mockImplementation(
+        (cb: (tx: typeof txMock) => unknown) => Promise.resolve(cb(txMock)),
       );
 
       const res = await placesService.rejectPlacePhoto(

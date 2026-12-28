@@ -253,7 +253,6 @@ describe('AuthController', () => {
     });
   });
 
-
   describe('forgot-password & reset-password', () => {
     it('nên gọi AuthService.forgotPassword', async () => {
       const dto = { email: 'test@example.com' };
@@ -264,7 +263,6 @@ describe('AuthController', () => {
 
     it('nên gọi AuthService.resetPassword', async () => {
       const dto = { resetTicket: 'ticket', password: 'newPassword123' };
-      const mockRes: any = { clearCookie: jest.fn() };
       const res = await controller.resetPassword(dto);
       expect(mockAuthService.resetPassword).toHaveBeenCalledWith(dto);
       expect(res.message).toBe('Password reset successful');
@@ -348,9 +346,9 @@ describe('AuthController', () => {
 
     it('ném UnauthorizedException khi thiếu code', async () => {
       const mockRes: any = { cookie: jest.fn() };
-      await expect(
-        controller.exchangeOAuthCode({}, mockRes),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(controller.exchangeOAuthCode({}, mockRes)).rejects.toThrow(
+        UnauthorizedException,
+      );
       expect(mockRes.cookie).not.toHaveBeenCalled();
     });
   });

@@ -67,32 +67,33 @@ describe('PlaceEnrichmentService', () => {
 
     fetchSpy.mockResolvedValue({
       ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify([
-                    {
-                      id: 'place-1',
-                      translations: {
-                        en: {
-                          name: '  Dragon Bridge  ',
-                          description: 'Iconic bridge in Da Nang.',
-                          address: 'Nguyen Van Linh Street, Da Nang',
+      json: () =>
+        Promise.resolve({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        id: 'place-1',
+                        translations: {
+                          en: {
+                            name: '  Dragon Bridge  ',
+                            description: 'Iconic bridge in Da Nang.',
+                            address: 'Nguyen Van Linh Street, Da Nang',
+                          },
+                          vi: { name: 'Should be ignored because not target' },
                         },
-                        vi: { name: 'Should be ignored because not target' },
                       },
-                    },
-                  ]),
-                },
-              ],
+                    ]),
+                  },
+                ],
+              },
             },
-          },
-        ],
-      }),
-    } as Response);
+          ],
+        }),
+    });
 
     const result = await service.enrichMissingTranslations({ limit: 10 });
 
@@ -136,10 +137,11 @@ describe('PlaceEnrichmentService', () => {
 
     fetchSpy.mockResolvedValue({
       ok: true,
-      json: async () => ({
-        candidates: [{ content: { parts: [{ text: '{not-valid-json' }] } }],
-      }),
-    } as Response);
+      json: () =>
+        Promise.resolve({
+          candidates: [{ content: { parts: [{ text: '{not-valid-json' }] } }],
+        }),
+    });
 
     const result = await service.enrichMissingTranslations({ limit: 10 });
 
@@ -164,31 +166,32 @@ describe('PlaceEnrichmentService', () => {
 
     fetchSpy.mockResolvedValue({
       ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify([
-                    {
-                      id: 'place-1',
-                      translations: {
-                        en: {
-                          name: 'My Khe Beach',
-                          description: 'Scenic beach.',
-                          address: 'Vo Nguyen Giap, Da Nang',
+      json: () =>
+        Promise.resolve({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        id: 'place-1',
+                        translations: {
+                          en: {
+                            name: 'My Khe Beach',
+                            description: 'Scenic beach.',
+                            address: 'Vo Nguyen Giap, Da Nang',
+                          },
                         },
                       },
-                    },
-                  ]),
-                },
-              ],
+                    ]),
+                  },
+                ],
+              },
             },
-          },
-        ],
-      }),
-    } as Response);
+          ],
+        }),
+    });
 
     const result = await service.enrichMissingTranslations({
       limit: 10,
@@ -236,33 +239,34 @@ describe('PlaceEnrichmentService', () => {
 
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: async () => ({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  {
-                    text: JSON.stringify([
-                      {
-                        id: 'place-1',
-                        tags: [
-                          '  trà sữa  ',
-                          'cà phê & tráng miệng',
-                          'mát mẻ',
-                          'giá bình dân',
-                          'mở cửa 24/7',
-                          '   ',
-                          'x'.repeat(55),
-                        ],
-                      },
-                    ]),
-                  },
-                ],
+        json: () =>
+          Promise.resolve({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify([
+                        {
+                          id: 'place-1',
+                          tags: [
+                            '  trà sữa  ',
+                            'cà phê & tráng miệng',
+                            'mát mẻ',
+                            'giá bình dân',
+                            'mở cửa 24/7',
+                            '   ',
+                            'x'.repeat(55),
+                          ],
+                        },
+                      ]),
+                    },
+                  ],
+                },
               },
-            },
-          ],
-        }),
-      } as Response);
+            ],
+          }),
+      });
 
       const result = await service.enrichMissingTags({
         limit: 10,
@@ -309,22 +313,23 @@ describe('PlaceEnrichmentService', () => {
 
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: async () => ({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  {
-                    text: JSON.stringify([
-                      { id: 'place-1', tags: ['hải sản', 'ven biển'] },
-                    ]),
-                  },
-                ],
+        json: () =>
+          Promise.resolve({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify([
+                        { id: 'place-1', tags: ['hải sản', 'ven biển'] },
+                      ]),
+                    },
+                  ],
+                },
               },
-            },
-          ],
-        }),
-      } as Response);
+            ],
+          }),
+      });
 
       const result = await service.enrichMissingTags({
         limit: 10,

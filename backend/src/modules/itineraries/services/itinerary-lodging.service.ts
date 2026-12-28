@@ -124,7 +124,7 @@ export class ItineraryLodgingService {
 
     const cfg = ITINERARY_PLANNING_CONFIG.LODGING;
     if (this.lodgingCandidateCache.size >= cfg.CANDIDATE_CACHE_MAX_ENTRIES) {
-      const oldestKey = this.lodgingCandidateCache.keys().next().value;
+      const [oldestKey] = this.lodgingCandidateCache.keys();
       if (oldestKey) this.lodgingCandidateCache.delete(oldestKey);
     }
     this.lodgingCandidateCache.set(key, {

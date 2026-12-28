@@ -125,7 +125,12 @@ export class AdminController {
     @Body() dto: AdminBanUserDto,
     @Req() req: Request,
   ) {
-    return this.adminUsersService.banUser(admin, id, dto, this.extractMeta(req));
+    return this.adminUsersService.banUser(
+      admin,
+      id,
+      dto,
+      this.extractMeta(req),
+    );
   }
 
   @Patch('users/:id/unban')
@@ -198,7 +203,11 @@ export class AdminController {
     @Body() dto: AdminCreatePlaceDto,
     @Req() req: Request,
   ) {
-    return this.adminPlacesService.createPlace(admin, dto, this.extractMeta(req));
+    return this.adminPlacesService.createPlace(
+      admin,
+      dto,
+      this.extractMeta(req),
+    );
   }
 
   @Patch('places/:id')
@@ -208,7 +217,12 @@ export class AdminController {
     @Body() dto: AdminUpdatePlaceDto,
     @Req() req: Request,
   ) {
-    return this.adminPlacesService.updatePlace(admin, id, dto, this.extractMeta(req));
+    return this.adminPlacesService.updatePlace(
+      admin,
+      id,
+      dto,
+      this.extractMeta(req),
+    );
   }
 
   @Delete('places/:id')
@@ -217,7 +231,11 @@ export class AdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ) {
-    return this.adminPlacesService.deletePlace(admin, id, this.extractMeta(req));
+    return this.adminPlacesService.deletePlace(
+      admin,
+      id,
+      this.extractMeta(req),
+    );
   }
 
   @Get('community/groups')

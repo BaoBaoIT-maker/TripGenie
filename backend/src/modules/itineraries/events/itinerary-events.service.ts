@@ -33,7 +33,9 @@ export class ItineraryEventsService implements OnModuleDestroy {
           this.handleRedisMessage(channel, message);
         });
         this.subClient.on('error', (err) => {
-          this.logger.warn(`Redis live-events subscriber error: ${err.message}`);
+          this.logger.warn(
+            `Redis live-events subscriber error: ${err.message}`,
+          );
         });
       } catch (err) {
         this.logger.warn(
@@ -76,7 +78,9 @@ export class ItineraryEventsService implements OnModuleDestroy {
       const parsed = JSON.parse(message) as ItineraryLiveEvent;
       subject.next({ data: parsed });
     } catch (err) {
-      this.logger.warn(`Failed to parse live event message on ${channel}: ${err}`);
+      this.logger.warn(
+        `Failed to parse live event message on ${channel}: ${err}`,
+      );
     }
   }
 
@@ -112,10 +116,7 @@ export class ItineraryEventsService implements OnModuleDestroy {
    * Creates an SSE stream for an itinerary.
    * Automatically subscribes to Redis channel on first viewer and unsubscribes on last viewer exit.
    */
-  createStream(
-    itineraryId: string,
-    _userId: string,
-  ): Observable<MessageEvent> {
+  createStream(itineraryId: string, _userId: string): Observable<MessageEvent> {
     const channel = this.getChannelName(itineraryId);
 
     let subject = this.subjects.get(itineraryId);
@@ -130,7 +131,9 @@ export class ItineraryEventsService implements OnModuleDestroy {
     if (this.subClient && !this.activeSubChannels.has(channel)) {
       this.activeSubChannels.add(channel);
       this.subClient.subscribe(channel).catch((err) => {
-        this.logger.warn(`Failed to subscribe to Redis channel ${channel}: ${err.message}`);
+        this.logger.warn(
+          `Failed to subscribe to Redis channel ${channel}: ${err instanceof Error ? err.message : String(err)}`,
+        );
       });
     }
 
@@ -138,12 +141,10 @@ export class ItineraryEventsService implements OnModuleDestroy {
     const heartbeat$ = interval(
       ITINERARY_EVENTS_CONFIG.HEARTBEAT_INTERVAL_MS,
     ).pipe(
-      map(
-        (): MessageEvent => ({
-          type: 'heartbeat',
-          data: { timestamp: new Date().toISOString() },
-        }),
-      ),
+      map((): MessageEvent => ({
+        type: 'heartbeat',
+        data: { timestamp: new Date().toISOString() },
+      })),
     );
 
     return merge(subject.asObservable(), heartbeat$).pipe(
@@ -166,7 +167,9 @@ export class ItineraryEventsService implements OnModuleDestroy {
       if (this.subClient && this.activeSubChannels.has(channel)) {
         this.activeSubChannels.delete(channel);
         this.subClient.unsubscribe(channel).catch((err) => {
-          this.logger.warn(`Failed to unsubscribe from Redis channel ${channel}: ${err.message}`);
+          this.logger.warn(
+            `Failed to unsubscribe from Redis channel ${channel}: ${err instanceof Error ? err.message : String(err)}`,
+          );
         });
       }
     } else {

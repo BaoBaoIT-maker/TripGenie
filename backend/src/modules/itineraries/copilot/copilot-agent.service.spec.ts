@@ -2,8 +2,6 @@ import { ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CopilotAgentService } from './copilot-agent.service';
 import { PrismaService } from '../../../database/prisma.service';
-import { CopilotToolsService } from './copilot-tools.service';
-import { ItineraryPlannerService } from '../services/itinerary-planner.service';
 import { ItineraryAccessService } from '../services/itinerary-access.service';
 
 describe('CopilotAgentService member scoping & session isolation', () => {
@@ -348,10 +346,10 @@ describe('CopilotAgentService member scoping & session isolation', () => {
   it('retries transient 503/429 Gemini errors with backoff and succeeds without failing chat', async () => {
     const timeoutSpy = jest
       .spyOn(global, 'setTimeout')
-      .mockImplementation(((cb: (...args: unknown[]) => void) => {
+      .mockImplementation((cb: (...args: unknown[]) => void) => {
         if (typeof cb === 'function') cb();
         return 0 as unknown as NodeJS.Timeout;
-      }) as typeof setTimeout);
+      });
 
     const postSpy = jest
       .spyOn((service as any).httpClient, 'post')
@@ -362,7 +360,9 @@ describe('CopilotAgentService member scoping & session isolation', () => {
           candidates: [
             {
               content: {
-                parts: [{ text: 'Mình gợi ý bạn ghé Bà Nà Hills buổi sáng nhé.' }],
+                parts: [
+                  { text: 'Mình gợi ý bạn ghé Bà Nà Hills buổi sáng nhé.' },
+                ],
               },
             },
           ],

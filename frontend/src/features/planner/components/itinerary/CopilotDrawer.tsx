@@ -567,7 +567,7 @@ export default function CopilotDrawer({
   onLocatePlaceOnMap,
   canEdit = true,
 }: CopilotDrawerProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [inputValue, setInputValue] = useState('');
   const [activeActionMenu, setActiveActionMenu] = useState<{
     msgIndex: number;

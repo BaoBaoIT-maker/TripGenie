@@ -338,7 +338,8 @@ export const COPILOT_FUNCTION_DECLARATIONS = [
       properties: {
         dayNumber: {
           type: 'INTEGER',
-          description: 'Day number to insert the new stop into (e.g., 1, 2, 3).',
+          description:
+            'Day number to insert the new stop into (e.g., 1, 2, 3).',
         },
         timeSlot: {
           type: 'STRING',

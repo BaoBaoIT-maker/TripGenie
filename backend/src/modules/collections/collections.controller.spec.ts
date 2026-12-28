@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CollectionsController } from './collections.controller';
 import { CollectionsService } from './collections.service';
-import { AuthenticatedUser } from '@/common/types';
 import { UserRole } from '@prisma/client';
 
 describe('CollectionsController', () => {

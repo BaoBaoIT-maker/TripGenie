@@ -71,7 +71,10 @@ describe('community.mapper bilingual serialization', () => {
       name: 'Săn Mây & Núi Rừng',
       slug: 'san-may-nui-rung',
       subtitle: 'Đà Lạt, Sa Pa, Tà Xùa, Hà Giang',
-      translations: { vi: 'Săn Mây & Núi Rừng', en: 'Cloud Hunting & Highlands' },
+      translations: {
+        vi: 'Săn Mây & Núi Rừng',
+        en: 'Cloud Hunting & Highlands',
+      },
       subtitleTranslations: {
         vi: 'Đà Lạt, Sa Pa, Tà Xùa, Hà Giang',
         en: 'Da Lat, Sa Pa, Ta Xua, Ha Giang',
@@ -85,7 +88,10 @@ describe('community.mapper bilingual serialization', () => {
     } as unknown as RawCommunityGroupRow;
 
     expect(mapGroupSummary(groupRow)).toMatchObject({
-      translations: { vi: 'Săn Mây & Núi Rừng', en: 'Cloud Hunting & Highlands' },
+      translations: {
+        vi: 'Săn Mây & Núi Rừng',
+        en: 'Cloud Hunting & Highlands',
+      },
       subtitleTranslations: {
         vi: 'Đà Lạt, Sa Pa, Tà Xùa, Hà Giang',
         en: 'Da Lat, Sa Pa, Ta Xua, Ha Giang',
@@ -122,7 +128,10 @@ describe('community.mapper bilingual serialization', () => {
         id: 'grp-1',
         name: 'Săn Mây & Núi Rừng',
         slug: 'san-may-nui-rung',
-        translations: { vi: 'Săn Mây & Núi Rừng', en: 'Cloud Hunting & Highlands' },
+        translations: {
+          vi: 'Săn Mây & Núi Rừng',
+          en: 'Cloud Hunting & Highlands',
+        },
         iconUrl: null,
         isDefault: false,
       },

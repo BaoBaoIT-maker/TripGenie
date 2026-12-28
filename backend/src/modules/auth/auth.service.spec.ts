@@ -110,30 +110,30 @@ describe('AuthService', () => {
       exec: jest.fn().mockResolvedValue([]),
     };
     mockRedisClient = {
-      set: jest.fn().mockImplementation(async (key: string, val: string) => {
+      set: jest.fn().mockImplementation((key: string, val: string) => {
         redisStore.set(key, val);
-        return 'OK';
+        return Promise.resolve('OK');
       }),
-      get: jest.fn().mockImplementation(async (key: string) => {
-        return redisStore.get(key) || null;
+      get: jest.fn().mockImplementation((key: string) => {
+        return Promise.resolve(redisStore.get(key) || null);
       }),
-      del: jest.fn().mockImplementation(async (...keys: string[]) => {
+      del: jest.fn().mockImplementation((...keys: string[]) => {
         let count = 0;
         for (const key of keys) {
           if (redisStore.delete(key)) count++;
         }
-        return count;
+        return Promise.resolve(count);
       }),
       ttl: jest.fn().mockResolvedValue(-1),
       eval: jest
         .fn()
         .mockImplementation(
-          async (_script: string, _numKeys: number, key: string) => {
+          (_script: string, _numKeys: number, key: string) => {
             const val = redisStore.get(key) || null;
             if (val) {
               redisStore.delete(key);
             }
-            return val;
+            return Promise.resolve(val);
           },
         ),
       multi: jest.fn().mockReturnValue(mockPipeline),
@@ -494,7 +494,9 @@ describe('AuthService', () => {
       );
 
       const refreshSignedPayload = mockJwtService.signAsync.mock.calls[1][0];
-      expect(mockTokenBlacklistService.registerRefreshSession).toHaveBeenCalledWith(
+      expect(
+        mockTokenBlacklistService.registerRefreshSession,
+      ).toHaveBeenCalledWith(
         refreshSignedPayload.sid,
         refreshSignedPayload.jti,
         604800,
@@ -518,7 +520,9 @@ describe('AuthService', () => {
         accessToken: 'mock_token',
         refreshToken: 'mock_token',
       });
-      expect(mockTokenBlacklistService.rotateRefreshSession).toHaveBeenCalledWith(
+      expect(
+        mockTokenBlacklistService.rotateRefreshSession,
+      ).toHaveBeenCalledWith(
         'sid-1',
         'old-refresh-jti',
         expect.any(String),
@@ -553,7 +557,9 @@ describe('AuthService', () => {
         );
 
         await expect(authService.refreshTokens('token')).rejects.toMatchObject({
-          response: expect.objectContaining({ code: ERROR_CODES.TOKEN_REVOKED }),
+          response: expect.objectContaining({
+            code: ERROR_CODES.TOKEN_REVOKED,
+          }),
         });
       }
     });
@@ -630,7 +636,9 @@ describe('AuthService', () => {
       const code = await authService.createOAuthExchangeCode(activeUser.id);
 
       expect(code).toMatch(
-        new RegExp(`^[a-f0-9]{${AUTH_CONSTANTS.OAUTH_EXCHANGE_CODE_BYTES * 2}}$`),
+        new RegExp(
+          `^[a-f0-9]{${AUTH_CONSTANTS.OAUTH_EXCHANGE_CODE_BYTES * 2}}$`,
+        ),
       );
       const [storedKey, storedVal, exFlag, ttl] =
         mockRedisClient.set.mock.calls.at(-1);

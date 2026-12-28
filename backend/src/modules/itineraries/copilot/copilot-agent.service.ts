@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import axios, { AxiosInstance } from 'axios';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import {
   buildAlternatingGeminiContents,
@@ -54,6 +55,13 @@ type CopilotToolHandler = (
   locale?: AppLocale,
 ) => Promise<CopilotToolExecutionResult>;
 
+const toStr = (v: unknown): string =>
+  typeof v === 'string'
+    ? v
+    : typeof v === 'number' || typeof v === 'boolean'
+      ? String(v)
+      : '';
+
 const PROPOSAL_TITLE_BUILDERS: Record<
   MutatingCopilotToolName,
   (locale: AppLocale, data?: Record<string, unknown>) => string
@@ -61,26 +69,26 @@ const PROPOSAL_TITLE_BUILDERS: Record<
   [COPILOT_TOOL_NAMES.SWAP_ACTIVITY]: (locale, data) =>
     data?.dayNumber
       ? t(locale, 'copilot.proposals.swapActivityDay', {
-          day: String(data.dayNumber),
+          day: toStr(data.dayNumber),
         })
       : t(locale, 'copilot.proposals.swapActivity'),
   [COPILOT_TOOL_NAMES.SWAP_DAYS]: (locale, data) =>
     data?.dayA && data?.dayB
       ? t(locale, 'copilot.proposals.swapDaysRange', {
-          dayA: String(data.dayA),
-          dayB: String(data.dayB),
+          dayA: toStr(data.dayA),
+          dayB: toStr(data.dayB),
         })
       : t(locale, 'copilot.proposals.swapDays'),
   [COPILOT_TOOL_NAMES.ADD_ACTIVITY]: (locale, data) =>
     data?.dayNumber
       ? t(locale, 'copilot.proposals.addActivityDay', {
-          day: String(data.dayNumber),
+          day: toStr(data.dayNumber),
         })
       : t(locale, 'copilot.proposals.addActivity'),
   [COPILOT_TOOL_NAMES.REMOVE_ACTIVITY]: (locale, data) =>
     data?.dayNumber
       ? t(locale, 'copilot.proposals.removeActivityDay', {
-          day: String(data.dayNumber),
+          day: toStr(data.dayNumber),
         })
       : t(locale, 'copilot.proposals.removeActivity'),
   [COPILOT_TOOL_NAMES.MOVE_ACTIVITY]: (locale) =>
@@ -132,15 +140,13 @@ export class CopilotAgentService {
         this.toolsService.searchPlacesForItinerary(
           itineraryId,
           {
-            query: args.query ? String(args.query) : undefined,
+            query: args.query ? toStr(args.query) : undefined,
             categorySlug: args.categorySlug
-              ? String(args.categorySlug)
+              ? toStr(args.categorySlug)
               : undefined,
-            budgetLevel: args.budgetLevel
-              ? String(args.budgetLevel)
-              : undefined,
+            budgetLevel: args.budgetLevel ? toStr(args.budgetLevel) : undefined,
             nearPlaceName: args.nearPlaceName
-              ? String(args.nearPlaceName)
+              ? toStr(args.nearPlaceName)
               : undefined,
             radiusKm:
               args.radiusKm !== undefined ? Number(args.radiusKm) : undefined,
@@ -150,17 +156,16 @@ export class CopilotAgentService {
           },
           locale,
         ),
-      [COPILOT_TOOL_NAMES.CHANGE_DESTINATION]: async (
+      [COPILOT_TOOL_NAMES.CHANGE_DESTINATION]: (
         _itineraryId,
         args,
         _dryRun,
         locale = DEFAULT_LOCALE,
       ) => {
-        const dest = String(
-          args.newDestination ||
-            t(locale, 'copilot.changeDestinationFallback'),
+        const dest = toStr(
+          args.newDestination || t(locale, 'copilot.changeDestinationFallback'),
         );
-        return {
+        return Promise.resolve({
           toolName: COPILOT_TOOL_NAMES.CHANGE_DESTINATION,
           success: false,
           message: t(locale, 'copilot.changeDestinationMessage', { dest }),
@@ -170,57 +175,57 @@ export class CopilotAgentService {
               destination: dest,
             },
           },
-        };
+        });
       },
       [COPILOT_TOOL_NAMES.SWAP_ACTIVITY]: (itineraryId, args, dryRun) =>
         this.toolsService.swapActivity(itineraryId, {
           dayNumber: args.dayNumber ? Number(args.dayNumber) : undefined,
           currentPlaceName: args.currentPlaceName
-            ? String(args.currentPlaceName)
+            ? toStr(args.currentPlaceName)
             : undefined,
           mealOrActivityType: args.mealOrActivityType
-            ? String(args.mealOrActivityType)
+            ? toStr(args.mealOrActivityType)
             : undefined,
-          query: String(args.query || 'địa điểm tương đương'),
+          query: toStr(args.query || 'địa điểm tương đương'),
           categorySlug: args.categorySlug
-            ? String(args.categorySlug)
+            ? toStr(args.categorySlug)
             : undefined,
           destinationId: args.destinationId
-            ? String(args.destinationId)
+            ? toStr(args.destinationId)
             : undefined,
-          newPlaceId: args.newPlaceId ? String(args.newPlaceId) : undefined,
+          newPlaceId: args.newPlaceId ? toStr(args.newPlaceId) : undefined,
           dryRun,
         }),
       [COPILOT_TOOL_NAMES.ADD_ACTIVITY]: (itineraryId, args, dryRun) =>
         this.toolsService.addActivity(itineraryId, {
           dayNumber: Number(args.dayNumber || 1),
-          timeSlot: args.timeSlot ? String(args.timeSlot) : undefined,
-          query: String(args.query || 'điểm tham quan'),
+          timeSlot: args.timeSlot ? toStr(args.timeSlot) : undefined,
+          query: toStr(args.query || 'điểm tham quan'),
           categorySlug: args.categorySlug
-            ? String(args.categorySlug)
+            ? toStr(args.categorySlug)
             : undefined,
-          placeId: args.placeId ? String(args.placeId) : undefined,
+          placeId: args.placeId ? toStr(args.placeId) : undefined,
           dryRun,
         }),
       [COPILOT_TOOL_NAMES.REMOVE_ACTIVITY]: (itineraryId, args, dryRun) =>
         this.toolsService.removeActivity(itineraryId, {
           dayNumber: Number(args.dayNumber || 1),
-          placeName: String(args.placeName || ''),
+          placeName: toStr(args.placeName || ''),
           destinationId: args.destinationId
-            ? String(args.destinationId)
+            ? toStr(args.destinationId)
             : undefined,
           dryRun,
         }),
       [COPILOT_TOOL_NAMES.MOVE_ACTIVITY]: (itineraryId, args, dryRun) =>
         this.toolsService.moveActivity(itineraryId, {
-          placeName: String(args.placeName || ''),
+          placeName: toStr(args.placeName || ''),
           fromDay: Number(args.fromDay || 1),
           toDay: Number(args.toDay || 2),
           targetTimeSlot: args.targetTimeSlot
-            ? String(args.targetTimeSlot)
+            ? toStr(args.targetTimeSlot)
             : undefined,
           destinationId: args.destinationId
-            ? String(args.destinationId)
+            ? toStr(args.destinationId)
             : undefined,
           dryRun,
         }),
@@ -416,23 +421,19 @@ export class CopilotAgentService {
             fromPlaceId: toolResult.data?.oldPlaceId as string | undefined,
             fromPlaceName: toolResult.data?.oldPlaceName as string | undefined,
             fromPlaceCoordinates: toolResult.data?.oldPlaceCoordinates as
-              | { latitude: number; longitude: number }
-              | undefined,
+              { latitude: number; longitude: number } | undefined,
             toPlaceId: (toolResult.data?.newPlaceId ||
               toolResult.data?.placeId) as string | undefined,
             toPlaceName: (toolResult.data?.newPlaceName ||
               toolResult.data?.placeName) as string | undefined,
             toPlaceRating: toolResult.data?.newPlaceRating as
-              | number
-              | undefined,
+              number | undefined,
             toPlaceCategory: toolResult.data?.newPlaceCategory as
-              | string
-              | undefined,
+              string | undefined,
             toPlaceAddress: (toolResult.data?.newPlaceAddress ||
               toolResult.data?.address) as string | undefined,
             toPlaceCoordinates: toolResult.data?.newPlaceCoordinates as
-              | { latitude: number; longitude: number }
-              | undefined,
+              { latitude: number; longitude: number } | undefined,
             swapDays:
               toolResult.data?.dayA && toolResult.data?.dayB
                 ? {
@@ -484,30 +485,30 @@ export class CopilotAgentService {
             url,
             {
               contents: [
-              ...contents,
-              {
-                role: 'model',
-                parts: candidateParts,
-              },
-              {
-                role: 'user',
-                parts: [
-                  {
-                    functionResponse: {
-                      name: toolName,
-                      response: functionResponsePayload,
+                ...contents,
+                {
+                  role: 'model',
+                  parts: candidateParts,
+                },
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      functionResponse: {
+                        name: toolName,
+                        response: functionResponsePayload,
+                      },
                     },
-                  },
-                ],
+                  ],
+                },
+              ],
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              generationConfig: {
+                temperature: COPILOT_CONSTANTS.SYNTHESIS_TEMPERATURE,
               },
-            ],
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            generationConfig: {
-              temperature: COPILOT_CONSTANTS.SYNTHESIS_TEMPERATURE,
             },
-          },
-          'Transient Copilot synthesis Gemini error',
-        );
+            'Transient Copilot synthesis Gemini error',
+          );
           const secondParts: GeminiPart[] =
             secondResponse.data?.candidates?.[0]?.content?.parts || [];
           agentReply =
@@ -554,10 +555,12 @@ export class CopilotAgentService {
           sender: 'AGENT',
           content: agentReply,
           toolCalls: executedToolCall
-            ? JSON.parse(JSON.stringify(executedToolCall))
+            ? (JSON.parse(
+                JSON.stringify(executedToolCall),
+              ) as Prisma.InputJsonValue)
             : undefined,
           toolResults: proposal
-            ? JSON.parse(JSON.stringify(proposal))
+            ? (JSON.parse(JSON.stringify(proposal)) as Prisma.InputJsonValue)
             : undefined,
         },
       }),
@@ -878,7 +881,10 @@ Return ONLY the concise summary with no greeting or preamble.`;
             `${label} (attempt ${attempt + 1}), retrying in ${delayMs}ms...`,
           ),
       },
-      () => this.httpClient.post(url, body),
+      () =>
+        this.httpClient.post<{
+          candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+        }>(url, body),
     );
   }
 
@@ -916,7 +922,7 @@ Return ONLY the concise summary with no greeting or preamble.`;
           Boolean(item) && typeof item === 'object',
       )
       .map((p, idx) => {
-        const name = String(p.name || '').trim();
+        const name = toStr(p.name || '').trim();
         if (!name) return '';
         const parts: string[] = [];
         if (typeof p.category === 'string' && p.category.trim()) {

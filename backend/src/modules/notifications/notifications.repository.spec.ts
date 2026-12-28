@@ -231,7 +231,9 @@ describe('NotificationsRepository', () => {
 
     it('should be idempotent if notification is already read', async () => {
       const readAt = new Date('2026-11-04T09:30:00.000Z');
-      prisma.$queryRaw.mockResolvedValue([{ id: notificationId, read_at: readAt }]);
+      prisma.$queryRaw.mockResolvedValue([
+        { id: notificationId, read_at: readAt },
+      ]);
 
       const result = await repo.markRead(recipientId, notificationId);
 
@@ -243,7 +245,9 @@ describe('NotificationsRepository', () => {
     });
 
     it('should update read_at when notification is unread', async () => {
-      prisma.$queryRaw.mockResolvedValue([{ id: notificationId, read_at: null }]);
+      prisma.$queryRaw.mockResolvedValue([
+        { id: notificationId, read_at: null },
+      ]);
       prisma.$executeRaw.mockResolvedValue(1);
 
       const result = await repo.markRead(recipientId, notificationId);

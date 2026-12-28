@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import type { Response } from 'express';
 import { ApiResponse } from '../types';
 
 @Injectable()
@@ -18,10 +19,10 @@ export class ResponseInterceptor<T> implements NestInterceptor<
     next: CallHandler,
   ): Observable<ApiResponse<T>> {
     const ctx = context.switchToHttp();
-    const response = ctx.getResponse();
+    const response = ctx.getResponse<Response>();
 
     return next.handle().pipe(
-      map((data) => {
+      map((data: unknown) => {
         // If data is already structured with message/data fields
         if (
           data &&
@@ -29,12 +30,16 @@ export class ResponseInterceptor<T> implements NestInterceptor<
           'data' in data &&
           'message' in data
         ) {
+          const payload = data as Record<string, unknown>;
           return {
             statusCode: response.statusCode,
             success: true,
-            message: data.message,
-            data: data.data,
-            meta: data.meta,
+            message:
+              typeof payload.message === 'string'
+                ? payload.message
+                : 'Thành công',
+            data: payload.data as T,
+            meta: payload.meta as ApiResponse<T>['meta'],
           };
         }
 
@@ -42,7 +47,7 @@ export class ResponseInterceptor<T> implements NestInterceptor<
           statusCode: response.statusCode,
           success: true,
           message: 'Thành công',
-          data: data !== undefined ? data : null,
+          data: (data !== undefined ? data : null) as T,
         };
       }),
     );

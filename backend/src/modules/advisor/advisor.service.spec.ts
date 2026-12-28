@@ -293,7 +293,7 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
         },
       });
 
-      const result = await advisorService.chat(
+      await advisorService.chat(
         {
           message: 'Giá vé Bà Nà Hills hiện tại bao nhiêu?',
           sessionId: MOCK_SESSION_ID,
@@ -651,7 +651,9 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
           candidates: [
             {
               content: {
-                parts: [{ text: 'Đà Nẵng mùa khô rất đẹp từ tháng 2 đến tháng 8.' }],
+                parts: [
+                  { text: 'Đà Nẵng mùa khô rất đẹp từ tháng 2 đến tháng 8.' },
+                ],
               },
             },
           ],
@@ -688,7 +690,9 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
         { message: 'Chào Đà Lạt stream', sessionId: MOCK_SESSION_ID },
         MOCK_USER_ID,
         'vi',
-        { onEvent: (ev) => events.push(ev as unknown as { type: string; [key: string]: unknown }) },
+        {
+          onEvent: (ev) => events.push(ev),
+        },
       );
 
       expect(streamRes.reply).toBe('Xin chào Đà Lạt!');
@@ -711,7 +715,9 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
         { message: 'Chào Đà Lạt stream', sessionId: MOCK_SESSION_ID },
         MOCK_USER_ID,
         'vi',
-        { onEvent: (ev) => cachedEvents.push(ev as unknown as { type: string; [key: string]: unknown }) },
+        {
+          onEvent: (ev) => cachedEvents.push(ev),
+        },
       );
 
       expect(httpPostSpy).toHaveBeenCalledTimes(1);
@@ -730,6 +736,7 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
       const { Readable } = await import('stream');
       async function* failingStream() {
         yield `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Đà Lạt tháng 12 se lạnh, ' }] } }] })}\n\n`;
+        await Promise.resolve();
         throw new Error('ECONNRESET');
       }
       httpPostSpy.mockResolvedValueOnce({
@@ -738,10 +745,15 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
 
       const events: Array<{ type: string; [key: string]: unknown }> = [];
       const res = await advisorService.chat(
-        { message: 'Hỏi thời tiết Đà Lạt rớt mạng', sessionId: MOCK_SESSION_ID },
+        {
+          message: 'Hỏi thời tiết Đà Lạt rớt mạng',
+          sessionId: MOCK_SESSION_ID,
+        },
         MOCK_USER_ID,
         'vi',
-        { onEvent: (ev) => events.push(ev as unknown as { type: string; [key: string]: unknown }) },
+        {
+          onEvent: (ev) => events.push(ev),
+        },
       );
 
       expect(res.reply).toBe('Đà Lạt tháng 12 se lạnh,');
@@ -769,7 +781,10 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
         ]),
       });
       await advisorService.chat(
-        { message: 'Hỏi thời tiết Đà Lạt rớt mạng', sessionId: MOCK_SESSION_ID },
+        {
+          message: 'Hỏi thời tiết Đà Lạt rớt mạng',
+          sessionId: MOCK_SESSION_ID,
+        },
         MOCK_USER_ID,
         'vi',
         { onEvent: () => {} },
@@ -783,114 +798,117 @@ describe('AdvisorService & AdvisorToolsService (Unit + Integration)', () => {
   // =========================================================================
   const hasDbConfig = Boolean(
     process.env.DATABASE_URL ||
-      fs.existsSync(path.resolve(__dirname, '../../../.env')),
+    fs.existsSync(path.resolve(__dirname, '../../../.env')),
   );
   const describeIfDb = hasDbConfig ? describe : describe.skip;
 
-  describeIfDb('Integration Tests: Live PostgreSQL (pgvector Knowledge + PostGIS Places)', () => {
-    let moduleRef: TestingModule;
-    let advisorTools: AdvisorToolsService;
+  describeIfDb(
+    'Integration Tests: Live PostgreSQL (pgvector Knowledge + PostGIS Places)',
+    () => {
+      let moduleRef: TestingModule;
+      let advisorTools: AdvisorToolsService;
 
-    beforeAll(async () => {
-      moduleRef = await Test.createTestingModule({
-        imports: [
-          ConfigModule.forRoot({
-            isGlobal: true,
-            load: [
-              appConfig,
-              databaseConfig,
-              jwtConfig,
-              redisConfig,
-              aiConfig,
-            ],
-          }),
-          PrismaModule,
-          KnowledgeModule,
-          PlacesModule,
-          WeatherModule,
-        ],
-        providers: [AdvisorToolsService, AdvisorService],
-      }).compile();
+      beforeAll(async () => {
+        moduleRef = await Test.createTestingModule({
+          imports: [
+            ConfigModule.forRoot({
+              isGlobal: true,
+              load: [
+                appConfig,
+                databaseConfig,
+                jwtConfig,
+                redisConfig,
+                aiConfig,
+              ],
+            }),
+            PrismaModule,
+            KnowledgeModule,
+            PlacesModule,
+            WeatherModule,
+          ],
+          providers: [AdvisorToolsService, AdvisorService],
+        }).compile();
 
-      await moduleRef.init();
-      advisorTools = moduleRef.get<AdvisorToolsService>(AdvisorToolsService);
-    });
+        await moduleRef.init();
+        advisorTools = moduleRef.get<AdvisorToolsService>(AdvisorToolsService);
+      });
 
-    afterAll(async () => {
-      if (moduleRef) {
-        await moduleRef.close();
-      }
-    });
+      afterAll(async () => {
+        if (moduleRef) {
+          await moduleRef.close();
+        }
+      });
 
-    it('6. [Integration] query_travel_knowledge retrieves Platform Handbook chunk from live pgvector DB', async () => {
-      const outcome = await advisorTools.executeTool(
-        ADVISOR_TOOL_NAMES.QUERY_TRAVEL_KNOWLEDGE,
-        {
-          query:
-            'phân quyền thành viên nhóm Owner Editor Viewer và biểu quyết đề xuất',
-          areaSlug: 'viet-nam',
-        },
-      );
+      it('6. [Integration] query_travel_knowledge retrieves Platform Handbook chunk from live pgvector DB', async () => {
+        const outcome = await advisorTools.executeTool(
+          ADVISOR_TOOL_NAMES.QUERY_TRAVEL_KNOWLEDGE,
+          {
+            query:
+              'phân quyền thành viên nhóm Owner Editor Viewer và biểu quyết đề xuất',
+            areaSlug: 'viet-nam',
+          },
+        );
 
-      expect(outcome.toolResponsePayload.status).toBe('SUCCESS');
-      const chunks = outcome.toolResponsePayload.chunks as Array<{
-        documentTitle: string;
-        similarityScore: number;
-      }>;
-      expect(chunks.length).toBeGreaterThan(0);
-      expect(chunks[0].documentTitle).toContain('TripGenie');
-      expect(chunks[0].similarityScore).toBeGreaterThanOrEqual(
-        ADVISOR_CONSTANTS.MIN_KNOWLEDGE_SIMILARITY,
-      );
-    }, 25000);
+        expect(outcome.toolResponsePayload.status).toBe('SUCCESS');
+        const chunks = outcome.toolResponsePayload.chunks as Array<{
+          documentTitle: string;
+          similarityScore: number;
+        }>;
+        expect(chunks.length).toBeGreaterThan(0);
+        expect(chunks[0].documentTitle).toContain('TripGenie');
+        expect(chunks[0].similarityScore).toBeGreaterThanOrEqual(
+          ADVISOR_CONSTANTS.MIN_KNOWLEDGE_SIMILARITY,
+        );
+      }, 25000);
 
-    it('7. [Integration] query_travel_knowledge resolves areaSlug="da-nang" and retrieves Da Nang handbook chunk', async () => {
-      const outcome = await advisorTools.executeTool(
-        ADVISOR_TOOL_NAMES.QUERY_TRAVEL_KNOWLEDGE,
-        {
-          query:
-            'giá vé cáp treo Bà Nà Hills và lệnh cấm xe tay ga bán đảo Sơn Trà',
-          areaSlug: 'da-nang',
-        },
-      );
+      it('7. [Integration] query_travel_knowledge resolves areaSlug="da-nang" and retrieves Da Nang handbook chunk', async () => {
+        const outcome = await advisorTools.executeTool(
+          ADVISOR_TOOL_NAMES.QUERY_TRAVEL_KNOWLEDGE,
+          {
+            query:
+              'giá vé cáp treo Bà Nà Hills và lệnh cấm xe tay ga bán đảo Sơn Trà',
+            areaSlug: 'da-nang',
+          },
+        );
 
-      expect(outcome.toolResponsePayload.status).toBe('SUCCESS');
-      const chunks = outcome.toolResponsePayload.chunks as Array<{
-        documentTitle: string;
-      }>;
-      expect(chunks.length).toBeGreaterThan(0);
-      expect(chunks.some((ch) => ch.documentTitle.includes('Đà Nẵng'))).toBe(
-        true,
-      );
-    }, 25000);
+        expect(outcome.toolResponsePayload.status).toBe('SUCCESS');
+        const chunks = outcome.toolResponsePayload.chunks as Array<{
+          documentTitle: string;
+        }>;
+        expect(chunks.length).toBeGreaterThan(0);
+        expect(chunks.some((ch) => ch.documentTitle.includes('Đà Nẵng'))).toBe(
+          true,
+        );
+      }, 25000);
 
-    it('8. [Integration] search_places & get_place_detail execute against live PostGIS places table', async () => {
-      const searchOutcome = await advisorTools.executeTool(
-        ADVISOR_TOOL_NAMES.SEARCH_PLACES,
-        {
-          areaSlug: 'da-nang',
-          limit: 3,
-        },
-      );
+      it('8. [Integration] search_places & get_place_detail execute against live PostGIS places table', async () => {
+        const searchOutcome = await advisorTools.executeTool(
+          ADVISOR_TOOL_NAMES.SEARCH_PLACES,
+          {
+            areaSlug: 'da-nang',
+            limit: 3,
+          },
+        );
 
-      expect(searchOutcome.toolResponsePayload.status).toBe('SUCCESS');
-      expect(searchOutcome.discoveredPlaces.length).toBeGreaterThan(0);
-      expect(searchOutcome.discoveredPlaces.length).toBeLessThanOrEqual(3);
+        expect(searchOutcome.toolResponsePayload.status).toBe('SUCCESS');
+        expect(searchOutcome.discoveredPlaces.length).toBeGreaterThan(0);
+        expect(searchOutcome.discoveredPlaces.length).toBeLessThanOrEqual(3);
 
-      const samplePlace = searchOutcome.discoveredPlaces[0];
-      expect(samplePlace.id).toBeDefined();
-      expect(samplePlace.name).toBeTruthy();
+        const samplePlace = searchOutcome.discoveredPlaces[0];
+        expect(samplePlace.id).toBeDefined();
+        expect(samplePlace.name).toBeTruthy();
 
-      const detailOutcome = await advisorTools.executeTool(
-        ADVISOR_TOOL_NAMES.GET_PLACE_DETAIL,
-        {
-          placeId: samplePlace.id,
-        },
-      );
+        const detailOutcome = await advisorTools.executeTool(
+          ADVISOR_TOOL_NAMES.GET_PLACE_DETAIL,
+          {
+            placeId: samplePlace.id,
+          },
+        );
 
-      expect(detailOutcome.toolResponsePayload.status).toBe('SUCCESS');
-      expect(detailOutcome.discoveredPlaces).toHaveLength(1);
-      expect(detailOutcome.discoveredPlaces[0].id).toBe(samplePlace.id);
-    }, 20000);
-  });
+        expect(detailOutcome.toolResponsePayload.status).toBe('SUCCESS');
+        expect(detailOutcome.discoveredPlaces).toHaveLength(1);
+        expect(detailOutcome.discoveredPlaces[0].id).toBe(samplePlace.id);
+      }, 20000);
+    },
+  );
 });

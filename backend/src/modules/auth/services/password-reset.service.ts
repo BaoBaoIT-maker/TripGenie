@@ -69,12 +69,19 @@ export class PasswordResetService {
           'password-reset',
           locale,
         );
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (err instanceof BadRequestException) {
           throw err;
         }
-        this.logger.error(`Error sending reset OTP: ${err.message}`);
-        if (err.status === 503) {
+        this.logger.error(
+          `Error sending reset OTP: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        if (
+          typeof err === 'object' &&
+          err !== null &&
+          'status' in err &&
+          (err as { status?: unknown }).status === 503
+        ) {
           throw err;
         }
       }
@@ -173,7 +180,7 @@ export class PasswordResetService {
 
     let ticket: StoredResetTicket;
     try {
-      ticket = JSON.parse(rawTicket);
+      ticket = JSON.parse(rawTicket) as StoredResetTicket;
     } catch {
       await this.redisClient.del(ticketKey);
       throw new BadRequestException('Dữ liệu yêu cầu không hợp lệ');

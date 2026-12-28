@@ -5,26 +5,15 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowLeft,
-  CalendarDays,
   Camera,
-  CheckCircle2,
-  Copy,
-  ExternalLink,
-  Eye,
-  Film,
-  Grid,
   Heart,
   Images,
   LayoutGrid,
   List,
-  MapPin,
   MessageCircle,
   Play,
   Plus,
   Route,
-  Share2,
-  Settings,
-  Sparkles,
 } from "lucide-react";
 import type {
   CreatorProfileData,
@@ -34,12 +23,8 @@ import type {
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { useCreatorProfile } from "@/features/community/hooks/use-community";
 import { TripCard } from "@/features/planner/components/TripCard";
-import { formatVnd } from "@/features/planner/model/itinerary-format";
 import {
-  COMMUNITY_UI_CONSTANTS,
   deriveHandleFromFullName,
-  formatTripDuration,
-  getVideoThumbnailSrc,
   isVideoUrl,
 } from "@/services/community.service";
 import { toast } from "sonner";

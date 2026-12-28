@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '@/database/prisma.service';
 import { Prisma, NotificationType } from '@prisma/client';
 import {
@@ -12,7 +16,8 @@ import {
   NOTIFICATIONS_ERRORS,
 } from './notifications.constants';
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface RawNotificationRow {
   id: string;
@@ -117,7 +122,9 @@ export class NotificationsRepository implements INotificationsRepository {
 
     let cursorSql = Prisma.empty;
     if (params.cursor) {
-      const { createdAt: cursorDate, id: cursorId } = this.decodeCursor(params.cursor);
+      const { createdAt: cursorDate, id: cursorId } = this.decodeCursor(
+        params.cursor,
+      );
       cursorSql = Prisma.sql`
         AND (
           n.created_at < ${cursorDate}
@@ -249,7 +256,9 @@ export class NotificationsRepository implements INotificationsRepository {
     id: string,
   ): Promise<{ id: string; readAt: string }> {
     const visibility = this.getVisibilityPredicate('n');
-    const rows = await this.prisma.$queryRaw<{ id: string; read_at: Date | string | null }[]>(
+    const rows = await this.prisma.$queryRaw<
+      { id: string; read_at: Date | string | null }[]
+    >(
       Prisma.sql`
         SELECT n.id, n.read_at
         FROM notifications n

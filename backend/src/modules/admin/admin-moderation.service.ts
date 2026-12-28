@@ -99,7 +99,9 @@ export class AdminModerationService {
       this.bannedWordsService.checkBannedSync(text);
     if (!isBanned) return;
 
-    this.logger.warn(`Blocked content at Tier 1 (${category}): "${matchedWord}"`);
+    this.logger.warn(
+      `Blocked content at Tier 1 (${category}): "${matchedWord}"`,
+    );
     const error = category
       ? (BANNED_CATEGORY_ERRORS[category] ??
         ADMIN_ERRORS.CONTENT_VIOLATES_POLICY)
@@ -230,7 +232,10 @@ export class AdminModerationService {
       ADMIN_CONSTANTS.MODERATION.MAX_AI_INPUT_CHARS,
     );
 
-    if (!this.apiKey || this.apiKey === ADMIN_CONSTANTS.MODERATION.MOCK_API_KEY) {
+    if (
+      !this.apiKey ||
+      this.apiKey === ADMIN_CONSTANTS.MODERATION.MOCK_API_KEY
+    ) {
       return this.aiUnavailableResult();
     }
 
@@ -246,7 +251,11 @@ export class AdminModerationService {
     ].join('\n');
 
     try {
-      const response = await this.httpClient.post(endpoint, {
+      const response = await this.httpClient.post<{
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      }>(endpoint, {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0,
@@ -255,7 +264,7 @@ export class AdminModerationService {
         },
       });
 
-      const rawText: string =
+      const rawText =
         response.data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
       const parsed = JSON.parse(rawText) as {
         decision?: string;
@@ -307,7 +316,6 @@ export class AdminModerationService {
       tier: 'AI_UNAVAILABLE',
     };
   }
-
 
   /**
    * TikTok-style Comment Moderation (Part 2 - Async post-moderation):
@@ -503,7 +511,9 @@ export class AdminModerationService {
     }
   }
 
-  private async syncGroupPostCounts(tx: Prisma.TransactionClient): Promise<void> {
+  private async syncGroupPostCounts(
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
     await tx.$executeRaw`
       UPDATE community_groups cg
       SET post_count = (
@@ -609,7 +619,8 @@ export class AdminModerationService {
 
       const now = new Date();
       const note =
-        dto?.reason?.trim() || ADMIN_CONSTANTS.MESSAGES.DEFAULT_APPROVE_POST_NOTE;
+        dto?.reason?.trim() ||
+        ADMIN_CONSTANTS.MESSAGES.DEFAULT_APPROVE_POST_NOTE;
 
       const updated = await tx.communityPost.update({
         where: { id: postId },
@@ -685,7 +696,8 @@ export class AdminModerationService {
 
       const now = new Date();
       const note =
-        dto?.reason?.trim() || ADMIN_CONSTANTS.MESSAGES.DEFAULT_REJECT_POST_NOTE;
+        dto?.reason?.trim() ||
+        ADMIN_CONSTANTS.MESSAGES.DEFAULT_REJECT_POST_NOTE;
 
       const updated = await tx.communityPost.update({
         where: { id: postId },
@@ -748,8 +760,7 @@ export class AdminModerationService {
    */
   async getModerationReports(query: QueryAdminReportsDto) {
     const { page, limit, skip } = this.adminService.resolvePagination(query);
-    const threshold =
-      ADMIN_CONSTANTS.MODERATION.HIGH_PRIORITY_REPORT_THRESHOLD;
+    const threshold = ADMIN_CONSTANTS.MODERATION.HIGH_PRIORITY_REPORT_THRESHOLD;
 
     const where: Prisma.ContentReportWhereInput = {};
     if (query.status) {
@@ -961,9 +972,7 @@ export class AdminModerationService {
           actorId: admin.id,
           actorRole: admin.role,
           action:
-            dto.action === 'RESOLVE'
-              ? AuditAction.REJECT
-              : AuditAction.APPROVE,
+            dto.action === 'RESOLVE' ? AuditAction.REJECT : AuditAction.APPROVE,
           targetType: ADMIN_CONSTANTS.AUDIT_TARGET_TYPES.CONTENT_REPORT,
           targetId: report.id,
           targetLabel: `${report.targetType}:${report.targetId}`,

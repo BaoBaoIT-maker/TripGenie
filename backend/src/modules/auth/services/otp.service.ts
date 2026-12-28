@@ -87,9 +87,11 @@ export class OtpService {
           `Vui lòng đợi ${remainingCooldown} giây trước khi yêu cầu mã OTP mới`,
         );
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof BadRequestException) throw err;
-      this.logger.error(`Redis cooldown check error: ${err.message}`);
+      this.logger.error(
+        `Redis cooldown check error: ${err instanceof Error ? err.message : String(err)}`,
+      );
       throw new ServiceUnavailableException(
         'Dịch vụ xác thực tạm thời không khả dụng, vui lòng thử lại',
       );
@@ -106,9 +108,11 @@ export class OtpService {
           'Bạn đã vượt quá giới hạn gửi OTP trong 1 giờ. Vui lòng thử lại sau.',
         );
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof BadRequestException) throw err;
-      this.logger.error(`Redis rate limit error: ${err.message}`);
+      this.logger.error(
+        `Redis rate limit error: ${err instanceof Error ? err.message : String(err)}`,
+      );
       throw new ServiceUnavailableException(
         'Dịch vụ xác thực tạm thời không khả dụng, vui lòng thử lại',
       );
@@ -142,8 +146,10 @@ export class OtpService {
         'EX',
         OtpService.RESEND_COOLDOWN_SECONDS,
       );
-    } catch (err: any) {
-      this.logger.error(`Redis set challenge error: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.error(
+        `Redis set challenge error: ${err instanceof Error ? err.message : String(err)}`,
+      );
       throw new ServiceUnavailableException(
         'Dịch vụ lưu trữ xác thực tạm thời không khả dụng',
       );
@@ -196,8 +202,10 @@ export class OtpService {
     let rawData: string | null = null;
     try {
       rawData = await this.redisClient.get(challengeKey);
-    } catch (err: any) {
-      this.logger.error(`Redis get challenge error: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.error(
+        `Redis get challenge error: ${err instanceof Error ? err.message : String(err)}`,
+      );
       throw new ServiceUnavailableException(
         'Dịch vụ xác thực tạm thời không khả dụng, vui lòng thử lại',
       );
@@ -209,7 +217,7 @@ export class OtpService {
 
     let challenge: StoredOtpChallenge;
     try {
-      challenge = JSON.parse(rawData);
+      challenge = JSON.parse(rawData) as StoredOtpChallenge;
     } catch {
       await this.redisClient.del(challengeKey);
       throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn');

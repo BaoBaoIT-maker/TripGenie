@@ -212,7 +212,7 @@ export class AuthService {
     };
 
     try {
-      draft = JSON.parse(rawDraft);
+      draft = JSON.parse(rawDraft) as typeof draft;
     } catch {
       throw new BadRequestException('Dữ liệu xác thực không hợp lệ');
     }
@@ -317,7 +317,11 @@ export class AuthService {
       );
     }
 
-    const draft = JSON.parse(rawReg);
+    const draft = JSON.parse(rawReg) as {
+      tokenHash?: string;
+      email: string;
+      [key: string]: unknown;
+    };
     if (draft.tokenHash) {
       await this.redisClient.del(`email_verification:token:${draft.tokenHash}`);
     }
@@ -496,7 +500,7 @@ export class AuthService {
 
     if (existingIdentity) {
       user =
-        (existingIdentity as any).user ||
+        (existingIdentity as { user?: User }).user ||
         (await this.usersRepository.findById(existingIdentity.userId));
     } else {
       const normalizedEmail = oauthProfile.email.toLowerCase().trim();
@@ -600,7 +604,9 @@ export class AuthService {
   }
 
   private getRefreshTtlSeconds(): number {
-    return Math.ceil(parseDurationToMs(this.getRefreshTokenExpiresIn()) / 1_000);
+    return Math.ceil(
+      parseDurationToMs(this.getRefreshTokenExpiresIn()) / 1_000,
+    );
   }
 
   async refreshTokens(refreshToken: string): Promise<AuthTokens> {
@@ -648,7 +654,9 @@ export class AuthService {
           this.getRefreshTtlSeconds(),
         );
 
-      if (rotateStatus === AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.REUSED) {
+      if (
+        rotateStatus === AUTH_CONSTANTS.REFRESH_SESSION_ROTATE_STATUS.REUSED
+      ) {
         this.logger.warn(
           `Refresh token reuse detected for user=${user.id}, sid=${payload.sid} — session revoked`,
         );
@@ -715,14 +723,16 @@ export class AuthService {
         { ...basePayload, jti: ids.accessJti },
         {
           secret: this.configService.getOrThrow<string>('JWT_SECRET'),
-          expiresIn: this.getAccessTokenExpiresIn() as any,
+          expiresIn:
+            this.getAccessTokenExpiresIn() as `${number}${'s' | 'm' | 'h' | 'd'}`,
         },
       ),
       this.jwtService.signAsync(
         { ...basePayload, jti: ids.refreshJti, sid: ids.sid },
         {
           secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
-          expiresIn: this.getRefreshTokenExpiresIn() as any,
+          expiresIn:
+            this.getRefreshTokenExpiresIn() as `${number}${'s' | 'm' | 'h' | 'd'}`,
         },
       ),
     ]);

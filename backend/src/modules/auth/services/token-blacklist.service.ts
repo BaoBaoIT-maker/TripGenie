@@ -137,7 +137,9 @@ export class TokenBlacklistService {
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.error(`Failed to register refresh session ${sid}: ${message}`);
+      this.logger.error(
+        `Failed to register refresh session ${sid}: ${message}`,
+      );
       throw new ServiceUnavailableException(
         'Dịch vụ xác thực tạm thời không khả dụng, vui lòng thử lại sau',
       );

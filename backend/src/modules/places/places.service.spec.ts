@@ -302,7 +302,7 @@ describe('PlacesService', () => {
           sortOrder: 5,
           _count: { places: 10 },
         },
-      ] as any);
+      ]);
       repository.findTravelAreas.mockResolvedValue([
         {
           id: 5,
@@ -426,7 +426,7 @@ describe('PlacesService', () => {
           sortOrder: 5,
           _count: { places: 10 },
         },
-      ] as any);
+      ]);
       repository.findTravelAreas.mockResolvedValue([
         {
           id: 1,
@@ -790,10 +790,12 @@ describe('PlacesService', () => {
       ] as any);
 
       (repository.findLandmarkCoords as jest.Mock).mockImplementation(
-        async (name: string) =>
-          name === 'Cầu Rồng'
-            ? { lat: 16.0611, lng: 108.2277, displayName: 'Cầu Rồng' }
-            : null,
+        (name: string) =>
+          Promise.resolve(
+            name === 'Cầu Rồng'
+              ? { lat: 16.0611, lng: 108.2277, displayName: 'Cầu Rồng' }
+              : null,
+          ),
       );
       repository.searchPlaces.mockResolvedValue({
         items: [mockRawPlaceRow],
@@ -1093,12 +1095,10 @@ describe('PlacesService', () => {
         } as never,
       ]);
 
-      embeddingService.generateEmbeddingsBatch = jest
-        .fn()
-        .mockResolvedValue([
-          [0.1, 0.2],
-          [0.3, 0.4],
-        ]);
+      embeddingService.generateEmbeddingsBatch = jest.fn().mockResolvedValue([
+        [0.1, 0.2],
+        [0.3, 0.4],
+      ]);
 
       const result = await service.syncEmbeddings({ limit: 10 });
 
@@ -1391,7 +1391,10 @@ describe('PlacesService', () => {
         repository,
         embeddingService,
         new GeoJsonService(),
-        { reverseGeocode: jest.fn(), geocodeAddress: jest.fn() } as unknown as NominatimService,
+        {
+          reverseGeocode: jest.fn(),
+          geocodeAddress: jest.fn(),
+        } as unknown as NominatimService,
         mockPrisma as unknown as never,
         mockStorage,
       );
@@ -1511,7 +1514,9 @@ describe('PlacesService', () => {
           rating: 5,
           comment: 'Thịt nướng rất ngon!',
           relativeTime: '2 tháng trước',
-          images: ['https://lh3.googleusercontent.com/p/photo-1=w800-h600-k-no'],
+          images: [
+            'https://lh3.googleusercontent.com/p/photo-1=w800-h600-k-no',
+          ],
           provider: 'google_maps',
         },
       ]);

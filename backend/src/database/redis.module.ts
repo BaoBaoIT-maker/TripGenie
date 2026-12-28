@@ -58,7 +58,9 @@ export const REDIS_CLIENT_TOKEN = 'REDIS_CLIENT' as const;
         });
 
         client.connect().catch((err) => {
-          logger.error(`Initial Redis connection failed: ${err.message}`);
+          logger.error(
+            `Initial Redis connection failed: ${err instanceof Error ? err.message : String(err)}`,
+          );
         });
 
         return client;

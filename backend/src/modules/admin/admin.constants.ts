@@ -77,7 +77,8 @@ export const ADMIN_CONSTANTS = {
     DEFAULT_CREATE_GROUP_NOTE: 'Tạo mới chủ đề cộng đồng',
     DEFAULT_UPDATE_GROUP_NOTE: 'Cập nhật chủ đề cộng đồng',
     DEFAULT_DELETE_GROUP_NOTE: 'Xóa mềm chủ đề cộng đồng',
-    UPDATE_MODERATION_CONFIG_SUCCESS: 'Đã cập nhật cấu hình kiểm duyệt AI thành công',
+    UPDATE_MODERATION_CONFIG_SUCCESS:
+      'Đã cập nhật cấu hình kiểm duyệt AI thành công',
     APPROVE_POST_SUCCESS: 'Đã phê duyệt bài viết hiển thị lên cộng đồng',
     REJECT_POST_SUCCESS: 'Đã từ chối bài viết thành công',
     RESOLVE_REPORT_SUCCESS: 'Đã xử lý báo cáo vi phạm thành công',
@@ -86,18 +87,22 @@ export const ADMIN_CONSTANTS = {
     RESUBMITTED_FOR_MANUAL_REVIEW_NOTE:
       'Tác giả đã chỉnh sửa lại bài viết và gửi Quản trị viên xem xét',
     AUTO_APPROVED_CLEAN_NOTE: 'Duyệt tự động (văn bản hợp lệ)',
-    HARD_BLOCKLIST_REJECT_NOTE: 'Chứa từ ngữ bị cấm hoặc quảng cáo vi phạm tiêu chuẩn cộng đồng',
-    FALLBACK_FLAGGED_NOTE: 'Nội dung chứa từ khóa nhạy cảm, cần Quản trị viên duyệt thủ công',
+    HARD_BLOCKLIST_REJECT_NOTE:
+      'Chứa từ ngữ bị cấm hoặc quảng cáo vi phạm tiêu chuẩn cộng đồng',
+    FALLBACK_FLAGGED_NOTE:
+      'Nội dung chứa từ khóa nhạy cảm, cần Quản trị viên duyệt thủ công',
     DELETE_BANNED_WORD_SUCCESS: 'Đã xóa từ cấm thành công',
     AI_REVIEWING_NOTE: 'Đang được AI kiểm duyệt tự động',
-    AI_UNAVAILABLE_NOTE: 'Hệ thống AI tạm thời không phản hồi, cần Quản trị viên duyệt thủ công',
+    AI_UNAVAILABLE_NOTE:
+      'Hệ thống AI tạm thời không phản hồi, cần Quản trị viên duyệt thủ công',
     DEFAULT_CREATE_BANNED_WORD_NOTE: 'Thêm từ khóa cấm mới',
     DEFAULT_ENABLE_BANNED_WORD_NOTE: 'Kích hoạt từ khóa cấm',
     DEFAULT_DISABLE_BANNED_WORD_NOTE: 'Vô hiệu hóa từ khóa cấm',
     DEFAULT_UPDATE_BANNED_WORD_NOTE: 'Cập nhật từ khóa kiểm duyệt',
     DEFAULT_DELETE_BANNED_WORD_NOTE: 'Xóa từ khóa cấm khỏi hệ thống',
     DEFAULT_APPROVE_POST_NOTE: 'Đã được phê duyệt bởi Quản trị viên',
-    DEFAULT_REJECT_POST_NOTE: 'Bị từ chối bởi Quản trị viên do vi phạm tiêu chuẩn cộng đồng',
+    DEFAULT_REJECT_POST_NOTE:
+      'Bị từ chối bởi Quản trị viên do vi phạm tiêu chuẩn cộng đồng',
     DEFAULT_RESOLVE_REPORT_NOTE: 'Báo cáo hợp lệ — Đã xử lý nội dung vi phạm',
     DEFAULT_DISMISS_REPORT_NOTE: 'Bác bỏ báo cáo — Nội dung không vi phạm',
     APPROVE_PLACE_PHOTO_SUCCESS:
@@ -169,7 +174,8 @@ export const ADMIN_ERRORS = {
   },
   USER_NOT_BANNED: {
     code: ADMIN_ERROR_CODES.USER_NOT_BANNED,
-    message: 'Tài khoản người dùng này đang hoạt động bình thường, không thể mở khóa',
+    message:
+      'Tài khoản người dùng này đang hoạt động bình thường, không thể mở khóa',
   },
   USER_ALREADY_ADMIN: {
     code: ADMIN_ERROR_CODES.USER_ALREADY_ADMIN,
@@ -185,11 +191,13 @@ export const ADMIN_ERRORS = {
   },
   INVALID_COORDINATES: {
     code: ADMIN_ERROR_CODES.INVALID_COORDINATES,
-    message: 'Tọa độ địa lý không hợp lệ theo chuẩn WGS84 (-90 đến 90 cho vĩ độ, -180 đến 180 cho kinh độ)',
+    message:
+      'Tọa độ địa lý không hợp lệ theo chuẩn WGS84 (-90 đến 90 cho vĩ độ, -180 đến 180 cho kinh độ)',
   },
   COORDINATES_OUTSIDE_AREA: {
     code: ADMIN_ERROR_CODES.COORDINATES_OUTSIDE_AREA,
-    message: 'Tọa độ địa điểm nằm ngoài phạm vi địa lý của vùng điểm đến đã chọn',
+    message:
+      'Tọa độ địa điểm nằm ngoài phạm vi địa lý của vùng điểm đến đã chọn',
   },
   CATEGORY_NOT_FOUND: {
     code: ADMIN_ERROR_CODES.CATEGORY_NOT_FOUND,
@@ -197,7 +205,8 @@ export const ADMIN_ERRORS = {
   },
   CANNOT_DELETE_DEFAULT_GROUP: {
     code: ADMIN_ERROR_CODES.CANNOT_DELETE_DEFAULT_GROUP,
-    message: 'Không thể xóa hoặc vô hiệu hóa chủ đề cộng đồng mặc định của hệ thống',
+    message:
+      'Không thể xóa hoặc vô hiệu hóa chủ đề cộng đồng mặc định của hệ thống',
   },
   INVALID_GROUP_SLUG: {
     code: ADMIN_ERROR_CODES.INVALID_GROUP_SLUG,
@@ -205,7 +214,8 @@ export const ADMIN_ERRORS = {
   },
   PLACE_REFERENCED: {
     code: ADMIN_ERROR_CODES.PLACE_REFERENCED,
-    message: 'Địa điểm đang được sử dụng trong lịch trình của người dùng, không thể xóa cứng',
+    message:
+      'Địa điểm đang được sử dụng trong lịch trình của người dùng, không thể xóa cứng',
   },
   GROUP_NOT_FOUND: {
     code: ADMIN_ERROR_CODES.GROUP_NOT_FOUND,
@@ -221,7 +231,8 @@ export const ADMIN_ERRORS = {
   },
   POST_NOT_FOUND: {
     code: ADMIN_ERROR_CODES.POST_NOT_FOUND,
-    message: 'Bài viết không tồn tại hoặc đã bị xóa, không thể kiểm duyệt được nữa',
+    message:
+      'Bài viết không tồn tại hoặc đã bị xóa, không thể kiểm duyệt được nữa',
   },
   POST_ALREADY_MODERATED: {
     code: ADMIN_ERROR_CODES.POST_ALREADY_MODERATED,
@@ -272,8 +283,7 @@ export type PolicyViolationError = (typeof ADMIN_ERRORS)[
   | 'CONTENT_VIOLATES_PROFANITY'
   | 'CONTENT_VIOLATES_ADULT'
   | 'CONTENT_VIOLATES_SCAM'
-  | 'CONTENT_VIOLATES_GAMBLING'
-];
+  | 'CONTENT_VIOLATES_GAMBLING'];
 
 export const BANNED_CATEGORY_ERRORS: Record<
   BannedWordCategory,

@@ -46,7 +46,9 @@ export class NominatimService {
     }
 
     try {
-      const res = await this.http.get('/search', {
+      const res = await this.http.get<
+        Array<{ lat: string; lon: string; display_name: string }>
+      >('/search', {
         params: { q: query, format: 'json', limit: 1, countrycodes: 'vn' },
       });
       const item = res.data?.[0];
@@ -55,13 +57,13 @@ export class NominatimService {
       const location: GeocodedLocation = {
         lat: parseFloat(item.lat),
         lng: parseFloat(item.lon),
-        displayName: item.display_name as string,
+        displayName: item.display_name,
       };
       this.cacheGeocodeResult(cacheKey, location);
       return location;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.warn(
-        `Nominatim geocode failed for "${query}": ${err.message}`,
+        `Nominatim geocode failed for "${query}": ${err instanceof Error ? err.message : String(err)}`,
       );
       return null;
     }
@@ -81,7 +83,7 @@ export class NominatimService {
         this.geocodeCache.size >=
         PLACE_SEARCH_CONFIG.NOMINATIM_CACHE_MAX_ENTRIES
       ) {
-        const oldestKey = this.geocodeCache.keys().next().value;
+        const [oldestKey] = this.geocodeCache.keys();
         if (oldestKey !== undefined) {
           this.geocodeCache.delete(oldestKey);
         }
@@ -96,13 +98,13 @@ export class NominatimService {
   /** Coordinates → human-readable address string. Returns null on failure. */
   async reverseGeocode(lat: number, lng: number): Promise<string | null> {
     try {
-      const res = await this.http.get('/reverse', {
+      const res = await this.http.get<{ display_name?: string }>('/reverse', {
         params: { lat, lon: lng, format: 'json' },
       });
-      return (res.data?.display_name as string) || null;
-    } catch (err: any) {
+      return res.data?.display_name || null;
+    } catch (err: unknown) {
       this.logger.warn(
-        `Nominatim reverse geocode failed for [${lat},${lng}]: ${err.message}`,
+        `Nominatim reverse geocode failed for [${lat},${lng}]: ${err instanceof Error ? err.message : String(err)}`,
       );
       return null;
     }

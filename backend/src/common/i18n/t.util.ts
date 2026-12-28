@@ -32,7 +32,8 @@ export function t(
   key: BackendMessageKey,
   params?: MessageParams,
 ): string {
-  const resolvedLocale = locale && locale in BACKEND_MESSAGES ? locale : DEFAULT_LOCALE;
+  const resolvedLocale =
+    locale && locale in BACKEND_MESSAGES ? locale : DEFAULT_LOCALE;
   const segments = key.split('.');
   let current: unknown = BACKEND_MESSAGES[resolvedLocale];
 

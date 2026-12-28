@@ -204,7 +204,7 @@ function stripConnectorStopWords(
   text: string,
   grammar: CompiledLocaleGrammar,
 ): string {
-  let working = text.replace(/^[\s,;|\-\/]+|[\s,;|\-\/]+$/g, '').trim();
+  let working = text.replace(/^[\s,;|\-/]+|[\s,;|\-/]+$/g, '').trim();
   let spanIdx: NormalizedSpanIndex | undefined;
   for (const stopEntry of grammar.stopWordEntries) {
     const res = stripCompiledPhrase(working, stopEntry, spanIdx);
@@ -212,7 +212,7 @@ function stripConnectorStopWords(
     spanIdx = res.nextIdx;
   }
   return working
-    .replace(/^[\s,;|\-\/]+|[\s,;|\-\/]+$/g, '')
+    .replace(/^[\s,;|\-/]+|[\s,;|\-/]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -255,7 +255,10 @@ function extractBareDistance(
   const rawVal = parseFloat(match[1]);
   const unitToken = (match[2] || '').toLowerCase();
   const unitKind = grammar.distanceUnits[unitToken] ?? 'km';
-  if (unitKind === 'm' && rawVal < PLACE_SEARCH_CONFIG.MIN_BARE_METER_DISTANCE) {
+  if (
+    unitKind === 'm' &&
+    rawVal < PLACE_SEARCH_CONFIG.MIN_BARE_METER_DISTANCE
+  ) {
     return { radiusMeters: 0, remaining: text, matched: false };
   }
 
@@ -549,7 +552,7 @@ function splitCandidateClauses(
     let delimiterType: RawSplitSegment['delimiterType'] = 'conjunction';
     if (m[0].includes(',')) {
       delimiterType = 'comma';
-    } else if (/[;|\n\/]/.test(m[0])) {
+    } else if (/[;|\n/]/.test(m[0])) {
       delimiterType = 'strong';
     }
 
@@ -569,16 +572,15 @@ function splitCandidateClauses(
     : [{ text: normalizedPunct, delimiterType: null }];
 }
 
-function getSpatialSignature(
-  parsed: ParsedPlaceSearchQuery,
-): string | null {
+function getSpatialSignature(parsed: ParsedPlaceSearchQuery): string | null {
   if (parsed.isNearbyIntent) return 'nearby';
   if (parsed.landmarkAnchor && !parsed.matchedAreaFromAreaLandmark) {
     const areaPart = parsed.matchedAreaId ? `@${parsed.matchedAreaId}` : '';
     return `landmark:${normalizeSearchText(parsed.landmarkAnchor)}${areaPart}`;
   }
   if (parsed.matchedAreaId !== undefined) return `area:${parsed.matchedAreaId}`;
-  if (parsed.areaName) return `areaName:${normalizeSearchText(parsed.areaName)}`;
+  if (parsed.areaName)
+    return `areaName:${normalizeSearchText(parsed.areaName)}`;
   if (parsed.landmarkAnchor) {
     return `landmark:${normalizeSearchText(parsed.landmarkAnchor)}`;
   }
@@ -589,10 +591,7 @@ function extractTargetPrefix(
   clauseText: string,
   grammar: CompiledLocaleGrammar,
 ): string {
-  const connectors = [
-    ...grammar.landmarkConnectors,
-    ...grammar.areaConnectors,
-  ];
+  const connectors = [...grammar.landmarkConnectors, ...grammar.areaConnectors];
   const landmarkOrAreaSplit = splitAtLastConnector(clauseText, connectors);
   if (landmarkOrAreaSplit?.before) {
     return stripConnectorStopWords(landmarkOrAreaSplit.before, grammar);
@@ -651,7 +650,8 @@ function reduceHierarchicalClauses(
       prev.parsed = {
         ...p,
         rawQuery: `${p.rawQuery}, ${c.rawQuery}`,
-        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+        extractedRadiusMeters:
+          p.extractedRadiusMeters ?? c.extractedRadiusMeters,
       };
       prev.delimiterType = curr.delimiterType;
       continue;
@@ -663,9 +663,14 @@ function reduceHierarchicalClauses(
     const secondResolvesArea =
       c.matchedAreaId !== undefined ||
       (isPureLocation &&
-        c.rawQuery.split(/\s+/).length <= PLACE_SEARCH_CONFIG.MAX_COMMA_LOCATION_WORDS);
+        c.rawQuery.split(/\s+/).length <=
+          PLACE_SEARCH_CONFIG.MAX_COMMA_LOCATION_WORDS);
 
-    if (firstHasUnresolvedAreaLandmark && isPureLocation && secondResolvesArea) {
+    if (
+      firstHasUnresolvedAreaLandmark &&
+      isPureLocation &&
+      secondResolvesArea
+    ) {
       const mergedAreaName = c.areaName || c.rawQuery.trim();
       const mergedAreaEntry =
         (c.matchedAreaId !== undefined
@@ -678,7 +683,8 @@ function reduceHierarchicalClauses(
         areaName: mergedAreaEntry?.displayName || mergedAreaName,
         matchedAreaId: mergedAreaEntry?.id ?? c.matchedAreaId,
         matchedAreaCoords: mergedAreaEntry?.coords ?? c.matchedAreaCoords,
-        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+        extractedRadiusMeters:
+          p.extractedRadiusMeters ?? c.extractedRadiusMeters,
       };
       prev.delimiterType = curr.delimiterType;
       continue;
@@ -694,7 +700,8 @@ function reduceHierarchicalClauses(
       prev.parsed = {
         ...p,
         rawQuery: `${p.rawQuery}, ${c.rawQuery}`,
-        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+        extractedRadiusMeters:
+          p.extractedRadiusMeters ?? c.extractedRadiusMeters,
       };
       prev.delimiterType = curr.delimiterType;
       continue;
@@ -712,7 +719,8 @@ function reduceHierarchicalClauses(
         landmarkAnchor: c.landmarkAnchor,
         matchedAreaFromAreaLandmark:
           p.matchedAreaId !== undefined ? false : c.matchedAreaFromAreaLandmark,
-        extractedRadiusMeters: p.extractedRadiusMeters ?? c.extractedRadiusMeters,
+        extractedRadiusMeters:
+          p.extractedRadiusMeters ?? c.extractedRadiusMeters,
       };
       prev.delimiterType = curr.delimiterType;
       continue;
@@ -835,9 +843,7 @@ export function analyzeSearchQuery(
   }
 
   const hasStrongSeparateClauses =
-    reduced
-      .slice(0, -1)
-      .some((node) => node.delimiterType === 'strong') &&
+    reduced.slice(0, -1).some((node) => node.delimiterType === 'strong') &&
     reduced.filter(
       (n) =>
         Boolean(getSpatialSignature(n.parsed)) ||
@@ -864,7 +870,9 @@ export function analyzeSearchQuery(
       !hasStrongSeparateClausesFrom(reduced, groupStartIdx, firstSpatialIdx);
 
     const primaryEndIdx = canFoldLeadingPrefix ? firstSpatialIdx : 0;
-    const primarySlice = reduced.slice(0, primaryEndIdx + 1).map((n) => n.parsed);
+    const primarySlice = reduced
+      .slice(0, primaryEndIdx + 1)
+      .map((n) => n.parsed);
     const primary =
       primarySlice.length === 1
         ? primarySlice[0]
@@ -957,7 +965,7 @@ export function stripAreaAliasFromLandmark(
       isToneCompatibleWithArea(stripped.matchedOrig ?? '', entry.area)
     ) {
       const cleaned = stripped.remaining
-        .replace(/^[\s,;|\-\/]+|[\s,;|\-\/]+$/g, '')
+        .replace(/^[\s,;|\-/]+|[\s,;|\-/]+$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
       return cleaned && cleaned !== original ? cleaned : null;

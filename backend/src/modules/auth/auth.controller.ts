@@ -177,7 +177,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const refreshToken = req.cookies?.[AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME];
+    const cookies = req.cookies as Record<string, string | undefined>;
+    const refreshToken = cookies?.[AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME];
     if (!refreshToken) {
       this.clearAuthCookies(res);
       throw new UnauthorizedException(
@@ -200,8 +201,9 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const accessToken = req.cookies?.[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME];
-    const refreshToken = req.cookies?.[AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME];
+    const cookies = req.cookies as Record<string, string | undefined>;
+    const accessToken = cookies?.[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME];
+    const refreshToken = cookies?.[AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME];
 
     await this.authService.logout({ accessToken, refreshToken });
     this.clearAuthCookies(res);
@@ -225,7 +227,11 @@ export class AuthController {
 
   @Get('google/callback')
   @UseGuards(AuthGuard('google'))
-  async googleAuthRedirect(@Req() req: any, @Res() res: Response) {
+  async googleAuthRedirect(
+    @Req()
+    req: Request & { user: Parameters<AuthService['handleOAuthCallback']>[0] },
+    @Res() res: Response,
+  ) {
     const frontendUrl = this.authService.getPrimaryFrontendUrl();
 
     try {
@@ -233,9 +239,12 @@ export class AuthController {
       return res.redirect(
         `${frontendUrl}/auth/callback?success=true&code=${code}`,
       );
-    } catch (err: any) {
-      const errorCode =
-        err?.status === 409 ? 'account_collision' : 'oauth_failed';
+    } catch (err: unknown) {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? (err as { status?: unknown }).status
+          : undefined;
+      const errorCode = status === 409 ? 'account_collision' : 'oauth_failed';
       return res.redirect(`${frontendUrl}/login?error=${errorCode}`);
     }
   }

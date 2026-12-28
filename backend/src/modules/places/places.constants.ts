@@ -241,7 +241,17 @@ export const CATEGORY_EXTRA_ALIASES: readonly CategoryAliasRule[] = [
     slugs: ['bar-pub'],
     aliasesByLocale: {
       vi: ['quán bar', 'quán nhậu', 'hộp đêm'],
-      en: ['bar/pub', 'bars', 'bar', 'pubs', 'pub', 'lounges', 'lounge', 'clubs', 'club'],
+      en: [
+        'bar/pub',
+        'bars',
+        'bar',
+        'pubs',
+        'pub',
+        'lounges',
+        'lounge',
+        'clubs',
+        'club',
+      ],
     },
   },
   {
@@ -356,7 +366,8 @@ export const PLACE_REVIEW_ERRORS = {
   },
   ALREADY_REVIEWED: {
     code: PLACE_REVIEW_ERROR_CODES.ALREADY_REVIEWED,
-    message: 'Bạn đã đánh giá địa điểm này rồi. Hãy chỉnh sửa đánh giá hiện tại.',
+    message:
+      'Bạn đã đánh giá địa điểm này rồi. Hãy chỉnh sửa đánh giá hiện tại.',
   },
   FORBIDDEN_REVIEW_ACTION: {
     code: PLACE_REVIEW_ERROR_CODES.FORBIDDEN_REVIEW_ACTION,

@@ -1,16 +1,12 @@
 /**
-  * Centralized configuration for Itinerary Planning, Brand Deduplication,
-  * Candidate Pool Ranking, Activity Role Classification, Geographic Day Clustering,
-  * Route Optimization, and Lodging Selection.
-  * Strictly adheres to AGENTS.md: zero hard-coded magic numbers or strings in business logic.
-  */
+ * Centralized configuration for Itinerary Planning, Brand Deduplication,
+ * Candidate Pool Ranking, Activity Role Classification, Geographic Day Clustering,
+ * Route Optimization, and Lodging Selection.
+ * Strictly adheres to AGENTS.md: zero hard-coded magic numbers or strings in business logic.
+ */
 
 export type ActivityRole =
-  | 'MAIN_MEAL'
-  | 'CAFE'
-  | 'ATTRACTION'
-  | 'SHOPPING'
-  | 'NIGHTLIFE';
+  'MAIN_MEAL' | 'CAFE' | 'ATTRACTION' | 'SHOPPING' | 'NIGHTLIFE';
 
 export type DayTimeWindowName =
   | 'BREAKFAST'
@@ -343,9 +339,9 @@ export const ITINERARY_PLANNING_CONFIG = {
 } as const;
 
 /**
-  * Computes dynamic candidate limit based on trip duration and pace maxStopsPerDay:
-  * clamp(totalDays * maxStopsPerDay * BUFFER_RATIO, CANDIDATE_MIN, CANDIDATE_MAX).
-  */
+ * Computes dynamic candidate limit based on trip duration and pace maxStopsPerDay:
+ * clamp(totalDays * maxStopsPerDay * BUFFER_RATIO, CANDIDATE_MIN, CANDIDATE_MAX).
+ */
 export function computeCandidateLimit(
   totalDays: number,
   maxStopsPerDay: number,

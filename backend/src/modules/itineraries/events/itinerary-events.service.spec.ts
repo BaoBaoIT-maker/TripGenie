@@ -21,7 +21,10 @@ describe('ItineraryEventsService', () => {
     const itineraryId = 'itinerary-uuid-123';
     const stream$ = service.createStream(itineraryId, 'user-1');
 
-    const testEvent: ItineraryLiveEvent<{ proposalId: string; voteCount: number }> = {
+    const testEvent: ItineraryLiveEvent<{
+      proposalId: string;
+      voteCount: number;
+    }> = {
       type: ItineraryLiveEventType.PROPOSAL_VOTED,
       itineraryId,
       actor: { userId: 'user-2', fullName: 'Nguyen Van A' },

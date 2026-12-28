@@ -53,10 +53,12 @@ export class AdminService {
   ): Promise<AuditLog> {
     const client = tx ?? this.prisma;
 
-    const serializeJson = (data: unknown): Prisma.InputJsonValue | undefined => {
+    const serializeJson = (
+      data: unknown,
+    ): Prisma.InputJsonValue | undefined => {
       if (data === undefined || data === null) return undefined;
       try {
-        return JSON.parse(JSON.stringify(data));
+        return JSON.parse(JSON.stringify(data)) as Prisma.InputJsonValue;
       } catch {
         return undefined;
       }

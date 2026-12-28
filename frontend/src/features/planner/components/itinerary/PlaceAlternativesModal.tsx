@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { AppModalPortal } from '@/components/common/AppModalPortal';
 import {
-  getActivityCategoryLabel,
   getActivityDisplayName,
   getPlaceCategoryLabel,
   getPlaceDisplayAddress,

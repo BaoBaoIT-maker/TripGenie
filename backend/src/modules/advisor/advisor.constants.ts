@@ -56,7 +56,8 @@ export function getAdvisorFallbackMessages(locale: AppLocale = DEFAULT_LOCALE) {
 }
 
 /** Backwards-compatible default (Vietnamese) fallback messages. */
-export const ADVISOR_FALLBACK_MESSAGES = getAdvisorFallbackMessages(DEFAULT_LOCALE);
+export const ADVISOR_FALLBACK_MESSAGES =
+  getAdvisorFallbackMessages(DEFAULT_LOCALE);
 
 const VIETNAMESE_DAYS_OF_WEEK = [
   'Chủ Nhật',
@@ -233,11 +234,13 @@ export const ADVISOR_FUNCTION_DECLARATIONS = [
         },
         radiusMeters: {
           type: 'INTEGER',
-          description: 'Bán kính tìm kiếm tính bằng mét (ví dụ: 2000 cho 2km, 5000 cho 5km).',
+          description:
+            'Bán kính tìm kiếm tính bằng mét (ví dụ: 2000 cho 2km, 5000 cho 5km).',
         },
         openNow: {
           type: 'BOOLEAN',
-          description: 'Đặt true nếu người dùng chỉ muốn xem các địa điểm đang mở cửa.',
+          description:
+            'Đặt true nếu người dùng chỉ muốn xem các địa điểm đang mở cửa.',
         },
         limit: {
           type: 'INTEGER',

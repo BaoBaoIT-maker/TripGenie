@@ -151,7 +151,9 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
       });
 
       expect(() =>
-        service.assertContentAllowedSync('Tham gia n.h.à c.á.i kubet88 nhận thưởng'),
+        service.assertContentAllowedSync(
+          'Tham gia n.h.à c.á.i kubet88 nhận thưởng',
+        ),
       ).toThrow(BadRequestException);
 
       try {
@@ -159,46 +161,53 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
         fail('Should have thrown BadRequestException');
       } catch (err: any) {
         const payload = err.getResponse();
-        expect(payload.code).toBe(
-          ADMIN_ERROR_CODES.CONTENT_VIOLATES_GAMBLING,
-        );
+        expect(payload.code).toBe(ADMIN_ERROR_CODES.CONTENT_VIOLATES_GAMBLING);
         expect(JSON.stringify(payload)).not.toContain('kubet88');
       }
     });
 
     it.each([
-      [BannedWordCategory.PROFANITY, ADMIN_ERROR_CODES.CONTENT_VIOLATES_PROFANITY],
+      [
+        BannedWordCategory.PROFANITY,
+        ADMIN_ERROR_CODES.CONTENT_VIOLATES_PROFANITY,
+      ],
       [BannedWordCategory.ADULT, ADMIN_ERROR_CODES.CONTENT_VIOLATES_ADULT],
       [BannedWordCategory.SCAM, ADMIN_ERROR_CODES.CONTENT_VIOLATES_SCAM],
-      [BannedWordCategory.GAMBLING, ADMIN_ERROR_CODES.CONTENT_VIOLATES_GAMBLING],
+      [
+        BannedWordCategory.GAMBLING,
+        ADMIN_ERROR_CODES.CONTENT_VIOLATES_GAMBLING,
+      ],
       [BannedWordCategory.OTHER, ADMIN_ERROR_CODES.CONTENT_VIOLATES_POLICY],
-    ])(
-      'should map BannedWordCategory.%s to %s',
-      (category, expectedCode) => {
-        mockBannedWordsService.checkBannedSync.mockReturnValue({
-          isBanned: true,
-          matchedWord: 'tu-cam-test',
-          category,
-        });
+    ])('should map BannedWordCategory.%s to %s', (category, expectedCode) => {
+      mockBannedWordsService.checkBannedSync.mockReturnValue({
+        isBanned: true,
+        matchedWord: 'tu-cam-test',
+        category,
+      });
 
-        try {
-          service.assertContentAllowedSync('Nội dung test');
-          fail('Should have thrown BadRequestException');
-        } catch (err: any) {
-          expect(err.getResponse().code).toBe(expectedCode);
-        }
-      },
-    );
+      try {
+        service.assertContentAllowedSync('Nội dung test');
+        fail('Should have thrown BadRequestException');
+      } catch (err: any) {
+        expect(err.getResponse().code).toBe(expectedCode);
+      }
+    });
 
     it('should pass clean and ambiguous content through (no throw)', () => {
-      mockBannedWordsService.checkBannedSync.mockReturnValue({ isBanned: false });
+      mockBannedWordsService.checkBannedSync.mockReturnValue({
+        isBanned: false,
+      });
 
       expect(() =>
-        service.assertContentAllowedSync('Lịch trình chi tiết quá, cảm ơn bạn!'),
+        service.assertContentAllowedSync(
+          'Lịch trình chi tiết quá, cảm ơn bạn!',
+        ),
       ).not.toThrow();
 
       expect(() =>
-        service.assertContentAllowedSync('Quán này ngon chết mê, không chặt chém!'),
+        service.assertContentAllowedSync(
+          'Quán này ngon chết mê, không chặt chém!',
+        ),
       ).not.toThrow();
     });
   });
@@ -244,7 +253,7 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
       mockRedis.get.mockResolvedValue('false');
 
       let capturedData: any;
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+      mockPrisma.$transaction.mockImplementation((cb: any) => {
         const mockTx = {
           communityPost: {
             updateMany: jest.fn().mockImplementation(({ data }: any) => {
@@ -257,7 +266,7 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
           },
           $executeRaw: jest.fn().mockResolvedValue(1),
         };
-        return cb(mockTx);
+        return Promise.resolve(cb(mockTx));
       });
 
       await service.evaluatePostAsync(mockPostId, 'Lịch trình Đà Lạt 3N2Đ');
@@ -272,7 +281,7 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
       mockRedis.get.mockResolvedValue('true');
 
       let capturedData: any;
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+      mockPrisma.$transaction.mockImplementation((cb: any) => {
         const mockTx = {
           communityPost: {
             updateMany: jest.fn().mockImplementation(({ data }: any) => {
@@ -285,7 +294,7 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
           },
           $executeRaw: jest.fn().mockResolvedValue(1),
         };
-        return cb(mockTx);
+        return Promise.resolve(cb(mockTx));
       });
 
       // mock_key causes evaluateWithGemini → aiUnavailableResult → FLAGGED
@@ -304,7 +313,7 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
       mockRedis.get.mockResolvedValue('false');
 
       let updateManyCallCount = 0;
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
+      mockPrisma.$transaction.mockImplementation((cb: any) => {
         const mockTx = {
           communityPost: {
             // count: 0 → admin already acted, updateMany skips sync
@@ -315,7 +324,7 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
           },
           $executeRaw: jest.fn().mockResolvedValue(1),
         };
-        return cb(mockTx);
+        return Promise.resolve(cb(mockTx));
       });
 
       await service.evaluatePostAsync(
@@ -352,7 +361,9 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
         },
         $executeRaw: jest.fn().mockResolvedValue(1),
       };
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(mockTx));
+      mockPrisma.$transaction.mockImplementation((cb: any) =>
+        Promise.resolve(cb(mockTx)),
+      );
 
       const result = await service.approvePost(mockAdminUser, mockPostId, {
         reason: 'Nội dung tốt',
@@ -433,7 +444,9 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
         },
         $executeRaw: jest.fn(),
       };
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => cb(mockTx));
+      mockPrisma.$transaction.mockImplementation((cb: any) =>
+        Promise.resolve(cb(mockTx)),
+      );
 
       const result = await service.resolveReport(mockAdminUser, 'rep-1', {
         action: 'DISMISS',
@@ -468,18 +481,22 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
       const upsertSpy = jest.fn().mockResolvedValue({ id: 'notif-1' });
       const executeRawSpy = jest.fn().mockResolvedValue(1);
 
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        return cb({
-          communityPost: {
-            updateMany: jest.fn().mockImplementation(({ where, data }: any) => {
-              capturedWhere = where;
-              capturedData = data;
-              return { count: 1 };
-            }),
-          },
-          notification: { upsert: upsertSpy },
-          $executeRaw: executeRawSpy,
-        });
+      mockPrisma.$transaction.mockImplementation((cb: any) => {
+        return Promise.resolve(
+          cb({
+            communityPost: {
+              updateMany: jest
+                .fn()
+                .mockImplementation(({ where, data }: any) => {
+                  capturedWhere = where;
+                  capturedData = data;
+                  return { count: 1 };
+                }),
+            },
+            notification: { upsert: upsertSpy },
+            $executeRaw: executeRawSpy,
+          }),
+        );
       });
 
       await service.evaluatePostAsync(mockPostId, 'Liên hệ zalo đặt cọc ngay');
@@ -523,17 +540,19 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
       const upsertSpy = jest.fn().mockResolvedValue({ id: 'notif-2' });
       const executeRawSpy = jest.fn().mockResolvedValue(1);
 
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        return cb({
-          communityPost: {
-            updateMany: jest.fn().mockImplementation(({ data }: any) => {
-              capturedData = data;
-              return { count: 1 };
-            }),
-          },
-          notification: { upsert: upsertSpy },
-          $executeRaw: executeRawSpy,
-        });
+      mockPrisma.$transaction.mockImplementation((cb: any) => {
+        return Promise.resolve(
+          cb({
+            communityPost: {
+              updateMany: jest.fn().mockImplementation(({ data }: any) => {
+                capturedData = data;
+                return { count: 1 };
+              }),
+            },
+            notification: { upsert: upsertSpy },
+            $executeRaw: executeRawSpy,
+          }),
+        );
       });
 
       await service.evaluatePostAsync(mockPostId, 'Chuyển khoản cọc ngay');
@@ -570,17 +589,19 @@ describe('AdminModerationService - 3-Tier AI Moderation & Anti-Brigading Reports
       const upsertSpy = jest.fn();
       const executeRawSpy = jest.fn();
 
-      mockPrisma.$transaction.mockImplementation(async (cb: any) => {
-        return cb({
-          communityPost: {
-            updateMany: jest.fn().mockImplementation(({ data }: any) => {
-              capturedData = data;
-              return { count: 1 };
-            }),
-          },
-          notification: { upsert: upsertSpy },
-          $executeRaw: executeRawSpy,
-        });
+      mockPrisma.$transaction.mockImplementation((cb: any) => {
+        return Promise.resolve(
+          cb({
+            communityPost: {
+              updateMany: jest.fn().mockImplementation(({ data }: any) => {
+                capturedData = data;
+                return { count: 1 };
+              }),
+            },
+            notification: { upsert: upsertSpy },
+            $executeRaw: executeRawSpy,
+          }),
+        );
       });
 
       await service.evaluatePostAsync(

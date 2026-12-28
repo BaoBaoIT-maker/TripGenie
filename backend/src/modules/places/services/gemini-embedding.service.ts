@@ -57,7 +57,9 @@ export class GeminiEmbeddingService implements IEmbeddingService {
     const url = `${PLACE_ENRICHMENT_CONFIG.GEMINI_BASE_URL}/${this.modelName}:embedContent?key=${this.apiKey}`;
 
     try {
-      const response = await this.httpClient.post(url, {
+      const response = await this.httpClient.post<{
+        embedding?: { values?: number[] };
+      }>(url, {
         model: this.modelName,
         content: {
           parts: [{ text: cleanText }],
@@ -65,7 +67,7 @@ export class GeminiEmbeddingService implements IEmbeddingService {
         outputDimensionality: this.targetDimensions,
       });
 
-      const values: number[] | undefined = response.data?.embedding?.values;
+      const values = response.data?.embedding?.values;
       if (!values || !Array.isArray(values) || values.length === 0) {
         throw new Error('Gemini API returned empty embedding vector');
       }
@@ -73,7 +75,7 @@ export class GeminiEmbeddingService implements IEmbeddingService {
       if (
         this.queryCache.size >= PLACE_SEARCH_CONFIG.EMBEDDING_CACHE_MAX_SIZE
       ) {
-        const oldestKey = this.queryCache.keys().next().value;
+        const [oldestKey] = this.queryCache.keys();
         if (oldestKey !== undefined) {
           this.queryCache.delete(oldestKey);
         }
@@ -81,9 +83,14 @@ export class GeminiEmbeddingService implements IEmbeddingService {
       this.queryCache.set(cacheKey, values);
 
       return values;
-    } catch (error: any) {
-      const status = error.response?.status;
-      const details = error.response?.data?.error?.message || error.message;
+    } catch (error: unknown) {
+      const httpErr = error as {
+        response?: { status?: number; data?: { error?: { message?: string } } };
+        message?: string;
+      };
+      const status = httpErr.response?.status;
+      const details =
+        httpErr.response?.data?.error?.message || httpErr.message || '';
       this.logger.error(
         `Failed to generate embedding (status: ${status}): ${details}`,
       );
@@ -115,14 +122,22 @@ export class GeminiEmbeddingService implements IEmbeddingService {
       })),
     };
 
-    for (let attempt = 0; attempt <= PLACE_ENRICHMENT_CONFIG.MAX_RETRIES; attempt++) {
+    for (
+      let attempt = 0;
+      attempt <= PLACE_ENRICHMENT_CONFIG.MAX_RETRIES;
+      attempt++
+    ) {
       try {
-        const response = await this.httpClient.post(url, body, {
+        const response = await this.httpClient.post<{
+          embeddings?: Array<{ values?: number[] }>;
+        }>(url, body, {
           timeout: PLACE_ENRICHMENT_CONFIG.REQUEST_TIMEOUT_MS,
         });
-        const embeddings: Array<{ values?: number[] }> | undefined =
-          response.data?.embeddings;
-        if (!Array.isArray(embeddings) || embeddings.length !== cleanTexts.length) {
+        const embeddings = response.data?.embeddings;
+        if (
+          !Array.isArray(embeddings) ||
+          embeddings.length !== cleanTexts.length
+        ) {
           throw new Error(
             `Gemini batchEmbedContents returned ${Array.isArray(embeddings) ? embeddings.length : 0}/${cleanTexts.length} vectors`,
           );
@@ -133,11 +148,17 @@ export class GeminiEmbeddingService implements IEmbeddingService {
           }
           return item.values;
         });
-      } catch (error: any) {
-        const status = error.response?.status as number | undefined;
-        const details = String(
-          error.response?.data?.error?.message || error.message || '',
-        );
+      } catch (error: unknown) {
+        const httpErr = error as {
+          response?: {
+            status?: number;
+            data?: { error?: { message?: string } };
+          };
+          message?: string;
+        };
+        const status = httpErr.response?.status;
+        const details =
+          httpErr.response?.data?.error?.message || httpErr.message || '';
         const retryable =
           status === 429 || (typeof status === 'number' && status >= 500);
         if (!retryable || attempt >= PLACE_ENRICHMENT_CONFIG.MAX_RETRIES) {
@@ -159,6 +180,8 @@ export class GeminiEmbeddingService implements IEmbeddingService {
       }
     }
 
-    throw new InternalServerErrorException('Gemini Embedding batch exhausted retries');
+    throw new InternalServerErrorException(
+      'Gemini Embedding batch exhausted retries',
+    );
   }
 }

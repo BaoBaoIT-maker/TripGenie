@@ -591,8 +591,6 @@ describe('Transit & Transfer Engine — Unit & Integration Test Suite', () => {
   // =========================================================================
   describe('3. Integration Tests — NestJS Module DI, TransitService & ItinerariesController', () => {
     let app: INestApplication;
-    let transitService: TransitService;
-    let plannerService: ItineraryPlannerService;
 
     const mockItineraryId = '550e8400-e29b-41d4-a716-446655440000';
     let storedItineraryState: any;
@@ -707,11 +705,6 @@ describe('Transit & Transfer Engine — Unit & Integration Test Suite', () => {
 
       app = moduleFixture.createNestApplication();
       await app.init();
-
-      transitService = moduleFixture.get<TransitService>(TransitService);
-      plannerService = moduleFixture.get<ItineraryPlannerService>(
-        ItineraryPlannerService,
-      );
     });
 
     afterAll(async () => {

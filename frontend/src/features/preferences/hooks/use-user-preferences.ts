@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   userPreferenceService,
-  UserPreference,
   UpdateUserPreferencePayload,
 } from '@/services/user-preference.service';
 import { toast } from 'sonner';

@@ -183,10 +183,10 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
 
     const prismaMock = {
       itinerary: {
-        findFirst: jest.fn(async () => rowState),
-        update: jest.fn(async ({ data }: any) => {
+        findFirst: jest.fn(() => Promise.resolve(rowState)),
+        update: jest.fn(({ data }: any) => {
           rowState = { ...rowState, ...data };
-          return rowState;
+          return Promise.resolve(rowState);
         }),
       },
     };
@@ -285,10 +285,10 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
     };
     const prismaMock = {
       itinerary: {
-        findFirst: jest.fn(async () => rowState),
-        update: jest.fn(async ({ data }: any) => {
+        findFirst: jest.fn(() => Promise.resolve(rowState)),
+        update: jest.fn(({ data }: any) => {
           rowState = { ...rowState, ...data };
-          return rowState;
+          return Promise.resolve(rowState);
         }),
       },
     };
@@ -336,7 +336,9 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
         { dayNumber: 2, place: { latitude: 11.96, longitude: 108.46 } },
       ],
     };
-    const prismaMock = { itinerary: { findFirst: jest.fn(async () => row) } };
+    const prismaMock = {
+      itinerary: { findFirst: jest.fn(() => Promise.resolve(row)) },
+    };
     const accessService = new ItineraryAccessService(
       prismaMock as unknown as PrismaService,
     );
@@ -447,10 +449,10 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
 
     const prismaMock = {
       itinerary: {
-        findFirst: jest.fn(async () => rowState),
-        update: jest.fn(async ({ data }: any) => {
+        findFirst: jest.fn(() => Promise.resolve(rowState)),
+        update: jest.fn(({ data }: any) => {
           rowState = { ...rowState, ...data };
-          return rowState;
+          return Promise.resolve(rowState);
         }),
       },
     };
@@ -592,7 +594,9 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
       ],
       tripGroup: {
         id: 'grp-1',
-        members: [{ userId: 'owner-1', role: 'OWNER', user: { id: 'owner-1' } }],
+        members: [
+          { userId: 'owner-1', role: 'OWNER', user: { id: 'owner-1' } },
+        ],
       },
       aiPreferences: {
         intracityMode: 'MOTORBIKE_RENTAL',
@@ -615,49 +619,51 @@ describe('Itinerary partySize scaling, LLM weather prompt, and weather retrieval
 
     const txMock = {
       itineraryLodging: {
-        upsert: jest.fn(async ({ where, update }: any) => {
+        upsert: jest.fn(({ where, update }: any) => {
           const n = where.itineraryId_nightNumber.nightNumber;
           lodgingRows = lodgingRows.map((r) =>
-            r.nightNumber === n
-              ? { ...r, ...update, place: newHotel }
-              : r,
+            r.nightNumber === n ? { ...r, ...update, place: newHotel } : r,
           );
           rowState.lodgings = lodgingRows;
+          return Promise.resolve();
         }),
-        deleteMany: jest.fn(async ({ where }: any) => {
+        deleteMany: jest.fn(({ where }: any) => {
           const toDelete = new Set(where.nightNumber.in);
           lodgingRows = lodgingRows.filter((r) => !toDelete.has(r.nightNumber));
           rowState.lodgings = lodgingRows;
+          return Promise.resolve();
         }),
-        createMany: jest.fn(async ({ data }: any) => {
+        createMany: jest.fn(({ data }: any) => {
           for (const item of data) {
             lodgingRows.push({ ...item, place: newHotel });
           }
           rowState.lodgings = lodgingRows;
+          return Promise.resolve();
         }),
-        findMany: jest.fn(async () => lodgingRows),
+        findMany: jest.fn(() => Promise.resolve(lodgingRows)),
       },
       itineraryDestination: {
-        update: jest.fn(async ({ where, data }: any) => {
+        update: jest.fn(({ where, data }: any) => {
           destUpdates.push({ id: where.id, data });
+          return Promise.resolve();
         }),
       },
       itinerary: {
-        update: jest.fn(async ({ data }: any) => {
+        update: jest.fn(({ data }: any) => {
           rowState = { ...rowState, ...data };
-          return rowState;
+          return Promise.resolve(rowState);
         }),
       },
     };
 
     const prismaMock = {
       itinerary: {
-        findFirst: jest.fn(async () => rowState),
+        findFirst: jest.fn(() => Promise.resolve(rowState)),
       },
       place: {
-        findFirst: jest.fn(async () => newHotel),
+        findFirst: jest.fn(() => Promise.resolve(newHotel)),
       },
-      $transaction: jest.fn(async (cb: any) => cb(txMock)),
+      $transaction: jest.fn((cb: any) => Promise.resolve(cb(txMock))),
     };
 
     const planner = new ItineraryPlannerService(

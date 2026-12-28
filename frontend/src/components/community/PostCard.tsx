@@ -21,7 +21,6 @@ import {
 import { formatVnd } from "@/features/planner/model/itinerary-format";
 import {
   formatTripDuration,
-  getCommunityItineraryDestination,
   getVideoThumbnailSrc,
   isVideoUrl,
   resolvePostAuthorSubtitle,
@@ -253,8 +252,6 @@ function PostCardComponent({
   const profileHref = `/community/profile/${encodeURIComponent(
     profileIdentifier
   )}`;
-  const destinationLabel =
-    getCommunityItineraryDestination(post.itinerary, locale) || null;
 
   const canEditPost =
     Boolean(user) && (user?.id === post.userId || user?.role === "ADMIN");

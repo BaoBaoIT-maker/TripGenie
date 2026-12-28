@@ -55,9 +55,7 @@ export class RoadTransitStrategy implements ITransitStrategy {
     };
   }
 
-  async calculate(
-    ctx: TransitStrategyContext,
-  ): Promise<IntercityTransitResult> {
+  calculate(ctx: TransitStrategyContext): Promise<IntercityTransitResult> {
     const { originCity, destCity, roadDistanceKm, isIsland } = ctx;
     const locale: AppLocale = ctx.locale ?? DEFAULT_LOCALE;
 
@@ -153,7 +151,7 @@ export class RoadTransitStrategy implements ITransitStrategy {
         locale,
       );
 
-      return {
+      return Promise.resolve({
         mode: this.mode,
         originName: originCity,
         destName: destCity,
@@ -186,7 +184,7 @@ export class RoadTransitStrategy implements ITransitStrategy {
               : t(locale, 'transit.road.motorbikeSafeNotes'),
           routeSteps,
         },
-      };
+      });
     }
 
     // PERSONAL_CAR
@@ -213,7 +211,7 @@ export class RoadTransitStrategy implements ITransitStrategy {
       locale,
     );
 
-    return {
+    return Promise.resolve({
       mode: this.mode,
       originName: originCity,
       destName: destCity,
@@ -252,6 +250,6 @@ export class RoadTransitStrategy implements ITransitStrategy {
           }),
         ],
       },
-    };
+    });
   }
 }

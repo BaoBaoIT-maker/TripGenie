@@ -380,7 +380,10 @@ export class TripCompanionsRepository {
       status = 'EXPIRED';
     }
 
-    const stored: any = inv.tripGroup.itinerary.aiPreferences || {};
+    const stored = (inv.tripGroup.itinerary.aiPreferences ?? {}) as Record<
+      string,
+      unknown
+    >;
 
     return {
       id: inv.id,
@@ -395,7 +398,9 @@ export class TripCompanionsRepository {
           inv.tripGroup.itinerary.startDate?.toISOString().slice(0, 10) ?? null,
         endDate:
           inv.tripGroup.itinerary.endDate?.toISOString().slice(0, 10) ?? null,
-        coverPhoto: stored.coverPhoto || stored.coverImage || null,
+        coverPhoto:
+          (typeof stored.coverPhoto === 'string' ? stored.coverPhoto : null) ||
+          (typeof stored.coverImage === 'string' ? stored.coverImage : null),
       },
       inviter: {
         id: inv.inviter.id,
@@ -641,7 +646,10 @@ export class TripCompanionsRepository {
       await tx.notification.deleteMany({
         where: {
           OR: [
-            { targetType: NotificationTargetType.TRIP_INVITATION, targetId: inv.id },
+            {
+              targetType: NotificationTargetType.TRIP_INVITATION,
+              targetId: inv.id,
+            },
             { invitationId: inv.id },
           ],
         },

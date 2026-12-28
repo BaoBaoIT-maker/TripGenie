@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { X, Loader2, Upload } from "lucide-react";
 import { AppModalPortal } from "@/components/common/AppModalPortal";
 import { useUploadCommunityMedia } from "@/features/community/hooks/use-community";

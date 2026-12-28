@@ -793,6 +793,7 @@ function ExploreContent() {
     pageSize,
     initialSelectedId,
     parsedQuery.areaSlug,
+    requestLocation,
   ]);
 
   useEffect(() => {

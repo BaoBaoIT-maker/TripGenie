@@ -104,7 +104,9 @@ describe('BannedWordsService - Dual-Tier Cache (BLOCK vs REVIEW)', () => {
     expect(service.checkBannedSync('Quán làm ăn như cc')).toEqual({
       isBanned: false,
     });
-    expect(service.checkBannedSync('Cảnh báo bẫy đánh bạc gần cửa khẩu')).toEqual({
+    expect(
+      service.checkBannedSync('Cảnh báo bẫy đánh bạc gần cửa khẩu'),
+    ).toEqual({
       isBanned: false,
     });
   });
@@ -121,9 +123,9 @@ describe('BannedWordsService - Dual-Tier Cache (BLOCK vs REVIEW)', () => {
     expect(service.hasReviewTriggerSync('Thuê xe côn tay 150cc đi đèo')).toBe(
       false,
     );
-    expect(
-      service.hasReviewTriggerSync('Chúc chuyến đi success tốt đẹp'),
-    ).toBe(false);
+    expect(service.hasReviewTriggerSync('Chúc chuyến đi success tốt đẹp')).toBe(
+      false,
+    );
   });
 
   it('create defaults action to BLOCK and supports explicit REVIEW with AuditLog + cache reload', async () => {
@@ -204,7 +206,9 @@ describe('BannedWordsService - Dual-Tier Cache (BLOCK vs REVIEW)', () => {
         action: AuditAction.UPDATE,
         targetType: ADMIN_CONSTANTS.AUDIT_TARGET_TYPES.BANNED_WORD,
         targetId: existing.id,
-        beforeData: expect.objectContaining({ action: BannedWordAction.REVIEW }),
+        beforeData: expect.objectContaining({
+          action: BannedWordAction.REVIEW,
+        }),
         afterData: expect.objectContaining({ action: BannedWordAction.BLOCK }),
       }),
     );

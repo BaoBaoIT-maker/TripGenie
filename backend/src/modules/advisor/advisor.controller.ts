@@ -22,7 +22,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { getAdvisorFallbackMessages } from './advisor.constants';
 import { AdvisorService } from './advisor.service';
-import { AdvisorChatDto } from './advisor.types';
+import { AdvisorChatDto, AdvisorStreamEvent } from './advisor.types';
 
 @Controller('advisor')
 export class AdvisorController {
@@ -73,7 +73,7 @@ export class AdvisorController {
     };
     res.on('close', handleClose);
 
-    const writeEvent = (event: { type: string }) => {
+    const writeEvent = (event: AdvisorStreamEvent) => {
       if (res.writableEnded || abortController.signal.aborted) return;
       res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
     };
@@ -89,7 +89,7 @@ export class AdvisorController {
           err instanceof Error && err.message
             ? err.message
             : getAdvisorFallbackMessages(locale).NETWORK_ERROR;
-        writeEvent({ type: 'error', message } as { type: string; message: string });
+        writeEvent({ type: 'error', message });
       }
     } finally {
       res.off('close', handleClose);

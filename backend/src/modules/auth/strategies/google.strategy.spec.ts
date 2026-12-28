@@ -15,7 +15,7 @@ describe('GoogleStrategy', () => {
     strategy = new GoogleStrategy(mockConfigService as ConfigService);
   });
 
-  it('từ chối tài khoản Google nếu email chưa được xác minh', async () => {
+  it('từ chối tài khoản Google nếu email chưa được xác minh', () => {
     const mockProfile = {
       id: 'google-sub-123',
       name: { givenName: 'John', familyName: 'Doe' },
@@ -25,7 +25,7 @@ describe('GoogleStrategy', () => {
     };
 
     const done = jest.fn();
-    await strategy.validate('access', 'refresh', mockProfile as any, done);
+    strategy.validate('access', 'refresh', mockProfile as any, done);
 
     expect(done).toHaveBeenCalledWith(
       expect.any(UnauthorizedException),
@@ -33,7 +33,7 @@ describe('GoogleStrategy', () => {
     );
   });
 
-  it('chấp nhận tài khoản Google nếu email đã được xác minh', async () => {
+  it('chấp nhận tài khoản Google nếu email đã được xác minh', () => {
     const mockProfile = {
       id: 'google-sub-123',
       name: { givenName: 'John', familyName: 'Doe' },
@@ -43,7 +43,7 @@ describe('GoogleStrategy', () => {
     };
 
     const done = jest.fn();
-    await strategy.validate('access', 'refresh', mockProfile as any, done);
+    strategy.validate('access', 'refresh', mockProfile as any, done);
 
     expect(done).toHaveBeenCalledWith(
       null,

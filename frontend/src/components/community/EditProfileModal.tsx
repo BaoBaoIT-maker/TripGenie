@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { X, Loader2, Camera, UploadCloud } from "lucide-react";
+import { useState, useRef } from "react";
+import { X, Loader2, UploadCloud } from "lucide-react";
 import { CommunityModalPortal } from "./CommunityModalPortal";
 import {
   useUpdateProfileMutation,

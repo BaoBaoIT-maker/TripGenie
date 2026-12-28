@@ -130,7 +130,10 @@ export class CopilotToolsService {
       existingDestinations.map((d) => d.placeId),
     );
 
-    const scanLimit = Math.max(limit * 6, ITINERARY_PLANNING_CONFIG.LIMITS.CANDIDATE_MIN);
+    const scanLimit = Math.max(
+      limit * 6,
+      ITINERARY_PLANNING_CONFIG.LIMITS.CANDIDATE_MIN,
+    );
     let rawCandidates = await this.prisma.place.findMany({
       where: {
         id: { notIn: Array.from(excludedPlaceIds) },
@@ -149,7 +152,8 @@ export class CopilotToolsService {
     });
 
     rawCandidates = rawCandidates.filter(
-      (p) => !isLodgingCategory(p.category, p.name) && !isNonTouristicNoise(p.name),
+      (p) =>
+        !isLodgingCategory(p.category, p.name) && !isNonTouristicNoise(p.name),
     );
 
     if (rawCandidates.length < limit) {
@@ -627,8 +631,14 @@ export class CopilotToolsService {
         return { name: a.name, rawName: a.name, lat, lng };
       })
       .filter(
-        (item): item is { name: string; rawName: string; lat: number; lng: number } =>
-          item !== null,
+        (
+          item,
+        ): item is {
+          name: string;
+          rawName: string;
+          lat: number;
+          lng: number;
+        } => item !== null,
       );
 
     if (scopedAreas.length === 0) return null;
@@ -673,10 +683,7 @@ export class CopilotToolsService {
 
     const minRating = Number.isFinite(args.minRating)
       ? Math.min(
-          Math.max(
-            Number(args.minRating),
-            COPILOT_CONSTANTS.MIN_RATING_FLOOR,
-          ),
+          Math.max(Number(args.minRating), COPILOT_CONSTANTS.MIN_RATING_FLOOR),
           COPILOT_CONSTANTS.MAX_RATING_CEILING,
         )
       : undefined;
@@ -822,9 +829,8 @@ export class CopilotToolsService {
             ? 0
             : (() => {
                 const haystack = `${toFoldedAscii(place.name)} ${toFoldedAscii(place.description || '')} ${(place.tags || []).join(' ')}`;
-                return terms.normKeywords.filter((nk) =>
-                  haystack.includes(nk),
-                ).length;
+                return terms.normKeywords.filter((nk) => haystack.includes(nk))
+                  .length;
               })();
         const popularityScore = computeCandidatePopularityScore(place);
         let distanceKm: number | undefined;
@@ -859,7 +865,8 @@ export class CopilotToolsService {
           if (b.keywordMatched !== a.keywordMatched) {
             return b.keywordMatched - a.keywordMatched;
           }
-          const distDiff = (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
+          const distDiff =
+            (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
           if (distDiff !== 0) return distDiff;
           return b.popularityScore - a.popularityScore;
         }
@@ -885,7 +892,10 @@ export class CopilotToolsService {
         priceLevel: p.priceLevel ? String(p.priceLevel) : null,
         ...(distanceKm !== undefined ? { distanceKm } : {}),
         description: p.description
-          ? p.description.slice(0, COPILOT_CONSTANTS.SEARCH_DESCRIPTION_MAX_CHARS)
+          ? p.description.slice(
+              0,
+              COPILOT_CONSTANTS.SEARCH_DESCRIPTION_MAX_CHARS,
+            )
           : undefined,
       };
     });
@@ -1622,7 +1632,7 @@ export class CopilotToolsService {
       allowRevisitExisting,
     } = params;
 
-    const { searchQuery, corePhrase, normPhrase, keywords, normKeywords } =
+    const { searchQuery, corePhrase, keywords, normKeywords } =
       this.extractCleanSearchTerms(query);
 
     const baseWhere: Prisma.PlaceWhereInput = {
@@ -1677,9 +1687,7 @@ export class CopilotToolsService {
                 name: { contains: k, mode: 'insensitive' },
               })),
             },
-            ...(andMatchIds.length > 0
-              ? [{ id: { in: andMatchIds } }]
-              : []),
+            ...(andMatchIds.length > 0 ? [{ id: { in: andMatchIds } }] : []),
           ],
         },
         include: { category: true },

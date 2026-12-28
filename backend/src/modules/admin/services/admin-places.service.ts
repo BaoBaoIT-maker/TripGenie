@@ -185,15 +185,17 @@ export class AdminPlacesService {
           name: trimmedName,
           description: dto.description?.trim() ?? null,
           translations:
-            (parsePlaceTranslations(dto.translations) as unknown as Prisma.InputJsonValue) ??
-            Prisma.DbNull,
+            (parsePlaceTranslations(
+              dto.translations,
+            ) as unknown as Prisma.InputJsonValue) ?? Prisma.DbNull,
           address: dto.address.trim(),
           latitude: dto.latitude,
           longitude: dto.longitude,
           areaId: dto.areaId ?? null,
           categoryId: dto.categoryId ?? null,
           priceLevel: dto.priceLevel ?? null,
-          openingHours: (dto.openingHours as Prisma.InputJsonValue) ?? Prisma.DbNull,
+          openingHours:
+            (dto.openingHours as Prisma.InputJsonValue) ?? Prisma.DbNull,
           phone: dto.phone?.trim() ?? null,
           website: dto.website?.trim() ?? null,
           tags: dto.tags ?? [],
@@ -265,7 +267,8 @@ export class AdminPlacesService {
 
       const nextLat = dto.latitude ?? existing.latitude;
       const nextLng = dto.longitude ?? existing.longitude;
-      const nextAreaId = dto.areaId !== undefined ? dto.areaId : existing.areaId;
+      const nextAreaId =
+        dto.areaId !== undefined ? dto.areaId : existing.areaId;
       const nextCategoryId =
         dto.categoryId !== undefined ? dto.categoryId : existing.categoryId;
 
@@ -551,7 +554,8 @@ export class AdminPlacesService {
 
     const setAsPrimary = Boolean(dto?.setAsPrimary);
     const note =
-      dto?.note?.trim() || ADMIN_CONSTANTS.MESSAGES.DEFAULT_APPROVE_PLACE_PHOTO_NOTE;
+      dto?.note?.trim() ||
+      ADMIN_CONSTANTS.MESSAGES.DEFAULT_APPROVE_PLACE_PHOTO_NOTE;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (setAsPrimary) {
@@ -633,7 +637,8 @@ export class AdminPlacesService {
     }
 
     const reason =
-      dto?.reason?.trim() || ADMIN_CONSTANTS.MESSAGES.DEFAULT_REJECT_PLACE_PHOTO_NOTE;
+      dto?.reason?.trim() ||
+      ADMIN_CONSTANTS.MESSAGES.DEFAULT_REJECT_PLACE_PHOTO_NOTE;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const nextImage = await tx.placeImage.update({

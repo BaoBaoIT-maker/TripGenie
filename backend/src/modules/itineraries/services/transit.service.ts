@@ -14,7 +14,6 @@ import {
 } from '../dto/generate-itinerary.dto';
 import {
   IntercityTransitResult,
-  TransitHubDto,
   TransitModeSummary,
   TransitStrategyContext,
   ITransitStrategy,
@@ -134,7 +133,9 @@ export class TransitService {
             translations: areas[0].translations,
           };
         }
-      } catch {}
+      } catch {
+        // Ignore lookup error and continue to fallback query
+      }
 
       try {
         const areaHub = await this.prisma.$queryRaw<
@@ -166,7 +167,9 @@ export class TransitService {
             translations: areaHub[0].translations,
           };
         }
-      } catch {}
+      } catch {
+        // Ignore lookup error and continue to fallback query
+      }
 
       try {
         const hubs = await this.prisma.$queryRaw<
@@ -185,7 +188,9 @@ export class TransitService {
             areaId: hubs[0].area_id,
           };
         }
-      } catch {}
+      } catch {
+        // Ignore lookup error and continue to fallback query
+      }
     }
 
     return fallback;
@@ -319,7 +324,9 @@ export class TransitService {
         if (summary) {
           allModesSummary.push(summary);
         }
-      } catch {}
+      } catch {
+        // Ignore lookup error and continue to fallback query
+      }
     }
 
     result.allModesSummary = allModesSummary;

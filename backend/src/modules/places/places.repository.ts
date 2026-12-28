@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { BudgetLevel } from '@prisma/client';
 import {
   IPlaceRepository,
   PlaceSearchResult,
@@ -167,7 +166,8 @@ export class PlacesRepository implements IPlaceRepository {
 
     // Sort order construction (NAME defaults to ASC A-Z when caller omits sortOrder)
     const effectiveSortOrder =
-      sortOrder ?? (sortBy === PlaceSortBy.NAME ? SortOrder.ASC : SortOrder.DESC);
+      sortOrder ??
+      (sortBy === PlaceSortBy.NAME ? SortOrder.ASC : SortOrder.DESC);
     const orderDir = effectiveSortOrder === SortOrder.ASC ? 'ASC' : 'DESC';
     const hasImageOrder = '(CASE WHEN p.image_count > 0 THEN 0 ELSE 1 END) ASC';
     let orderByClause = '';
@@ -257,7 +257,9 @@ export class PlacesRepository implements IPlaceRepository {
     const raw = toRawLikePattern(trimmed);
     const norm = toFoldedLikePattern(trimmed);
     const normExact = toFoldedAscii(trimmed);
-    const prioritySlugs = [...PLACE_SEARCH_CONFIG.LANDMARK_PRIORITY_CATEGORY_SLUGS];
+    const prioritySlugs = [
+      ...PLACE_SEARCH_CONFIG.LANDMARK_PRIORITY_CATEGORY_SLUGS,
+    ];
 
     // 1. When areaId is specified, look up within that area hierarchy first to avoid cross-province collisions.
     if (areaId !== undefined) {
@@ -291,16 +293,15 @@ export class PlacesRepository implements IPlaceRepository {
           p.rating_avg DESC
         LIMIT 1;
       `;
-      const scopedRes = await this.prisma.$queryRawUnsafe<any[]>(
-        scopedSql,
-        raw,
-        norm,
-        areaId,
-        trimmed,
-        normExact,
-        prioritySlugs,
-      );
-      if (scopedRes && scopedRes.length > 0 && scopedRes[0].lat && scopedRes[0].lng) {
+      const scopedRes = await this.prisma.$queryRawUnsafe<
+        Array<{ name: string; lat: number | string; lng: number | string }>
+      >(scopedSql, raw, norm, areaId, trimmed, normExact, prioritySlugs);
+      if (
+        scopedRes &&
+        scopedRes.length > 0 &&
+        scopedRes[0].lat &&
+        scopedRes[0].lng
+      ) {
         return {
           lat: Number(scopedRes[0].lat),
           lng: Number(scopedRes[0].lng),
@@ -337,14 +338,9 @@ export class PlacesRepository implements IPlaceRepository {
         p.rating_avg DESC
       LIMIT 1;
     `;
-    const placeRes = await this.prisma.$queryRawUnsafe<any[]>(
-      placeSql,
-      raw,
-      norm,
-      trimmed,
-      normExact,
-      prioritySlugs,
-    );
+    const placeRes = await this.prisma.$queryRawUnsafe<
+      Array<{ name: string; lat: number | string; lng: number | string }>
+    >(placeSql, raw, norm, trimmed, normExact, prioritySlugs);
     if (placeRes && placeRes.length > 0 && placeRes[0].lat && placeRes[0].lng) {
       return {
         lat: Number(placeRes[0].lat),
@@ -363,7 +359,9 @@ export class PlacesRepository implements IPlaceRepository {
         AND (name ILIKE $1 OR (translations->>'en') ILIKE $1)
       LIMIT 1;
     `;
-    const areaRes = await this.prisma.$queryRawUnsafe<any[]>(areaSql, raw);
+    const areaRes = await this.prisma.$queryRawUnsafe<
+      Array<{ name: string; lat: number | string; lng: number | string }>
+    >(areaSql, raw);
     if (areaRes && areaRes.length > 0 && areaRes[0].lat && areaRes[0].lng) {
       return {
         lat: Number(areaRes[0].lat),
@@ -400,7 +398,9 @@ export class PlacesRepository implements IPlaceRepository {
         id ASC
       LIMIT 1;
     `;
-    const rows = await this.prisma.$queryRawUnsafe<any[]>(areaSql, raw, norm);
+    const rows = await this.prisma.$queryRawUnsafe<
+      Array<{ id: number | string; name: string }>
+    >(areaSql, raw, norm);
     if (rows && rows.length > 0) {
       return { id: Number(rows[0].id), name: rows[0].name };
     }
@@ -541,7 +541,9 @@ export class PlacesRepository implements IPlaceRepository {
     `;
   }
 
-  async searchSemantic(options: SemanticSearchRepoOptions): Promise<PlaceRow[]> {
+  async searchSemantic(
+    options: SemanticSearchRepoOptions,
+  ): Promise<PlaceRow[]> {
     const {
       vector,
       limit = PLACE_SEARCH_CONFIG.DEFAULT_SEMANTIC_LIMIT,
@@ -590,7 +592,7 @@ export class PlacesRepository implements IPlaceRepository {
       qualityFilters.budgetLevels.length > 0
     ) {
       const budgetIdx = args.length + 1;
-      args.push(qualityFilters.budgetLevels as BudgetLevel[]);
+      args.push(qualityFilters.budgetLevels);
       qualityCondition += ` AND p.price_level::text = ANY($${budgetIdx}::text[])`;
     }
 

@@ -279,7 +279,8 @@ export function computeCandidatePopularityScore(place: {
 }): number {
   const bayesian = computeBayesianRating(place.ratingAvg, place.reviewCount);
   const reviews = Math.max(0, Number(place.reviewCount || 0));
-  const popWeight = ITINERARY_PLANNING_CONFIG.CANDIDATE_POOL.POPULARITY_LOG_WEIGHT;
+  const popWeight =
+    ITINERARY_PLANNING_CONFIG.CANDIDATE_POOL.POPULARITY_LOG_WEIGHT;
   return bayesian * (1 + popWeight * Math.log10(reviews + 1));
 }
 

@@ -62,10 +62,11 @@ describe('PlacesController', () => {
       updateReview: jest.fn(),
       deleteReview: jest.fn(),
     };
-    const mockEnrichmentService: Partial<jest.Mocked<PlaceEnrichmentService>> = {
-      enrichMissingTranslations: jest.fn(),
-      enrichMissingTags: jest.fn(),
-    };
+    const mockEnrichmentService: Partial<jest.Mocked<PlaceEnrichmentService>> =
+      {
+        enrichMissingTranslations: jest.fn(),
+        enrichMissingTags: jest.fn(),
+      };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PlacesController],
@@ -291,7 +292,7 @@ describe('PlacesController', () => {
         },
         myReview: null,
       };
-      reviewsService.getPlaceReviews.mockResolvedValue(mockRes as any);
+      reviewsService.getPlaceReviews.mockResolvedValue(mockRes);
 
       const query = { page: 1, limit: 10 };
       const res = await controller.getPlaceReviews(

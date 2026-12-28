@@ -27,7 +27,8 @@ export class LocalDiskStorageProvider implements IMediaStorageProvider {
     options?: MediaUploadOptions,
   ): Promise<UploadedMediaItem[]> {
     const imageOnly = options?.imageOnly ?? false;
-    const maxFiles = options?.maxFiles ?? COMMUNITY_CONSTANTS.MAX_FILES_PER_UPLOAD;
+    const maxFiles =
+      options?.maxFiles ?? COMMUNITY_CONSTANTS.MAX_FILES_PER_UPLOAD;
     const maxFileSizeBytes =
       options?.maxFileSizeBytes ?? COMMUNITY_CONSTANTS.MAX_FILE_SIZE_BYTES;
 

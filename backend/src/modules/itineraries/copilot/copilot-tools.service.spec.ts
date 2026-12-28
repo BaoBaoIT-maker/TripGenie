@@ -71,8 +71,8 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
           },
         }),
       },
-      $transaction: jest.fn(async (cb: (tx: typeof prismaMock) => unknown) =>
-        cb(prismaMock),
+      $transaction: jest.fn((cb: (tx: typeof prismaMock) => unknown) =>
+        Promise.resolve(cb(prismaMock)),
       ),
     };
     service = new CopilotToolsService(prismaMock as unknown as PrismaService);
@@ -493,7 +493,10 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
       expect(queryArgs.where.id).toEqual({ notIn: ['already-in-trip'] });
       expect(res.success).toBe(true);
       expect(res.data?.status).toBe('SUCCESS');
-      const places = res.data?.places as Array<{ id: string; description?: string }>;
+      const places = res.data?.places as Array<{
+        id: string;
+        description?: string;
+      }>;
       expect(places.map((p) => p.id)).toEqual(['veg-top', 'veg-low-rev']);
       expect(places[0].description?.length).toBe(100);
     });
@@ -536,8 +539,14 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
       );
 
       expect(res.success).toBe(true);
-      expect(res.data).toMatchObject({ status: 'NO_MATCH', totalMatched: 0, places: [] });
-      expect(res.message).toBe('No matching places were found in the trip area.');
+      expect(res.data).toMatchObject({
+        status: 'NO_MATCH',
+        totalMatched: 0,
+        places: [],
+      });
+      expect(res.message).toBe(
+        'No matching places were found in the trip area.',
+      );
     });
 
     it('resolves landmark anchor objectively inside tripBbox, filters by radiusKm & minRating, and sorts nearest-first with distanceKm', async () => {
@@ -582,7 +591,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
             id: 'cafe-farther',
             name: 'Cafe Cách 1.5km',
             address: '12 Bạch Đằng',
-            latitude: 16.070,
+            latitude: 16.07,
             longitude: 108.216,
             ratingAvg: 4.9,
             reviewCount: 600,
@@ -595,7 +604,7 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
             name: 'Cafe Gần Cầu Rồng',
             address: '01 Trần Hưng Đạo',
             latitude: 16.063,
-            longitude: 108.230,
+            longitude: 108.23,
             ratingAvg: 4.6,
             reviewCount: 80,
             priceLevel: 'LOW',
@@ -617,7 +626,10 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
       expect(res.data?.status).toBe('SUCCESS');
       expect(res.data?.anchorName).toBe('Cầu Rồng');
       expect(res.data?.radiusKm).toBe(2);
-      const places = res.data?.places as Array<{ id: string; distanceKm?: number }>;
+      const places = res.data?.places as Array<{
+        id: string;
+        distanceKm?: number;
+      }>;
       expect(places.map((p) => p.id)).toEqual(['cafe-closest', 'cafe-farther']);
       expect(places[0].distanceKm).toBeLessThan(places[1].distanceKm!);
     });
@@ -657,7 +669,10 @@ describe('CopilotToolsService.addActivity & Dynamic Budget Recalculation', () =>
 
       expect(res.data?.status).toBe('SUCCESS');
       expect(res.data?.anchorName).toBe('Sơn Trà');
-      const places = res.data?.places as Array<{ id: string; distanceKm?: number }>;
+      const places = res.data?.places as Array<{
+        id: string;
+        distanceKm?: number;
+      }>;
       expect(places).toHaveLength(1);
       expect(places[0].id).toBe('zone-cafe-1');
       expect(typeof places[0].distanceKm).toBe('number');

@@ -215,13 +215,14 @@ export class AdminCommunityService {
         updateData.translations = nextTranslations ?? Prisma.DbNull;
       }
 
-      if (dto.subtitle !== undefined || dto.subtitleTranslations !== undefined) {
+      if (
+        dto.subtitle !== undefined ||
+        dto.subtitleTranslations !== undefined
+      ) {
         const nextSubtitleTranslations = mergeTranslationsMap(
           existing.subtitleTranslations,
           dto.subtitleTranslations,
-          dto.subtitle !== undefined
-            ? dto.subtitle?.trim() || null
-            : undefined,
+          dto.subtitle !== undefined ? dto.subtitle?.trim() || null : undefined,
         );
         updateData.subtitleTranslations =
           nextSubtitleTranslations ?? Prisma.DbNull;

@@ -25,7 +25,10 @@ export class AdminUsersService {
   private async findManageableUserOrThrow(
     tx: Prisma.TransactionClient,
     targetUserId: string,
-    adminRoleError: { code: string; message: string } = ADMIN_ERRORS.CANNOT_MANAGE_ADMIN,
+    adminRoleError: {
+      code: string;
+      message: string;
+    } = ADMIN_ERRORS.CANNOT_MANAGE_ADMIN,
   ) {
     const user = await tx.user.findUnique({
       where: { id: targetUserId },

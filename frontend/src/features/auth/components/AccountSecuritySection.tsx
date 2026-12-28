@@ -10,7 +10,6 @@ import {
   User,
   Shield,
   Camera,
-  LogOut,
   Save,
   Loader2,
   FileText,

@@ -187,7 +187,6 @@ describe('TokenBlacklistService', () => {
       ).rejects.toThrow(ServiceUnavailableException);
     });
 
-
     it('revokeRefreshSession deletes session sid only after verifying refresh token signature', async () => {
       await service.revokeRefreshSession('valid.refresh.token');
 

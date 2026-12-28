@@ -193,7 +193,11 @@ export class KnowledgeRepository implements IKnowledgeRepository {
     const areaCondition = this.buildAreaCondition(args, options?.areaId);
     const scoreExpression = `GREATEST(public.word_similarity(public.immutable_unaccent_lower($1), public.immutable_unaccent_lower(c.content)), public.word_similarity(public.immutable_unaccent_lower($1), public.immutable_unaccent_lower(c.breadcrumbs)))`;
 
-    return this.executeChunkQuery(scoreExpression, `1=1 ${areaCondition}`, args);
+    return this.executeChunkQuery(
+      scoreExpression,
+      `1=1 ${areaCondition}`,
+      args,
+    );
   }
 
   private buildAreaCondition(args: unknown[], areaId?: number): string {

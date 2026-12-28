@@ -17,14 +17,13 @@ export class CreateBannedWordDto {
   @IsString()
   @MinLength(2, { message: 'Từ khóa cấm phải có ít nhất 2 ký tự' })
   @MaxLength(100, { message: 'Từ khóa cấm không được vượt quá 100 ký tự' })
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   word: string;
 
   @IsEnum(BannedWordCategory, {
-    message:
-      'Danh mục không hợp lệ (PROFANITY, ADULT, SCAM, GAMBLING, OTHER)',
+    message: 'Danh mục không hợp lệ (PROFANITY, ADULT, SCAM, GAMBLING, OTHER)',
   })
   category: BannedWordCategory;
 
@@ -43,8 +42,7 @@ export class CreateBannedWordDto {
 export class UpdateBannedWordDto {
   @IsOptional()
   @IsEnum(BannedWordCategory, {
-    message:
-      'Danh mục không hợp lệ (PROFANITY, ADULT, SCAM, GAMBLING, OTHER)',
+    message: 'Danh mục không hợp lệ (PROFANITY, ADULT, SCAM, GAMBLING, OTHER)',
   })
   category?: BannedWordCategory;
 

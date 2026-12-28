@@ -80,8 +80,8 @@ describe('TripProposalsService', () => {
         deleteMany: jest.fn(),
         createMany: jest.fn(),
       },
-      $transaction: jest.fn(async (cb: (tx: unknown) => unknown) =>
-        cb(prismaMock),
+      $transaction: jest.fn((cb: (tx: unknown) => unknown) =>
+        Promise.resolve(cb(prismaMock)),
       ),
     };
 

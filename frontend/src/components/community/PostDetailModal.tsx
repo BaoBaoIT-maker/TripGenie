@@ -29,7 +29,6 @@ import { formatVnd } from "@/features/planner/model/itinerary-format";
 import {
   COMMUNITY_UI_CONSTANTS,
   formatTripDuration,
-  getCommunityItineraryDestination,
   getVideoThumbnailSrc,
   isVideoUrl,
   resolvePostAuthorSubtitle,
@@ -372,8 +371,6 @@ export function PostDetailModal({
   const profileHref = `/community/profile/${encodeURIComponent(
     profileIdentifier
   )}`;
-  const destinationLabel =
-    getCommunityItineraryDestination(post.itinerary, locale) || null;
 
   const formattedEstimatedCost =
     post.itinerary?.estimatedCost && post.itinerary.estimatedCost > 0

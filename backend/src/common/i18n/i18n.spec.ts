@@ -59,23 +59,13 @@ describe('Backend i18n (parseLocale, t(), dictionaries, prompts & weather)', () 
   });
 
   it('enforces 100% key parity and non-empty strings between backend vi.json and en.json', () => {
-    const viKeys = flattenKeys(
-      BACKEND_MESSAGES.vi as unknown as Record<string, unknown>,
-    ).sort();
-    const enKeys = flattenKeys(
-      BACKEND_MESSAGES.en as unknown as Record<string, unknown>,
-    ).sort();
+    const viKeys = flattenKeys(BACKEND_MESSAGES.vi).sort();
+    const enKeys = flattenKeys(BACKEND_MESSAGES.en).sort();
 
     expect(enKeys).toEqual(viKeys);
     for (const key of viKeys) {
-      const viVal = getByPath(
-        BACKEND_MESSAGES.vi as unknown as Record<string, unknown>,
-        key,
-      );
-      const enVal = getByPath(
-        BACKEND_MESSAGES.en as unknown as Record<string, unknown>,
-        key,
-      );
+      const viVal = getByPath(BACKEND_MESSAGES.vi, key);
+      const enVal = getByPath(BACKEND_MESSAGES.en, key);
       expect(typeof viVal).toBe('string');
       expect(typeof enVal).toBe('string');
       expect((viVal as string).trim().length).toBeGreaterThan(0);
@@ -163,7 +153,12 @@ describe('Backend i18n (parseLocale, t(), dictionaries, prompts & weather)', () 
 
   it('extracts valid translations maps via parseTranslationsMap and rejects invalid inputs', () => {
     expect(
-      parseTranslationsMap({ en: '  Da Nang  ', vi: 'Đà Nẵng', blank: '   ', num: 123 }),
+      parseTranslationsMap({
+        en: '  Da Nang  ',
+        vi: 'Đà Nẵng',
+        blank: '   ',
+        num: 123,
+      }),
     ).toEqual({ en: 'Da Nang', vi: 'Đà Nẵng' });
     expect(parseTranslationsMap(null)).toBeNull();
     expect(parseTranslationsMap(undefined)).toBeNull();
@@ -174,13 +169,21 @@ describe('Backend i18n (parseLocale, t(), dictionaries, prompts & weather)', () 
 
   it('resolves localized labels cleanly with exact match, en fallback, and base fallback', () => {
     const translations = { en: 'Da Nang', vi: 'Đà Nẵng' };
-    expect(resolveLocalizedText('Fallback', translations, 'en')).toBe('Da Nang');
-    expect(resolveLocalizedText('Fallback', translations, 'vi')).toBe('Đà Nẵng');
-    expect(resolveLocalizedText('Da Nang', { en: 'Da Nang' }, 'vi')).toBe('Da Nang');
-    expect(resolveLocalizedText('Sân bay Đà Nẵng', null, 'en')).toBe('Sân bay Đà Nẵng');
-    expect(resolveLocalizedText('Sân bay Đà Nẵng', { fr: 'Da Nang FR' }, 'en')).toBe(
+    expect(resolveLocalizedText('Fallback', translations, 'en')).toBe(
+      'Da Nang',
+    );
+    expect(resolveLocalizedText('Fallback', translations, 'vi')).toBe(
+      'Đà Nẵng',
+    );
+    expect(resolveLocalizedText('Da Nang', { en: 'Da Nang' }, 'vi')).toBe(
+      'Da Nang',
+    );
+    expect(resolveLocalizedText('Sân bay Đà Nẵng', null, 'en')).toBe(
       'Sân bay Đà Nẵng',
     );
+    expect(
+      resolveLocalizedText('Sân bay Đà Nẵng', { fr: 'Da Nang FR' }, 'en'),
+    ).toBe('Sân bay Đà Nẵng');
   });
 
   it('resolves transit hub display names and handles null/missing hubs safely', () => {
@@ -219,7 +222,11 @@ describe('Backend i18n (parseLocale, t(), dictionaries, prompts & weather)', () 
 
   it('merges partial locale patches cleanly via mergeTranslationsMap without losing other locales', () => {
     expect(
-      mergeTranslationsMap(null, { en: '  Cloud Hunting  ', xx: 'Ignored' }, '  Săn Mây  '),
+      mergeTranslationsMap(
+        null,
+        { en: '  Cloud Hunting  ', xx: 'Ignored' },
+        '  Săn Mây  ',
+      ),
     ).toEqual({
       en: 'Cloud Hunting',
       vi: 'Săn Mây',
@@ -263,7 +270,10 @@ describe('Backend i18n (parseLocale, t(), dictionaries, prompts & weather)', () 
     expect((await validate(tooLong)).length).toBeGreaterThan(0);
 
     const nonPlain = new SampleGroupDto();
-    nonPlain.translations = new Date() as unknown as Record<string, string | null>;
+    nonPlain.translations = new Date() as unknown as Record<
+      string,
+      string | null
+    >;
     expect((await validate(nonPlain)).length).toBeGreaterThan(0);
     expect(parseTranslationsMap(new Date())).toBeNull();
   });

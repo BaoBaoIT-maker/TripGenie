@@ -446,7 +446,7 @@ export function calculatePlaceEstimatedCost(params: {
     name?: string | null;
     slug?: string | null;
   } | null;
-  priceRange?: any;
+  priceRange?: unknown;
   priceLevel?: string | null;
   placeName?: string | null;
 }): PlaceCostEstimate {
@@ -463,10 +463,13 @@ export function calculatePlaceEstimatedCost(params: {
     cfg.DINING_CATEGORY_KEYWORDS.some((kw) => catName.includes(kw)) ||
     cfg.DINING_NAME_KEYWORDS.some((kw) => placeName.includes(kw));
 
-  const min =
-    params.priceRange?.min != null ? Number(params.priceRange.min) : null;
-  const max =
-    params.priceRange?.max != null ? Number(params.priceRange.max) : null;
+  const range = (
+    params.priceRange && typeof params.priceRange === 'object'
+      ? params.priceRange
+      : null
+  ) as { min?: number | string | null; max?: number | string | null } | null;
+  const min = range?.min != null ? Number(range.min) : null;
+  const max = range?.max != null ? Number(range.max) : null;
 
   if (isDining) {
     let cost = 0;

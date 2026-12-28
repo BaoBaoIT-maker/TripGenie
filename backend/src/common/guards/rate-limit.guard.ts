@@ -87,7 +87,9 @@ export class RateLimitGuard implements CanActivate {
     const keyBy = options?.keyBy ?? tierConfig.keyBy;
 
     const http = context.switchToHttp();
-    const request = http.getRequest<Request & { user?: { id?: string; sub?: string } }>();
+    const request = http.getRequest<
+      Request & { user?: { id?: string; sub?: string } }
+    >();
     const response = http.getResponse<Response>();
 
     // 4. Resolve tracking identifier
@@ -174,10 +176,6 @@ export class RateLimitGuard implements CanActivate {
       return forwarded[0].trim();
     }
 
-    return (
-      request.ip ||
-      request.socket?.remoteAddress ||
-      '127.0.0.1'
-    );
+    return request.ip || request.socket?.remoteAddress || '127.0.0.1';
   }
 }

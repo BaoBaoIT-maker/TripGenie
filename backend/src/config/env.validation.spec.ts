@@ -34,8 +34,9 @@ describe('envValidationSchema JWT durations', () => {
       }).error,
     ).toBeUndefined();
     expect(
-      validate({ FRONTEND_BASE_URL: 'https://tripgenie-vn.vercel.app,not-a-url' })
-        .error,
+      validate({
+        FRONTEND_BASE_URL: 'https://tripgenie-vn.vercel.app,not-a-url',
+      }).error,
     ).toBeDefined();
     expect(
       validate({ FRONTEND_BASE_URL: 'javascript:alert(1)' }).error,

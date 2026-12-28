@@ -59,10 +59,12 @@ export class CloudinaryStorageProvider implements IMediaStorageProvider {
     }
 
     const imageOnly = options?.imageOnly ?? false;
-    const maxFiles = options?.maxFiles ?? COMMUNITY_CONSTANTS.MAX_FILES_PER_UPLOAD;
+    const maxFiles =
+      options?.maxFiles ?? COMMUNITY_CONSTANTS.MAX_FILES_PER_UPLOAD;
     const maxFileSizeBytes =
       options?.maxFileSizeBytes ?? COMMUNITY_CONSTANTS.MAX_FILE_SIZE_BYTES;
-    const targetFolder = options?.folder ?? COMMUNITY_CONSTANTS.CLOUDINARY_FOLDER;
+    const targetFolder =
+      options?.folder ?? COMMUNITY_CONSTANTS.CLOUDINARY_FOLDER;
 
     if (!files || files.length === 0) {
       throw new BadRequestException(

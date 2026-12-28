@@ -53,15 +53,14 @@ export class KnowledgeService {
       try {
         const res = await this.ingestFile(filePath);
         results.push(res);
-      } catch (err: any) {
-        this.logger.error(
-          `Error ingesting file ${file}: ${err.message}`,
-          err.stack,
-        );
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        const stack = err instanceof Error ? err.stack : undefined;
+        this.logger.error(`Error ingesting file ${file}: ${message}`, stack);
         results.push({
           filename: file,
           status: 'failed',
-          reason: err.message,
+          reason: message,
         });
       }
     }

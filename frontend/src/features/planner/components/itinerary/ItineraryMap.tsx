@@ -7,7 +7,7 @@ import { useItineraryHoverStore } from '../../stores/itinerary-hover-store';
 
 // Module-level no-op callbacks so we don't create new function references on every render
 const noop = () => {};
-const noopNull = (_: string | null) => {};
+const noopNull = () => {};
 
 interface Props {
   places: DiscoveryPlace[];

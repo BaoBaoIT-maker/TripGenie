@@ -94,7 +94,10 @@ function splitOversizedBody(text: string): string[] {
       pieces.push(current);
       const overlap =
         current.length > overlapCap
-          ? current.slice(-overlapCap).replace(/^\S*\s+/, '').trim()
+          ? current
+              .slice(-overlapCap)
+              .replace(/^\S*\s+/, '')
+              .trim()
           : current;
       current =
         overlap && overlap.length + part.length + 2 <= maxLen

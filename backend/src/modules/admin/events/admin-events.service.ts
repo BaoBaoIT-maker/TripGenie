@@ -9,10 +9,7 @@ import {
 import Redis from 'ioredis';
 import { Subject, Observable, interval, merge, map, finalize } from 'rxjs';
 import { REDIS_CLIENT_TOKEN } from '@/database/redis.module';
-import {
-  ADMIN_EVENTS_CONFIG,
-  AdminLiveEvent,
-} from './admin-events.constants';
+import { ADMIN_EVENTS_CONFIG, AdminLiveEvent } from './admin-events.constants';
 
 @Injectable()
 export class AdminEventsService implements OnModuleDestroy {
@@ -114,18 +111,16 @@ export class AdminEventsService implements OnModuleDestroy {
         .catch((err) => {
           this.isSubscribed = false;
           this.logger.warn(
-            `Failed to subscribe to ${ADMIN_EVENTS_CONFIG.REDIS_CHANNEL}: ${err.message}`,
+            `Failed to subscribe to ${ADMIN_EVENTS_CONFIG.REDIS_CHANNEL}: ${err instanceof Error ? err.message : String(err)}`,
           );
         });
     }
 
     const heartbeat$ = interval(ADMIN_EVENTS_CONFIG.HEARTBEAT_INTERVAL_MS).pipe(
-      map(
-        (): MessageEvent => ({
-          type: 'heartbeat',
-          data: { timestamp: new Date().toISOString() },
-        }),
-      ),
+      map((): MessageEvent => ({
+        type: 'heartbeat',
+        data: { timestamp: new Date().toISOString() },
+      })),
     );
 
     return merge(this.subject.asObservable(), heartbeat$).pipe(
@@ -148,7 +143,7 @@ export class AdminEventsService implements OnModuleDestroy {
         .unsubscribe(ADMIN_EVENTS_CONFIG.REDIS_CHANNEL)
         .catch((err) => {
           this.logger.warn(
-            `Failed to unsubscribe from ${ADMIN_EVENTS_CONFIG.REDIS_CHANNEL}: ${err.message}`,
+            `Failed to unsubscribe from ${ADMIN_EVENTS_CONFIG.REDIS_CHANNEL}: ${err instanceof Error ? err.message : String(err)}`,
           );
         });
     }

@@ -90,10 +90,7 @@ export function scoreLodgingCandidate<T extends LodgingCandidate>(
     place.ratingAvg,
     place.reviewCount,
   );
-  const ratingScore = Math.min(
-    1,
-    Math.max(0, bayesianRating / cfg.MAX_RATING),
-  );
+  const ratingScore = Math.min(1, Math.max(0, bayesianRating / cfg.MAX_RATING));
   const priceFitScore = computePriceFitScore(
     place.priceLevel,
     params.budgetLevel,

@@ -1,5 +1,5 @@
 /* Jest asymmetric matchers are intentionally loosely typed. */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+
 import { CrawlJobStatus } from '@prisma/client';
 import { CrawlerRepository } from './crawler.repository';
 import { PrismaService } from '../../database/prisma.service';

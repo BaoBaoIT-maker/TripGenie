@@ -167,8 +167,7 @@ export class PlaceEnrichmentService {
     const skipped = Math.max(0, candidates.length - enriched - failed);
 
     let embeddings:
-      | { processed: number; succeeded: number; failed: number }
-      | undefined;
+      { processed: number; succeeded: number; failed: number } | undefined;
     if (options.syncEmbeddings && !options.dryRun && enriched > 0) {
       embeddings = await this.placesService.syncEmbeddings({
         limit: enriched,
@@ -280,9 +279,12 @@ export class PlaceEnrichmentService {
     );
 
     let embeddings:
-      | { processed: number; succeeded: number; failed: number }
-      | undefined;
-    if (options.syncEmbeddings && !options.dryRun && updatedPlaceIds.length > 0) {
+      { processed: number; succeeded: number; failed: number } | undefined;
+    if (
+      options.syncEmbeddings &&
+      !options.dryRun &&
+      updatedPlaceIds.length > 0
+    ) {
       embeddings = await this.placesService.syncEmbeddings({
         placeIds: updatedPlaceIds,
         limit: updatedPlaceIds.length,
@@ -294,7 +296,8 @@ export class PlaceEnrichmentService {
     return {
       processed: candidates.length,
       enriched,
-      skipped: skipped + Math.max(0, candidates.length - enriched - failed - skipped),
+      skipped:
+        skipped + Math.max(0, candidates.length - enriched - failed - skipped),
       failed,
       ...(embeddings ? { embeddings } : {}),
       samples,
@@ -314,7 +317,9 @@ export class PlaceEnrichmentService {
   private async runBatchedWorkers<T>(
     candidates: T[],
     jobLabel: string,
-    processBatch: (batch: T[]) => Promise<{ batchEnriched: number; batchFailed: number }>,
+    processBatch: (
+      batch: T[],
+    ) => Promise<{ batchEnriched: number; batchFailed: number }>,
     onBatchProgress?: (progress: EnrichPlacesBatchProgress) => void,
   ): Promise<{ enriched: number; failed: number }> {
     const batchSize = PLACE_ENRICHMENT_CONFIG.DEFAULT_BATCH_SIZE;
@@ -559,10 +564,16 @@ export class PlaceEnrichmentService {
     throw lastError;
   }
 
-  private async callGeminiJson(prompt: string, apiKey: string): Promise<unknown> {
+  private async callGeminiJson(
+    prompt: string,
+    apiKey: string,
+  ): Promise<unknown> {
     const model =
       this.configService
-        .get<string>('GEMINI_MODEL', PLACE_ENRICHMENT_CONFIG.DEFAULT_GEMINI_MODEL)
+        .get<string>(
+          'GEMINI_MODEL',
+          PLACE_ENRICHMENT_CONFIG.DEFAULT_GEMINI_MODEL,
+        )
         .trim() || PLACE_ENRICHMENT_CONFIG.DEFAULT_GEMINI_MODEL;
     const modelPath = model.startsWith('models/') ? model : `models/${model}`;
     const url = `${PLACE_ENRICHMENT_CONFIG.GEMINI_BASE_URL}/${modelPath}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -626,10 +637,21 @@ export class PlaceEnrichmentService {
     const payload = batch.map((row) => {
       const rawReviews = Array.isArray(row.review_comments)
         ? row.review_comments
-            .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
-            .slice(0, PLACE_ENRICHMENT_CONFIG.TAG_ENRICHMENT_MAX_REVIEWS_PER_PLACE)
+            .filter(
+              (c): c is string => typeof c === 'string' && c.trim().length > 0,
+            )
+            .slice(
+              0,
+              PLACE_ENRICHMENT_CONFIG.TAG_ENRICHMENT_MAX_REVIEWS_PER_PLACE,
+            )
             .map((c) =>
-              c.trim().replace(/\s+/g, ' ').slice(0, PLACE_ENRICHMENT_CONFIG.TAG_ENRICHMENT_MAX_REVIEW_CHARS),
+              c
+                .trim()
+                .replace(/\s+/g, ' ')
+                .slice(
+                  0,
+                  PLACE_ENRICHMENT_CONFIG.TAG_ENRICHMENT_MAX_REVIEW_CHARS,
+                ),
             )
         : [];
       return {

@@ -192,7 +192,11 @@ export class AdvisorService {
             signal,
           );
         }
-        const response = await this.postGeminiWithRetry(url, payload);
+        const response = (await this.postGeminiWithRetry(url, payload)) as {
+          data?: {
+            candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+          };
+        };
         return response.data?.candidates?.[0]?.content?.parts || [];
       };
 
@@ -240,7 +244,8 @@ export class AdvisorService {
           emit?.({
             type: 'status',
             step: 'tool',
-            toolName: functionCallParts[0].functionCall!.name as AdvisorToolName,
+            toolName: functionCallParts[0].functionCall!
+              .name as AdvisorToolName,
           });
 
           // Execute all requested tool calls concurrently via Promise.all
@@ -655,7 +660,7 @@ export class AdvisorService {
     } else if (
       this.initialQueryCache.size >= ADVISOR_CONSTANTS.LRU_CACHE_MAX_ENTRIES
     ) {
-      const oldestKey = this.initialQueryCache.keys().next().value;
+      const [oldestKey] = this.initialQueryCache.keys();
       if (oldestKey !== undefined) {
         this.initialQueryCache.delete(oldestKey);
       }

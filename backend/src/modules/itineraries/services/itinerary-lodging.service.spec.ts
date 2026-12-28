@@ -160,15 +160,13 @@ describe('ItineraryLodgingService', () => {
         }),
       },
       placeImage: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              placeId: 'hotel-2',
-              imageUrl: 'https://img/h2.jpg',
-              thumbnailUrl: null,
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            placeId: 'hotel-2',
+            imageUrl: 'https://img/h2.jpg',
+            thumbnailUrl: null,
+          },
+        ]),
       },
       itineraryLodging: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -197,7 +195,9 @@ describe('ItineraryLodgingService', () => {
       itineraryDestination: {
         update: jest.fn().mockResolvedValue({}),
       },
-      $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $transaction: jest.fn((cb: (tx: unknown) => unknown) =>
+        Promise.resolve(cb(prisma)),
+      ),
     };
     transitService = {
       resolveCityLocation: jest

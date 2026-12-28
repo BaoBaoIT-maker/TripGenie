@@ -41,7 +41,7 @@ describe('MailService', () => {
       status: 201,
       text: jest.fn().mockResolvedValue('{"messageId":"abc"}'),
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const service = await createService({
       EMAIL_PROVIDER: 'auto',
@@ -94,7 +94,7 @@ describe('MailService', () => {
       status: 401,
       text: jest.fn().mockResolvedValue('{"message":"Invalid API key"}'),
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const service = await createService({
       EMAIL_PROVIDER: 'brevo',
@@ -152,7 +152,7 @@ describe('MailService', () => {
 
   it('short-circuits in mock email mode without making network calls', async () => {
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 
     const service = await createService({
       EMAIL_USER: 'mock_email@tripgenie.dev',

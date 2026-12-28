@@ -31,9 +31,7 @@ export function computeHaversineDistance(
  * Great-circle Haversine distance between two GeoCoord points in meters.
  */
 export function haversineMeters(a: GeoCoord, b: GeoCoord): number {
-  return (
-    computeHaversineDistance(a.lat, a.lng, b.lat, b.lng) * METERS_PER_KM
-  );
+  return computeHaversineDistance(a.lat, a.lng, b.lat, b.lng) * METERS_PER_KM;
 }
 
 /**

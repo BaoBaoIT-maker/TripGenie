@@ -43,34 +43,146 @@ export interface WmoWeatherDescriptor {
  * WMO Weather Interpretation Codes (WW) used by Open-Meteo daily.weather_code.
  */
 export const WMO_WEATHER_MAP: Record<number, WmoWeatherDescriptor> = {
-  0: { condition: WeatherCondition.SUNNY, labelVi: 'Trời quang nắng đẹp', labelEn: 'Clear & sunny' },
-  1: { condition: WeatherCondition.SUNNY, labelVi: 'Ít mây, nắng ráo', labelEn: 'Mostly clear' },
-  2: { condition: WeatherCondition.MILD, labelVi: 'Có mây rải rác', labelEn: 'Partly cloudy' },
-  3: { condition: WeatherCondition.MILD, labelVi: 'Nhiều mây, dịu mát', labelEn: 'Overcast & mild' },
-  45: { condition: WeatherCondition.MILD, labelVi: 'Có sương mù nhẹ', labelEn: 'Light fog' },
-  48: { condition: WeatherCondition.COLD, labelVi: 'Sương mù ẩm lạnh', labelEn: 'Cold mist' },
-  51: { condition: WeatherCondition.RAINY, labelVi: 'Mưa phùn nhẹ', labelEn: 'Light drizzle' },
-  53: { condition: WeatherCondition.RAINY, labelVi: 'Mưa phùn vừa', labelEn: 'Moderate drizzle' },
-  55: { condition: WeatherCondition.RAINY, labelVi: 'Mưa phùn dày', labelEn: 'Dense drizzle' },
-  56: { condition: WeatherCondition.COLD, labelVi: 'Mưa phùn lạnh', labelEn: 'Freezing drizzle' },
-  57: { condition: WeatherCondition.COLD, labelVi: 'Mưa phùn giá rét', labelEn: 'Heavy freezing drizzle' },
-  61: { condition: WeatherCondition.RAINY, labelVi: 'Mưa nhỏ rải rác', labelEn: 'Light rain' },
-  63: { condition: WeatherCondition.RAINY, labelVi: 'Mưa vừa', labelEn: 'Moderate rain' },
-  65: { condition: WeatherCondition.RAINY, labelVi: 'Mưa to', labelEn: 'Heavy rain' },
-  66: { condition: WeatherCondition.RAINY, labelVi: 'Mưa lạnh nhẹ', labelEn: 'Light freezing rain' },
-  67: { condition: WeatherCondition.RAINY, labelVi: 'Mưa lạnh nặng hạt', labelEn: 'Heavy freezing rain' },
-  71: { condition: WeatherCondition.COLD, labelVi: 'Tuyết nhẹ / Rét đậm', labelEn: 'Light snow / Very cold' },
-  73: { condition: WeatherCondition.COLD, labelVi: 'Tuyết vừa / Rét đậm', labelEn: 'Moderate snow / Very cold' },
-  75: { condition: WeatherCondition.COLD, labelVi: 'Tuyết dày / Rét buốt', labelEn: 'Heavy snow / Freezing' },
-  77: { condition: WeatherCondition.COLD, labelVi: 'Mưa tuyết / Rét', labelEn: 'Snow grains / Cold' },
-  80: { condition: WeatherCondition.RAINY, labelVi: 'Mưa rào nhẹ', labelEn: 'Light rain showers' },
-  81: { condition: WeatherCondition.RAINY, labelVi: 'Mưa rào vừa', labelEn: 'Moderate rain showers' },
-  82: { condition: WeatherCondition.RAINY, labelVi: 'Mưa rào rất to', labelEn: 'Heavy rain showers' },
-  85: { condition: WeatherCondition.COLD, labelVi: 'Mưa tuyết rải rác', labelEn: 'Light snow showers' },
-  86: { condition: WeatherCondition.COLD, labelVi: 'Mưa tuyết dày', labelEn: 'Heavy snow showers' },
-  95: { condition: WeatherCondition.RAINY, labelVi: 'Dông sét', labelEn: 'Thunderstorm' },
-  96: { condition: WeatherCondition.RAINY, labelVi: 'Mưa dông kèm mưa đá nhẹ', labelEn: 'Thunderstorm with light hail' },
-  99: { condition: WeatherCondition.RAINY, labelVi: 'Mưa dông mạnh', labelEn: 'Severe thunderstorm' },
+  0: {
+    condition: WeatherCondition.SUNNY,
+    labelVi: 'Trời quang nắng đẹp',
+    labelEn: 'Clear & sunny',
+  },
+  1: {
+    condition: WeatherCondition.SUNNY,
+    labelVi: 'Ít mây, nắng ráo',
+    labelEn: 'Mostly clear',
+  },
+  2: {
+    condition: WeatherCondition.MILD,
+    labelVi: 'Có mây rải rác',
+    labelEn: 'Partly cloudy',
+  },
+  3: {
+    condition: WeatherCondition.MILD,
+    labelVi: 'Nhiều mây, dịu mát',
+    labelEn: 'Overcast & mild',
+  },
+  45: {
+    condition: WeatherCondition.MILD,
+    labelVi: 'Có sương mù nhẹ',
+    labelEn: 'Light fog',
+  },
+  48: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Sương mù ẩm lạnh',
+    labelEn: 'Cold mist',
+  },
+  51: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa phùn nhẹ',
+    labelEn: 'Light drizzle',
+  },
+  53: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa phùn vừa',
+    labelEn: 'Moderate drizzle',
+  },
+  55: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa phùn dày',
+    labelEn: 'Dense drizzle',
+  },
+  56: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Mưa phùn lạnh',
+    labelEn: 'Freezing drizzle',
+  },
+  57: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Mưa phùn giá rét',
+    labelEn: 'Heavy freezing drizzle',
+  },
+  61: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa nhỏ rải rác',
+    labelEn: 'Light rain',
+  },
+  63: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa vừa',
+    labelEn: 'Moderate rain',
+  },
+  65: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa to',
+    labelEn: 'Heavy rain',
+  },
+  66: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa lạnh nhẹ',
+    labelEn: 'Light freezing rain',
+  },
+  67: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa lạnh nặng hạt',
+    labelEn: 'Heavy freezing rain',
+  },
+  71: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Tuyết nhẹ / Rét đậm',
+    labelEn: 'Light snow / Very cold',
+  },
+  73: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Tuyết vừa / Rét đậm',
+    labelEn: 'Moderate snow / Very cold',
+  },
+  75: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Tuyết dày / Rét buốt',
+    labelEn: 'Heavy snow / Freezing',
+  },
+  77: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Mưa tuyết / Rét',
+    labelEn: 'Snow grains / Cold',
+  },
+  80: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa rào nhẹ',
+    labelEn: 'Light rain showers',
+  },
+  81: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa rào vừa',
+    labelEn: 'Moderate rain showers',
+  },
+  82: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa rào rất to',
+    labelEn: 'Heavy rain showers',
+  },
+  85: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Mưa tuyết rải rác',
+    labelEn: 'Light snow showers',
+  },
+  86: {
+    condition: WeatherCondition.COLD,
+    labelVi: 'Mưa tuyết dày',
+    labelEn: 'Heavy snow showers',
+  },
+  95: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Dông sét',
+    labelEn: 'Thunderstorm',
+  },
+  96: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa dông kèm mưa đá nhẹ',
+    labelEn: 'Thunderstorm with light hail',
+  },
+  99: {
+    condition: WeatherCondition.RAINY,
+    labelVi: 'Mưa dông mạnh',
+    labelEn: 'Severe thunderstorm',
+  },
 };
 
 export const CONDITION_FALLBACK_LABEL_EN: Record<WeatherCondition, string> = {
@@ -203,9 +315,7 @@ export function buildWeatherGuidance(
   const hasSeasonalOnly = days.every(
     (d) => d.source === WeatherSource.SEASONAL_AVERAGE,
   );
-  const seasonalNote = hasSeasonalOnly
-    ? t(locale, 'weather.seasonalNote')
-    : '';
+  const seasonalNote = hasSeasonalOnly ? t(locale, 'weather.seasonalNote') : '';
 
   return t(locale, 'weather.guidanceHeading', {
     lines: lines.join('\n'),

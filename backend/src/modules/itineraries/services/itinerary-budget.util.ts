@@ -324,9 +324,7 @@ export type DestinationRow = ItineraryRow['destinations'][number];
 
 /** aiPreferences is untyped JSON in the DB; accept only an object, fields are optional. */
 export function readStoredPlan(json: Prisma.JsonValue): Partial<StoredPlan> {
-  return json && typeof json === 'object' && !Array.isArray(json)
-    ? (json as Partial<StoredPlan>)
-    : {};
+  return json && typeof json === 'object' && !Array.isArray(json) ? json : {};
 }
 
 /**
@@ -454,14 +452,17 @@ export function computeRowTotalDays(
 }
 
 export function resolveNightlyHotelRate(params: {
-  lodgingPlace?: { priceRange?: any } | null;
+  lodgingPlace?: { priceRange?: unknown } | null;
   budgetLevel?: string | null;
   destinationCity?: string | null;
 }): number {
-  const minPrice =
-    params.lodgingPlace?.priceRange?.min != null
-      ? Number(params.lodgingPlace.priceRange.min)
-      : NaN;
+  const range = (
+    params.lodgingPlace?.priceRange &&
+    typeof params.lodgingPlace.priceRange === 'object'
+      ? params.lodgingPlace.priceRange
+      : null
+  ) as { min?: number | string | null } | null;
+  const minPrice = range?.min != null ? Number(range.min) : NaN;
   if (Number.isFinite(minPrice) && minPrice > 0) {
     return Math.round(minPrice);
   }
@@ -893,12 +894,18 @@ export function projectItineraryDetail(
 
   const mappedMembers: ItineraryMemberSummary[] = (
     row.tripGroup?.members || []
-  ).map((m: any) => ({
-    userId: m.userId,
-    fullName: m.user?.fullName ?? null,
-    avatarUrl: m.user?.avatarUrl ?? null,
-    role: m.role,
-  }));
+  ).map(
+    (m: {
+      userId: string;
+      user?: { fullName?: string | null; avatarUrl?: string | null } | null;
+      role: ItineraryMemberSummary['role'];
+    }) => ({
+      userId: m.userId,
+      fullName: m.user?.fullName ?? null,
+      avatarUrl: m.user?.avatarUrl ?? null,
+      role: m.role,
+    }),
+  );
   const memberCount = mappedMembers.length > 0 ? mappedMembers.length : 1;
   const partySize =
     row.partySize ?? PRICING_CONFIG.PARTY_SCALING.MIN_PARTY_SIZE;

@@ -88,7 +88,8 @@ export function validateNotificationInput(input: WriteNotificationInput): void {
   }
 
   const inputType: string = input.type;
-  const currentTargetType: string = (input as { targetType: string }).targetType;
+  const currentTargetType: string = (input as { targetType: string })
+    .targetType;
 
   switch (input.type) {
     case NotificationType.POST_LIKED:
@@ -97,7 +98,10 @@ export function validateNotificationInput(input: WriteNotificationInput): void {
     case NotificationType.POST_REJECTED:
       if (currentTargetType !== NotificationTargetType.POST) {
         throw new BadRequestException(
-          NOTIFICATIONS_ERRORS.TARGET_TYPE_MISMATCH(inputType, NotificationTargetType.POST),
+          NOTIFICATIONS_ERRORS.TARGET_TYPE_MISMATCH(
+            inputType,
+            NotificationTargetType.POST,
+          ),
         );
       }
       break;
@@ -105,7 +109,10 @@ export function validateNotificationInput(input: WriteNotificationInput): void {
     case NotificationType.COMMENT_REPLIED:
       if (currentTargetType !== NotificationTargetType.COMMENT) {
         throw new BadRequestException(
-          NOTIFICATIONS_ERRORS.TARGET_TYPE_MISMATCH(inputType, NotificationTargetType.COMMENT),
+          NOTIFICATIONS_ERRORS.TARGET_TYPE_MISMATCH(
+            inputType,
+            NotificationTargetType.COMMENT,
+          ),
         );
       }
       break;
@@ -138,7 +145,9 @@ export function validateNotificationInput(input: WriteNotificationInput): void {
       input.metadata === null ||
       Array.isArray(input.metadata)
     ) {
-      throw new BadRequestException(NOTIFICATIONS_ERRORS.INVALID_METADATA_OBJECT);
+      throw new BadRequestException(
+        NOTIFICATIONS_ERRORS.INVALID_METADATA_OBJECT,
+      );
     }
     if (!isPostModeration && Object.keys(input.metadata).length > 0) {
       throw new BadRequestException(

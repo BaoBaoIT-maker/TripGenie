@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { X, Loader2 } from "lucide-react";
 import { AppModalPortal } from "@/components/common/AppModalPortal";
 import type { AdminUserItem } from "@/types/admin";

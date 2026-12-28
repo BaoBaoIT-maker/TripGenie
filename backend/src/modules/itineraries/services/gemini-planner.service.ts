@@ -104,7 +104,11 @@ export class GeminiPlannerService {
     const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent?key=${this.apiKey}`;
 
     try {
-      const response = await this.httpClient.post(url, {
+      const response = await this.httpClient.post<{
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      }>(url, {
         contents: [{ parts: [{ text: this.buildPrompt(params) }] }],
         generationConfig: {
           temperature: 0.3,
@@ -112,8 +116,7 @@ export class GeminiPlannerService {
         },
       });
 
-      const text: string | undefined =
-        response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) {
         throw new Error('Empty response from Gemini API');
       }
@@ -139,9 +142,7 @@ export class GeminiPlannerService {
       paceSpec.maxStopsPerDay,
     );
 
-    const hasDayPools = Boolean(
-      params.dayPools && params.dayPools.length > 0,
-    );
+    const hasDayPools = Boolean(params.dayPools && params.dayPools.length > 0);
     const candidateSection = hasDayPools
       ? `GEOGRAPHICALLY CLUSTERED CANDIDATE POOLS PER DAY (each day MUST ONLY pick from its own day pool):\n${JSON.stringify(
           params.dayPools!.map((dp) => ({

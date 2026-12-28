@@ -23,21 +23,24 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     });
   }
 
-  async validate(
+  validate(
     accessToken: string,
     refreshToken: string,
     profile: Profile,
     done: VerifyCallback,
-  ): Promise<any> {
-    const { id, name, emails, photos, _json } = profile as any;
-    const emailObj = emails?.[0];
-    const email = (emailObj?.value || _json?.email || '').toLowerCase().trim();
+  ): void {
+    const { id, name, emails, photos } = profile;
+    const json = (profile._json ?? {}) as Record<string, unknown>;
+    const emailObj = emails?.[0] as
+      { value?: string; verified?: boolean } | undefined;
+    const jsonEmail = typeof json.email === 'string' ? json.email : '';
+    const email = (emailObj?.value || jsonEmail).toLowerCase().trim();
 
     // Check Google verified email claim
     const isEmailVerified =
       emailObj?.verified === true ||
-      _json?.email_verified === true ||
-      _json?.email_verified === 'true';
+      json.email_verified === true ||
+      json.email_verified === 'true';
 
     if (!email) {
       return done(
@@ -63,8 +66,10 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       email,
       fullName: name
         ? `${name.givenName || ''} ${name.familyName || ''}`.trim()
-        : _json?.name || 'Google User',
-      avatarUrl: photos?.[0]?.value || _json?.picture,
+        : (typeof json.name === 'string' ? json.name : '') || 'Google User',
+      avatarUrl:
+        photos?.[0]?.value ||
+        (typeof json.picture === 'string' ? json.picture : undefined),
     };
 
     done(null, user);

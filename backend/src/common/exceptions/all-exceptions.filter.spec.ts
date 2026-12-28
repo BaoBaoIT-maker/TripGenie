@@ -1,4 +1,8 @@
-import { HttpStatus, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  HttpStatus,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { ArgumentsHost } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AllExceptionsFilter } from './all-exceptions.filter';
@@ -95,7 +99,9 @@ describe('AllExceptionsFilter', () => {
   });
 
   it('should detect raw database constraint errors and map to 400 Bad Request with DATABASE_ERROR code', () => {
-    const dbConstraintError = new Error('Database error. Code: 23514. Relation audit_logs violates check constraint chk_audit_target_type');
+    const dbConstraintError = new Error(
+      'Database error. Code: 23514. Relation audit_logs violates check constraint chk_audit_target_type',
+    );
 
     filter.catch(dbConstraintError, mockHost);
 
@@ -115,13 +121,16 @@ describe('AllExceptionsFilter', () => {
 
     filter.catch(rawError, mockHost);
 
-    expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(mockResponse.status).toHaveBeenCalledWith(
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
         success: false,
         code: ERROR_CODES.INTERNAL_SERVER_ERROR,
-        message: 'Hệ thống đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.',
+        message:
+          'Hệ thống đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.',
         path: '/api/v1/test',
       }),
     );

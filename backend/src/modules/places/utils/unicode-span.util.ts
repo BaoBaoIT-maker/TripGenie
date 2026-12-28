@@ -59,7 +59,7 @@ export function buildNormalizedSpanIndex(
   const origStart: number[] = [];
   const origEnd: number[] = [];
 
-  for (let i = 0; i < originalText.length; ) {
+  for (let i = 0; i < originalText.length;) {
     const cp = originalText.codePointAt(i)!;
     const step = cp > 0xffff ? 2 : 1;
     const rawChar = originalText.slice(i, i + step);
@@ -145,7 +145,7 @@ export function stripCompiledPhrase(
     const matchIndex = m.index ?? 0;
     const matchedStr = m[0];
     const leadingDelimMatch = !compiled.isCjk
-      ? matchedStr.match(/^[\s,.;:!?()|+\-]+/)
+      ? matchedStr.match(/^[\s,.;:!?()|+-]+/)
       : null;
     const offset = leadingDelimMatch ? leadingDelimMatch[0].length : 0;
     const normStart = matchIndex + offset;

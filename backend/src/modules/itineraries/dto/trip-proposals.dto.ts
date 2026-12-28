@@ -42,7 +42,9 @@ export class CreateGroupProposalDto {
   @IsOptional()
   @IsString()
   @MaxLength(PROPOSAL_LIMITS.MAX_NOTES_LENGTH)
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   notes?: string;
 }
 

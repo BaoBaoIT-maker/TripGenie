@@ -99,7 +99,9 @@ export class PlacesService {
     private readonly adminEvents?: AdminEventsService,
   ) {}
 
-  private async getSearchGazetteer(): Promise<SearchEntityGazetteer | undefined> {
+  private async getSearchGazetteer(): Promise<
+    SearchEntityGazetteer | undefined
+  > {
     if (this.gazetteerCache && Date.now() < this.gazetteerCache.expiresAt) {
       return this.gazetteerCache.data;
     }
@@ -194,7 +196,9 @@ export class PlacesService {
       ...(params.geocoded ? { geocoded: params.geocoded } : {}),
       categoryCounts: params.categoryCounts,
       ...(params.queryAnalysis ? { queryAnalysis: params.queryAnalysis } : {}),
-      ...(params.appliedFilters ? { appliedFilters: params.appliedFilters } : {}),
+      ...(params.appliedFilters
+        ? { appliedFilters: params.appliedFilters }
+        : {}),
     };
   }
 
@@ -294,14 +298,16 @@ export class PlacesService {
     const ignoreStaleSpatial = hasExplicitQueryArea && !parsed?.isNearbyIntent;
     const isStaleGpsRadius =
       ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined;
-    const explicitRadiusMeters = isStaleGpsRadius ? undefined : dto.radiusMeters;
+    const explicitRadiusMeters = isStaleGpsRadius
+      ? undefined
+      : dto.radiusMeters;
     const hasExplicitGps =
       !ignoreStaleSpatial && dto.lat !== undefined && dto.lng !== undefined;
 
     const resolvedRadiusMeters = hasExplicitGps
       ? (explicitRadiusMeters ??
-          parsed?.extractedRadiusMeters ??
-          PLACE_SEARCH_CONFIG.DEFAULT_SEARCH_RADIUS_METERS)
+        parsed?.extractedRadiusMeters ??
+        PLACE_SEARCH_CONFIG.DEFAULT_SEARCH_RADIUS_METERS)
       : (explicitRadiusMeters ?? parsed?.extractedRadiusMeters);
     const appliedFilters: AppliedSearchFiltersDto | undefined =
       effectiveAreaId !== undefined ||
@@ -320,8 +326,8 @@ export class PlacesService {
 
     const areaLandmarkOnly = Boolean(
       parsed?.matchedAreaFromAreaLandmark &&
-        parsed.matchedAreaId !== undefined &&
-        parsed.extractedRadiusMeters === undefined,
+      parsed.matchedAreaId !== undefined &&
+      parsed.extractedRadiusMeters === undefined,
     );
 
     // ── Resolve Spatial Context (Landmark DB/Nominatim or Explicit GPS) ──────
@@ -383,8 +389,8 @@ export class PlacesService {
     // ── Step 1: Unified Lexical + Spatial SQL Search ─────────────────────────
     const hasAppliedConstraint = Boolean(
       (effectiveCategorySlugs?.length ?? 0) > 0 ||
-        effectiveAreaId !== undefined ||
-        parsed?.isNearbyIntent,
+      effectiveAreaId !== undefined ||
+      parsed?.isNearbyIntent,
     );
     const effectiveKeyword = resolvedSpatial?.isLandmark
       ? parsed?.cleanedKeyword.trim() || undefined
@@ -393,7 +399,10 @@ export class PlacesService {
           ? parsed.cleanedKeyword.trim()
           : hasAppliedConstraint
             ? undefined
-            : parsed.landmarkAnchor || parsed.areaName || rawKeyword?.trim() || undefined
+            : parsed.landmarkAnchor ||
+              parsed.areaName ||
+              rawKeyword?.trim() ||
+              undefined
         : rawKeyword?.trim() || undefined;
 
     const openNowOnly = dto.openNow === true;
@@ -418,16 +427,19 @@ export class PlacesService {
       limit,
     };
 
-    const { items: rawItems, total: dbTotal, categoryCounts } =
-      await this.placeRepo.searchPlaces(
-        openNowOnly
-          ? {
-              ...searchFilters,
-              page: 1,
-              limit: PLACE_SEARCH_CONFIG.OPEN_NOW_SCAN_LIMIT,
-            }
-          : searchFilters,
-      );
+    const {
+      items: rawItems,
+      total: dbTotal,
+      categoryCounts,
+    } = await this.placeRepo.searchPlaces(
+      openNowOnly
+        ? {
+            ...searchFilters,
+            page: 1,
+            limit: PLACE_SEARCH_CONFIG.OPEN_NOW_SCAN_LIMIT,
+          }
+        : searchFilters,
+    );
 
     const step1 = this.applyOpenNowPagination(
       rawItems,
@@ -502,18 +514,21 @@ export class PlacesService {
         : undefined;
       const semanticAreaId = resolvedSpatial
         ? undefined
-        : effectiveAreaId ?? dto.areaId;
+        : (effectiveAreaId ?? dto.areaId);
       const hasQualityFilters =
         dto.minRating !== undefined ||
         (dto.budgetLevels !== undefined && dto.budgetLevels.length > 0);
-      const qualityFilters: SemanticQualityFilters | undefined = hasQualityFilters
-        ? {
-            ...(dto.minRating !== undefined ? { minRating: dto.minRating } : {}),
-            ...(dto.budgetLevels && dto.budgetLevels.length > 0
-              ? { budgetLevels: dto.budgetLevels }
-              : {}),
-          }
-        : undefined;
+      const qualityFilters: SemanticQualityFilters | undefined =
+        hasQualityFilters
+          ? {
+              ...(dto.minRating !== undefined
+                ? { minRating: dto.minRating }
+                : {}),
+              ...(dto.budgetLevels && dto.budgetLevels.length > 0
+                ? { budgetLevels: dto.budgetLevels }
+                : {}),
+            }
+          : undefined;
 
       try {
         // Embed once and reuse vector across category-scoped and category-relaxed lookups.
@@ -526,8 +541,7 @@ export class PlacesService {
             areaId: semanticAreaId,
             categorySlugs,
             limit: semanticLimit,
-            minSimilarity:
-              PLACE_SEARCH_CONFIG.SEMANTIC_FALLBACK_MIN_SIMILARITY,
+            minSimilarity: PLACE_SEARCH_CONFIG.SEMANTIC_FALLBACK_MIN_SIMILARITY,
             ...(semanticSpatial ? { spatial: semanticSpatial } : {}),
             ...(qualityFilters ? { qualityFilters } : {}),
           });
@@ -652,9 +666,7 @@ export class PlacesService {
             name: row.category_name || '',
           }
         : null,
-      area: row.area_id
-        ? { id: row.area_id, name: row.area_name || '' }
-        : null,
+      area: row.area_id ? { id: row.area_id, name: row.area_name || '' } : null,
       distanceMeters:
         row.distance_meters !== null && row.distance_meters !== undefined
           ? Math.round(Number(row.distance_meters))
@@ -688,7 +700,9 @@ export class PlacesService {
   ): Promise<PlaceItemDto[]> {
     let vector = dto.precomputedVector;
     if (!vector) {
-      this.logger.log(`Generating embedding for semantic query: "${dto.query}"`);
+      this.logger.log(
+        `Generating embedding for semantic query: "${dto.query}"`,
+      );
       vector = await this.embeddingService.generateEmbedding(dto.query);
     }
     const minSimilarity =
@@ -790,7 +804,10 @@ export class PlacesService {
 
         if (i + batchSize < places.length) {
           await new Promise((resolve) =>
-            setTimeout(resolve, PLACE_ENRICHMENT_CONFIG.EMBEDDING_BATCH_DELAY_MS),
+            setTimeout(
+              resolve,
+              PLACE_ENRICHMENT_CONFIG.EMBEDDING_BATCH_DELAY_MS,
+            ),
           );
         }
       }
@@ -911,19 +928,23 @@ export class PlacesService {
       image_count: place.imageCount,
       category_id: place.category?.id,
       category_name: place.category?.name,
-      category_translations: (place.category as { translations?: unknown } | null)?.translations,
+      category_translations: (
+        place.category as { translations?: unknown } | null
+      )?.translations,
       category_slug: place.category?.slug,
       category_icon_url: place.category?.iconUrl,
       area_id: place.area?.id,
       area_name: place.area?.name,
-      area_translations: (place.area as { translations?: unknown } | null)?.translations,
+      area_translations: (place.area as { translations?: unknown } | null)
+        ?.translations,
       area_slug: place.area?.slug,
       primary_image: approvedImages[0]?.imageUrl || null,
       distance_meters: null,
     });
 
-    const { amenities, externalReviews } =
-      this.extractSanitizedExternalContent(place.sources || []);
+    const { amenities, externalReviews } = this.extractSanitizedExternalContent(
+      place.sources || [],
+    );
 
     return {
       ...baseDto,
@@ -971,9 +992,7 @@ export class PlacesService {
         const parsed = new URL(rawUrl.trim());
         return (
           parsed.protocol === 'https:' &&
-          parsed.hostname
-            .toLowerCase()
-            .endsWith(cfg.ALLOWED_IMAGE_HOST_SUFFIX)
+          parsed.hostname.toLowerCase().endsWith(cfg.ALLOWED_IMAGE_HOST_SUFFIX)
         );
       } catch {
         return false;

@@ -4,7 +4,7 @@ import { Transform } from 'class-transformer';
 export class InviteCompanionDto {
   @IsEmail({}, { message: 'Email người nhận không hợp lệ' })
   @IsNotEmpty({ message: 'Email không được để trống' })
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   email: string;

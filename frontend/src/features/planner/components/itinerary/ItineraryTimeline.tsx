@@ -35,15 +35,7 @@ import type {
   MoveDirection,
   TransitMode,
   TripWeatherResponse,
-  WeatherCondition,
 } from '@/types/itinerary';
-
-const WEATHER_ICON_COLOR: Record<WeatherCondition, string> = {
-  SUNNY: 'text-amber-500',
-  MILD: 'text-[#0194F3]',
-  RAINY: 'text-sky-600',
-  COLD: 'text-indigo-500',
-};
 
 interface Props {
   days: ItineraryDay[];

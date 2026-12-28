@@ -22,7 +22,10 @@ export interface RateLimitConfig {
   tiers: Record<RateLimitTier, RateLimitTierConfig>;
 }
 
-export const RATE_LIMIT_DEFAULT_TIERS: Record<RateLimitTier, RateLimitTierConfig> = {
+export const RATE_LIMIT_DEFAULT_TIERS: Record<
+  RateLimitTier,
+  RateLimitTierConfig
+> = {
   [RateLimitTier.GLOBAL]: {
     ttl: 60,
     limit: 80,

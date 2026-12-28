@@ -263,8 +263,7 @@ export class AdvisorToolsService {
             id: item.id,
             name: item.name,
             category:
-              item.category?.name ||
-              ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+              item.category?.name || ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
             address: item.address,
             city: item.area?.name || item.city || '',
             rating: Number(item.ratingAvg ?? 0),
@@ -320,8 +319,7 @@ export class AdvisorToolsService {
           id: row.id,
           name: row.name,
           category:
-            row.category_name ||
-            ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+            row.category_name || ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
           address: row.address,
           city: row.area_name || row.city || '',
           rating: Number(row.rating_avg ?? 0),
@@ -452,8 +450,7 @@ export class AdvisorToolsService {
           id: detail.id,
           name: detail.name,
           category:
-            detail.category?.name ||
-            ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+            detail.category?.name || ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
           address: detail.address,
           city: detail.area?.name || '',
           rating: Number(detail.ratingAvg ?? 0),
@@ -510,8 +507,7 @@ export class AdvisorToolsService {
       address: item.address,
       city: item.area?.name || item.city || '',
       categoryName:
-        item.category?.name ||
-        ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+        item.category?.name || ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
       ratingAvg: Number(item.ratingAvg ?? 0),
       reviewCount: Number(item.reviewCount ?? 0),
       priceLevel: item.priceLevel ?? null,
@@ -528,8 +524,7 @@ export class AdvisorToolsService {
       address: row.address,
       city: row.area_name || row.city || '',
       categoryName:
-        row.category_name ||
-        ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+        row.category_name || ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
       ratingAvg: Number(row.rating_avg ?? 0),
       reviewCount: Number(row.review_count ?? 0),
       priceLevel: row.price_level ?? null,
@@ -551,8 +546,7 @@ export class AdvisorToolsService {
       address: detail.address,
       city: detail.area?.name || '',
       categoryName:
-        detail.category?.name ||
-        ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
+        detail.category?.name || ADVISOR_CONSTANTS.DEFAULT_CATEGORY_LABEL,
       ratingAvg: Number(detail.ratingAvg ?? 0),
       reviewCount: Number(detail.reviewCount ?? 0),
       priceLevel: detail.priceLevel ?? null,

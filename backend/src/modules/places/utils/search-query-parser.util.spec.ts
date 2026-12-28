@@ -126,7 +126,9 @@ describe('search-query-parser.util', () => {
       },
     ]);
 
-    const resReversed = analyzeSearchQuery('quán ăn gần hội an và quán ăn gần tôi');
+    const resReversed = analyzeSearchQuery(
+      'quán ăn gần hội an và quán ăn gần tôi',
+    );
     expect(resReversed.primary.isNearbyIntent).toBe(false);
     expect(resReversed.primary.landmarkAnchor).toBe('hội an');
     expect(resReversed.alternativeIntents).toEqual([
@@ -252,7 +254,10 @@ describe('search-query-parser.util', () => {
     expect(noPrep.primary.matchedAreaId).toBe(5);
     expect(noPrep.primary.cleanedKeyword).toBe('');
 
-    const japanese = analyzeSearchQuery('ホイアン カフェ、レストラン', gazetteer);
+    const japanese = analyzeSearchQuery(
+      'ホイアン カフェ、レストラン',
+      gazetteer,
+    );
     expect(japanese.primary.categorySlugs).toEqual(
       expect.arrayContaining(['ca-phe', 'nha-hang']),
     );
@@ -263,7 +268,10 @@ describe('search-query-parser.util', () => {
     expect(areaLandmark.primary.matchedAreaId).toBe(11);
     expect(areaLandmark.primary.matchedAreaFromAreaLandmark).toBe(true);
 
-    const poiLandmark = analyzeSearchQuery('quán ăn gần Chùa Cầu Hội An', gazetteer);
+    const poiLandmark = analyzeSearchQuery(
+      'quán ăn gần Chùa Cầu Hội An',
+      gazetteer,
+    );
     expect(poiLandmark.primary.landmarkAnchor).toBe('Chùa Cầu Hội An');
     expect(poiLandmark.primary.matchedAreaFromAreaLandmark).toBe(false);
     expect(poiLandmark.primary.matchedAreaId).toBe(11);
@@ -275,7 +283,9 @@ describe('search-query-parser.util', () => {
 
     // detectSearchIntent must treat comma-separated categories as keyword, not address
     expect(detectSearchIntent('16.047, 108.206')).toBe('coordinates');
-    expect(detectSearchIntent('123 Bạch Đằng, Hải Châu, Đà Nẵng')).toBe('address');
+    expect(detectSearchIntent('123 Bạch Đằng, Hải Châu, Đà Nẵng')).toBe(
+      'address',
+    );
     expect(detectSearchIntent('quán ăn, cafe, bar')).toBe('keyword');
   });
 
@@ -294,33 +304,37 @@ describe('search-query-parser.util', () => {
     expect(enOnly.primary.extractedRadiusMeters).toBe(5000);
 
     // Ensure Vietnamese connector words are ignored when strictly scoped to 'en'
-    const enScopedOnVi = analyzeSearchQuery(
-      'hotels tai Da Nang',
-      undefined,
-      { locales: ['en'] },
-    );
+    const enScopedOnVi = analyzeSearchQuery('hotels tai Da Nang', undefined, {
+      locales: ['en'],
+    });
     expect(enScopedOnVi.primary.areaName).toBeUndefined();
   });
 
   it('prevents substring false-positives on area resolution ("Nguyễn Huệ" vs "Huế") & handles global address cues', () => {
-    const hueGazetteer = buildSearchEntityGazetteer([], [
-      {
-        id: 3,
-        name: 'Thừa Thiên Huế',
-        translations: { en: 'Hue', vi: 'Huế' },
-        slug: 'hue',
-        type: 'PROVINCE',
-        parentId: null,
-        oldNames: [],
-        bboxMinLat: 16.0,
-        bboxMaxLat: 16.6,
-        bboxMinLng: 107.1,
-        bboxMaxLng: 108.1,
-        transitHubs: [],
-      } as unknown as TravelAreaRow,
-    ]);
+    const hueGazetteer = buildSearchEntityGazetteer(
+      [],
+      [
+        {
+          id: 3,
+          name: 'Thừa Thiên Huế',
+          translations: { en: 'Hue', vi: 'Huế' },
+          slug: 'hue',
+          type: 'PROVINCE',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 16.0,
+          bboxMaxLat: 16.6,
+          bboxMinLng: 107.1,
+          bboxMaxLng: 108.1,
+          transitHubs: [],
+        } as unknown as TravelAreaRow,
+      ],
+    );
 
-    const nguyenHue = analyzeSearchQuery('khách sạn ở Nguyễn Huệ', hueGazetteer);
+    const nguyenHue = analyzeSearchQuery(
+      'khách sạn ở Nguyễn Huệ',
+      hueGazetteer,
+    );
     expect(nguyenHue.primary.matchedAreaId).toBeUndefined();
 
     expect(parseVietnamCoordinates('16.047, 108.206')).toEqual({
@@ -329,7 +343,9 @@ describe('search-query-parser.util', () => {
     });
     expect(parseVietnamCoordinates('99.0, 200.0')).toBeNull();
     expect(hasStructuralAddressCue('trà sữa đường đen')).toBe(false);
-    expect(hasStructuralAddressCue('123 Bạch Đằng, Hải Châu, Đà Nẵng')).toBe(true);
+    expect(hasStructuralAddressCue('123 Bạch Đằng, Hải Châu, Đà Nẵng')).toBe(
+      true,
+    );
     expect(
       hasStructuralAddressCue('duong bach dang, da nang', {
         allowCommaHierarchy: true,
@@ -338,50 +354,53 @@ describe('search-query-parser.util', () => {
   });
 
   it('handles multi-category + chained distance + multi-level comma hierarchies + inverted clauses generically', () => {
-    const daNangGazetteer = buildSearchEntityGazetteer([], [
-      {
-        id: 5,
-        name: 'Thành phố Đà Nẵng',
-        translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
-        slug: 'da-nang',
-        type: 'CITY',
-        parentId: null,
-        oldNames: [],
-        bboxMinLat: 15.9,
-        bboxMaxLat: 16.2,
-        bboxMinLng: 107.9,
-        bboxMaxLng: 108.4,
-        transitHubs: [],
-      } as unknown as TravelAreaRow,
-      {
-        id: 10,
-        name: 'Tỉnh Quảng Nam',
-        translations: { en: 'Quang Nam', vi: 'Quảng Nam' },
-        slug: 'quang-nam',
-        type: 'PROVINCE',
-        parentId: null,
-        oldNames: [],
-        bboxMinLat: 15.2,
-        bboxMaxLat: 16.0,
-        bboxMinLng: 107.2,
-        bboxMaxLng: 108.7,
-        transitHubs: [],
-      } as unknown as TravelAreaRow,
-      {
-        id: 11,
-        name: 'Hội An',
-        translations: { en: 'Hoi An', vi: 'Hội An' },
-        slug: 'hoi-an',
-        type: 'ZONE',
-        parentId: 10,
-        oldNames: [],
-        bboxMinLat: 15.85,
-        bboxMaxLat: 15.92,
-        bboxMinLng: 108.3,
-        bboxMaxLng: 108.38,
-        transitHubs: [],
-      } as unknown as TravelAreaRow,
-    ]);
+    const daNangGazetteer = buildSearchEntityGazetteer(
+      [],
+      [
+        {
+          id: 5,
+          name: 'Thành phố Đà Nẵng',
+          translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+          slug: 'da-nang',
+          type: 'CITY',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.9,
+          bboxMaxLat: 16.2,
+          bboxMinLng: 107.9,
+          bboxMaxLng: 108.4,
+          transitHubs: [],
+        } as unknown as TravelAreaRow,
+        {
+          id: 10,
+          name: 'Tỉnh Quảng Nam',
+          translations: { en: 'Quang Nam', vi: 'Quảng Nam' },
+          slug: 'quang-nam',
+          type: 'PROVINCE',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.2,
+          bboxMaxLat: 16.0,
+          bboxMinLng: 107.2,
+          bboxMaxLng: 108.7,
+          transitHubs: [],
+        } as unknown as TravelAreaRow,
+        {
+          id: 11,
+          name: 'Hội An',
+          translations: { en: 'Hoi An', vi: 'Hội An' },
+          slug: 'hoi-an',
+          type: 'ZONE',
+          parentId: 10,
+          oldNames: [],
+          bboxMinLat: 15.85,
+          bboxMaxLat: 15.92,
+          bboxMinLng: 108.3,
+          bboxMaxLng: 108.38,
+          transitHubs: [],
+        } as unknown as TravelAreaRow,
+      ],
+    );
 
     const resFull = analyzeSearchQuery(
       'trong bán kính 2km cafe và nhà hàng gần Cầu Rồng, Đà Nẵng',
@@ -430,7 +449,10 @@ describe('search-query-parser.util', () => {
     expect(resAreaThenLandmark.primary.landmarkAnchor).toBe('Cầu Rồng');
     expect(resAreaThenLandmark.primary.matchedAreaId).toBe(5);
 
-    const resLeadingLandmark = analyzeSearchQuery('gần Cầu Rồng', daNangGazetteer);
+    const resLeadingLandmark = analyzeSearchQuery(
+      'gần Cầu Rồng',
+      daNangGazetteer,
+    );
     expect(resLeadingLandmark.primary.landmarkAnchor).toBe('Cầu Rồng');
     expect(resLeadingLandmark.primary.cleanedKeyword).toBe('');
 
@@ -468,43 +490,46 @@ describe('search-query-parser.util', () => {
   });
 
   it('strips trailing enclosing area aliases from compound landmarks cleanly via stripAreaAliasFromLandmark', () => {
-    const gazetteer = buildSearchEntityGazetteer([], [
-      {
-        id: 5,
-        name: 'Thành phố Đà Nẵng',
-        translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
-        slug: 'da-nang',
-        type: 'CITY',
-        parentId: null,
-        oldNames: [],
-        bboxMinLat: 15.9,
-        bboxMaxLat: 16.2,
-        bboxMinLng: 107.9,
-        bboxMaxLng: 108.4,
-        transitHubs: [],
-      } as unknown as TravelAreaRow,
-      {
-        id: 11,
-        name: 'Hội An',
-        translations: { en: 'Hoi An', vi: 'Hội An' },
-        slug: 'hoi-an',
-        type: 'ZONE',
-        parentId: null,
-        oldNames: [],
-        bboxMinLat: 15.85,
-        bboxMaxLat: 15.92,
-        bboxMinLng: 108.3,
-        bboxMaxLng: 108.38,
-        transitHubs: [],
-      } as unknown as TravelAreaRow,
-    ]);
+    const gazetteer = buildSearchEntityGazetteer(
+      [],
+      [
+        {
+          id: 5,
+          name: 'Thành phố Đà Nẵng',
+          translations: { en: 'Da Nang', vi: 'Đà Nẵng' },
+          slug: 'da-nang',
+          type: 'CITY',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.9,
+          bboxMaxLat: 16.2,
+          bboxMinLng: 107.9,
+          bboxMaxLng: 108.4,
+          transitHubs: [],
+        } as unknown as TravelAreaRow,
+        {
+          id: 11,
+          name: 'Hội An',
+          translations: { en: 'Hoi An', vi: 'Hội An' },
+          slug: 'hoi-an',
+          type: 'ZONE',
+          parentId: null,
+          oldNames: [],
+          bboxMinLat: 15.85,
+          bboxMaxLat: 15.92,
+          bboxMinLng: 108.3,
+          bboxMaxLng: 108.38,
+          transitHubs: [],
+        } as unknown as TravelAreaRow,
+      ],
+    );
 
-    expect(
-      stripAreaAliasFromLandmark('Cầu Rồng Đà Nẵng', 5, gazetteer),
-    ).toBe('Cầu Rồng');
-    expect(
-      stripAreaAliasFromLandmark('Chùa Cầu Hội An', 11, gazetteer),
-    ).toBe('Chùa Cầu');
+    expect(stripAreaAliasFromLandmark('Cầu Rồng Đà Nẵng', 5, gazetteer)).toBe(
+      'Cầu Rồng',
+    );
+    expect(stripAreaAliasFromLandmark('Chùa Cầu Hội An', 11, gazetteer)).toBe(
+      'Chùa Cầu',
+    );
     expect(stripAreaAliasFromLandmark('Cầu Rồng', 5, gazetteer)).toBeNull();
     expect(stripAreaAliasFromLandmark('Đà Nẵng', 5, gazetteer)).toBeNull();
   });

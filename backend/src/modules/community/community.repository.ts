@@ -639,7 +639,10 @@ export class CommunityRepository implements ICommunityRepository {
             },
             ...(commentIds.length > 0
               ? [
-                  { targetType: NotificationTargetType.COMMENT, targetId: { in: commentIds } },
+                  {
+                    targetType: NotificationTargetType.COMMENT,
+                    targetId: { in: commentIds },
+                  },
                   { commentId: { in: commentIds } },
                 ]
               : []),
@@ -1015,7 +1018,10 @@ export class CommunityRepository implements ICommunityRepository {
         await tx.notification.deleteMany({
           where: {
             OR: [
-              { targetType: NotificationTargetType.COMMENT, targetId: { in: targetIds } },
+              {
+                targetType: NotificationTargetType.COMMENT,
+                targetId: { in: targetIds },
+              },
               { commentId: { in: targetIds } },
             ],
           },

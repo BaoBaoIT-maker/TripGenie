@@ -10,10 +10,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma.service';
 import { SAFE_MEDIA_URL_REGEX } from '@/modules/community/community.constants';
 import { AdminModerationService } from '@/modules/admin/admin-moderation.service';
-import {
-  PLACE_REVIEW_CONFIG,
-  PLACE_REVIEW_ERRORS,
-} from '../places.constants';
+import { PLACE_REVIEW_CONFIG, PLACE_REVIEW_ERRORS } from '../places.constants';
 import {
   CreatePlaceReviewDto,
   PlaceReviewSortMode,
@@ -227,9 +224,7 @@ export class PlaceReviewsService {
       throw new NotFoundException(PLACE_REVIEW_ERRORS.REVIEW_NOT_FOUND);
     }
     if (existing.userId !== userId) {
-      throw new ForbiddenException(
-        PLACE_REVIEW_ERRORS.FORBIDDEN_REVIEW_ACTION,
-      );
+      throw new ForbiddenException(PLACE_REVIEW_ERRORS.FORBIDDEN_REVIEW_ACTION);
     }
 
     const data: Prisma.PlaceReviewUpdateInput = {};
@@ -270,9 +265,7 @@ export class PlaceReviewsService {
       throw new NotFoundException(PLACE_REVIEW_ERRORS.REVIEW_NOT_FOUND);
     }
     if (existing.userId !== userId) {
-      throw new ForbiddenException(
-        PLACE_REVIEW_ERRORS.FORBIDDEN_REVIEW_ACTION,
-      );
+      throw new ForbiddenException(PLACE_REVIEW_ERRORS.FORBIDDEN_REVIEW_ACTION);
     }
 
     // ponytail: removed/deleted review image URLs are not synchronously purged from Cloudinary during DB mutations to keep writes fast and atomic; upgrade by adding a scheduled orphan-media cleanup job.

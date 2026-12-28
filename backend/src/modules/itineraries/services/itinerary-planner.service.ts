@@ -324,10 +324,7 @@ export class ItineraryPlannerService {
 
       const existingIds = new Set(rawActivityPlaces.map((p) => p.id));
       for (const p of bboxPlaces) {
-        if (
-          !existingIds.has(p.id) &&
-          !isLodgingCategory(p.category, p.name)
-        ) {
+        if (!existingIds.has(p.id) && !isLodgingCategory(p.category, p.name)) {
           rawActivityPlaces.push(p);
           existingIds.add(p.id);
         }
@@ -341,10 +338,7 @@ export class ItineraryPlannerService {
     );
 
     // 3 & 4. Compute Intercity Transit, User Preferences, and Trip Weather in parallel
-    const partySize = Math.max(
-      1,
-      Math.min(20, Math.trunc(dto.partySize ?? 1)),
-    );
+    const partySize = Math.max(1, Math.min(20, Math.trunc(dto.partySize ?? 1)));
 
     const [intercityTransit, userPref, tripWeather] = await Promise.all([
       this.transitService.calculateIntercityTransit({
@@ -390,9 +384,8 @@ export class ItineraryPlannerService {
 
     const fallbackCoord: GeoCoord = { lat: destLat, lng: destLng };
     const candidateCentroid =
-      computeCentroid(
-        candidatePlaces.map((p) => toCoord(p, fallbackCoord)),
-      ) ?? fallbackCoord;
+      computeCentroid(candidatePlaces.map((p) => toCoord(p, fallbackCoord))) ??
+      fallbackCoord;
 
     // 4b. Select default lodging (1 hotel for all nights when totalDays > 1)
     const selectedLodging =

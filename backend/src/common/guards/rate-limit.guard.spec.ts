@@ -31,7 +31,11 @@ describe('RateLimitGuard', () => {
       eval: jest.fn(),
     };
 
-    guard = new RateLimitGuard(reflector, configService, mockRedisClient as any);
+    guard = new RateLimitGuard(
+      reflector,
+      configService,
+      mockRedisClient as any,
+    );
   });
 
   function createMockContext(options?: {
@@ -109,7 +113,10 @@ describe('RateLimitGuard', () => {
     );
     expect(setHeader).toHaveBeenCalledWith('X-RateLimit-Limit', '5');
     expect(setHeader).toHaveBeenCalledWith('X-RateLimit-Remaining', '3');
-    expect(setHeader).toHaveBeenCalledWith('X-RateLimit-Reset', expect.any(String));
+    expect(setHeader).toHaveBeenCalledWith(
+      'X-RateLimit-Reset',
+      expect.any(String),
+    );
   });
 
   it('nên ném lỗi HttpException 429 khi số request vượt quá hạn mức', async () => {
@@ -139,7 +146,9 @@ describe('RateLimitGuard', () => {
     reflector.getAllAndOverride
       .mockReturnValueOnce(false) // skip
       .mockReturnValueOnce({ tier: RateLimitTier.GLOBAL });
-    mockRedisClient.eval.mockRejectedValueOnce(new Error('Redis connection refused'));
+    mockRedisClient.eval.mockRejectedValueOnce(
+      new Error('Redis connection refused'),
+    );
 
     const { context } = createMockContext({ ip: '10.0.0.1' });
 

@@ -17,7 +17,7 @@ export interface TransitHubDto {
   id: string;
   name: string;
   translations?: unknown;
-  hubType: TransitHubType | string;
+  hubType: TransitHubType | (string & {});
   latitude: number;
   longitude: number;
   areaId: number;

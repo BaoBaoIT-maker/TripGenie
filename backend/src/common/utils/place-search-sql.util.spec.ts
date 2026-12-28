@@ -55,7 +55,9 @@ describe('place-search-sql.util', () => {
       values: unknown[];
     };
     const combinedSql = sqlObj.strings.join(' ');
-    expect(combinedSql).toContain('public.place_search_names(p.name, p.translations) ILIKE');
+    expect(combinedSql).toContain(
+      'public.place_search_names(p.name, p.translations) ILIKE',
+    );
     expect(sqlObj.values).toContain('%cau rong%');
     expect(sqlObj.values).toContain('%dragon bridge%');
     expect(sqlObj.values).toContain('%da nang%');

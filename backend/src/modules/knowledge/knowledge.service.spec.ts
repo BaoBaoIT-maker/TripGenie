@@ -94,9 +94,18 @@ Số 01A Hải Phòng, quận Hải Châu. Nước dùng đậm đà, phục v�
     });
 
     it('should split oversized sections above MAX_CHUNK_CHAR_LENGTH on paragraph boundaries and preserve breadcrumbs', () => {
-      const p1 = 'Đoạn một mô tả chi tiết hành trình tham quan di sản miền Trung. '.repeat(14).trim();
-      const p2 = 'Đoạn hai giới thiệu trải nghiệm ẩm thực cung đình và làng nghề truyền thống. '.repeat(14).trim();
-      const p3 = 'Đoạn ba hướng dẫn phương tiện di chuyển và giờ mở cửa các điểm di tích. '.repeat(14).trim();
+      const p1 =
+        'Đoạn một mô tả chi tiết hành trình tham quan di sản miền Trung. '
+          .repeat(14)
+          .trim();
+      const p2 =
+        'Đoạn hai giới thiệu trải nghiệm ẩm thực cung đình và làng nghề truyền thống. '
+          .repeat(14)
+          .trim();
+      const p3 =
+        'Đoạn ba hướng dẫn phương tiện di chuyển và giờ mở cửa các điểm di tích. '
+          .repeat(14)
+          .trim();
       const body = `
 ## 2. Di sản miền Trung
 ### Cố đô Huế
@@ -110,8 +119,14 @@ ${p3}
 
       expect(chunks.length).toBeGreaterThanOrEqual(2);
       for (const ch of chunks) {
-        expect(ch.breadcrumbs).toBe('Cẩm Nang Di Sản > 2. Di sản miền Trung > Cố đô Huế');
-        expect(ch.content.startsWith('[Ngữ cảnh: Cẩm Nang Di Sản > 2. Di sản miền Trung > Cố đô Huế]\n\n')).toBe(true);
+        expect(ch.breadcrumbs).toBe(
+          'Cẩm Nang Di Sản > 2. Di sản miền Trung > Cố đô Huế',
+        );
+        expect(
+          ch.content.startsWith(
+            '[Ngữ cảnh: Cẩm Nang Di Sản > 2. Di sản miền Trung > Cố đô Huế]\n\n',
+          ),
+        ).toBe(true);
       }
     });
   });

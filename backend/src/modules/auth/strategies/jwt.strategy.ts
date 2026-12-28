@@ -21,8 +21,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req: Request) => {
-          if (req?.cookies?.[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME]) {
-            return req.cookies[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME];
+          const cookies = req?.cookies as
+            Record<string, string | undefined> | undefined;
+          const cookieToken =
+            cookies?.[AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME];
+          if (cookieToken) {
+            return cookieToken;
           }
           const fromHeader = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
           if (fromHeader) return fromHeader;

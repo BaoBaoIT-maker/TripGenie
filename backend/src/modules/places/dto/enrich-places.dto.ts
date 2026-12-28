@@ -8,10 +8,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import {
-  AppLocale,
-  SUPPORTED_LOCALES,
-} from '../../../common/i18n/locale.util';
+import { AppLocale, SUPPORTED_LOCALES } from '../../../common/i18n/locale.util';
 import type { PlaceTranslationFields } from '../../../common/i18n/locale.util';
 import { PLACE_ENRICHMENT_CONFIG } from '../places.constants';
 

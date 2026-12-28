@@ -185,9 +185,7 @@ describe('itinerary-budget.util', () => {
         }).totalEstimated,
       ).toBe(700);
       expect(computeTotalDays(null, null, [1, 3])).toBe(3);
-      expect(readStoredPlan(['bad'] as unknown as Prisma.JsonValue)).toEqual(
-        {},
-      );
+      expect(readStoredPlan(['bad'])).toEqual({});
     });
 
     it('projects DB destinations, lodgings, member roles, and plannedDays fallback', () => {
@@ -329,7 +327,7 @@ describe('itinerary-budget.util', () => {
               },
             ],
           },
-        } as unknown as ItineraryRow,
+        },
         'stranger-1',
       );
       expect(outsiderDetail.tourBriefing).toEqual({

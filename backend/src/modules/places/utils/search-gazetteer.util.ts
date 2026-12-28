@@ -62,7 +62,11 @@ const ALL_AREA_SUFFIXES = dedupeLongestFirst(
 const DIACRITIC_CHECK_REGEX = /[\u0300-\u036fđ]/i;
 
 function dedupeCategoryAliases(
-  entries: Array<{ alias: string; rawAlias?: string; slugs: readonly string[] }>,
+  entries: Array<{
+    alias: string;
+    rawAlias?: string;
+    slugs: readonly string[];
+  }>,
 ): CompiledCategoryAlias[] {
   const byAlias = new Map<
     string,
@@ -297,9 +301,10 @@ export function resolveAreaFromGazetteer(
       const matchIndex = m.index ?? 0;
       const matchedStr = m[0];
       const leadingDelim = !compiled.isCjk
-        ? matchedStr.match(/^[\s,.;:!?()|+\-]+/)
+        ? matchedStr.match(/^[\s,.;:!?()|+-]+/)
         : null;
-      const normStart = matchIndex + (leadingDelim ? leadingDelim[0].length : 0);
+      const normStart =
+        matchIndex + (leadingDelim ? leadingDelim[0].length : 0);
       const normEnd = matchIndex + matchedStr.length;
       if (normEnd > normStart && normStart < idx.origStart.length) {
         const origSlice = name.slice(

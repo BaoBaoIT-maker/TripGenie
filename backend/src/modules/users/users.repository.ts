@@ -99,7 +99,7 @@ export class UsersRepository implements IUsersRepository {
   ): Promise<UserIdentity | null> {
     return this.prisma.userIdentity.findFirst({
       where: {
-        provider: provider as any,
+        provider: provider as UserIdentity['provider'],
         providerUserId,
       },
       include: {

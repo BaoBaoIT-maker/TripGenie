@@ -20,7 +20,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
-    let message = 'Hệ thống đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.';
+    let message =
+      'Hệ thống đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.';
     let errors: any = null;
     let code: string = ERROR_CODES.INTERNAL_SERVER_ERROR;
     let devError: string | undefined = undefined;
@@ -36,17 +37,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
         typeof exceptionResponse === 'object' &&
         exceptionResponse !== null
       ) {
-        const responseObj = exceptionResponse as Record<string, any>;
-        code = responseObj.code;
+        const responseObj = exceptionResponse as Record<string, unknown>;
+        code = typeof responseObj.code === 'string' ? responseObj.code : '';
 
         // NestJS ValidationPipe / class-validator error array
         if (Array.isArray(responseObj.message)) {
-          message = responseObj.message[0] || 'Dữ liệu không hợp lệ';
+          message =
+            typeof responseObj.message[0] === 'string'
+              ? responseObj.message[0]
+              : 'Dữ liệu không hợp lệ';
           errors = responseObj.message;
           code = code || ERROR_CODES.VALIDATION_FAILED;
         } else {
-          message = responseObj.message || exception.message || 'Yêu cầu không hợp lệ';
-          errors = responseObj.errors || null;
+          message =
+            (typeof responseObj.message === 'string'
+              ? responseObj.message
+              : '') ||
+            exception.message ||
+            'Yêu cầu không hợp lệ';
+          errors = responseObj.errors ?? null;
           code = code || this.mapStatusToErrorCode(status);
         }
       }
@@ -70,21 +79,23 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     } else if (
       exception instanceof Prisma.PrismaClientUnknownRequestError ||
-      (exception instanceof Error && this.isDatabaseConstraintViolation(exception.message))
+      (exception instanceof Error &&
+        this.isDatabaseConstraintViolation(exception.message))
     ) {
       status = HttpStatus.BAD_REQUEST;
       code = ERROR_CODES.DATABASE_ERROR;
       message = 'Yêu cầu không thể thực hiện do vi phạm ràng buộc dữ liệu.';
-      devError = (exception as Error).message;
+      devError = exception.message;
       this.logger.error(
-        `Database Constraint Error on ${request.method} ${request.url}: ${(exception as Error).message}`,
-        (exception as Error).stack,
+        `Database Constraint Error on ${request.method} ${request.url}: ${exception.message}`,
+        exception.stack,
       );
     } else if (exception instanceof Error) {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
       code = ERROR_CODES.INTERNAL_SERVER_ERROR;
       // ALWAYS keep user message clean and safe against information leakage.
-      message = 'Hệ thống đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.';
+      message =
+        'Hệ thống đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.';
       devError = exception.message;
       this.logger.error(
         `Unhandled Exception [${exception.name}] on ${request.method} ${request.url}: ${exception.message}`,
@@ -161,7 +172,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
   }
 
-  private mapStatusToErrorCode(status: number): string {
+  private mapStatusToErrorCode(status: HttpStatus): string {
     switch (status) {
       case HttpStatus.BAD_REQUEST:
         return ERROR_CODES.BAD_REQUEST;

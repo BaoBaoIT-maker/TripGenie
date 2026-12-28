@@ -1,4 +1,12 @@
-import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { AuditAction, UserRole } from '@prisma/client';
 import { ADMIN_CONSTANTS } from '../admin.constants';

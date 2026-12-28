@@ -174,7 +174,11 @@ export function optimizeDayRoute<T extends OptimizableActivity>(
   const used = new Array<boolean>(n).fill(false);
   const currentPerm = new Array<number>(n).fill(0);
 
-  function dfs(slotIdx: number, partialCost: number, prevItemIdx: number): void {
+  function dfs(
+    slotIdx: number,
+    partialCost: number,
+    prevItemIdx: number,
+  ): void {
     if (partialCost >= bestCost) return;
 
     if (slotIdx === n) {
@@ -190,11 +194,8 @@ export function optimizeDayRoute<T extends OptimizableActivity>(
       if (used[itemIdx]) continue;
 
       const stepDist =
-        slotIdx === 0
-          ? startDist[itemIdx]
-          : distMatrix[prevItemIdx][itemIdx];
-      const nextCost =
-        partialCost + stepDist + penaltyMatrix[slotIdx][itemIdx];
+        slotIdx === 0 ? startDist[itemIdx] : distMatrix[prevItemIdx][itemIdx];
+      const nextCost = partialCost + stepDist + penaltyMatrix[slotIdx][itemIdx];
 
       if (nextCost >= bestCost) continue;
 
@@ -221,8 +222,7 @@ function evaluateFullOrderCost(
   if (n === 0) return 0;
   let cost = startDist[perm[0]] + penaltyMatrix[0][perm[0]];
   for (let s = 1; s < n; s++) {
-    cost +=
-      distMatrix[perm[s - 1]][perm[s]] + penaltyMatrix[s][perm[s]];
+    cost += distMatrix[perm[s - 1]][perm[s]] + penaltyMatrix[s][perm[s]];
   }
   cost += endDist[perm[n - 1]];
   return cost;

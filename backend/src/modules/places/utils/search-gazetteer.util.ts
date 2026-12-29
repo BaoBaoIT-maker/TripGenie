@@ -52,12 +52,24 @@ export interface SearchEntityGazetteer {
   categoryAliases: CompiledCategoryAlias[];
 }
 
+const RAW_AREA_PREFIXES = dedupeLongestFirst(
+  Object.values(LOCALE_SEARCH_GRAMMAR).flatMap((g) =>
+    g.areaPrefixes.map((p) => p.normalize('NFC').toLowerCase().trim()),
+  ),
+);
+const RAW_AREA_SUFFIXES = dedupeLongestFirst(
+  Object.values(LOCALE_SEARCH_GRAMMAR).flatMap((g) =>
+    g.areaSuffixes.map((s) => s.normalize('NFC').toLowerCase().trim()),
+  ),
+);
 const ALL_AREA_PREFIXES = dedupeLongestFirst(
-  Object.values(LOCALE_SEARCH_GRAMMAR).flatMap((g) => g.areaPrefixes),
+  RAW_AREA_PREFIXES.map(normalizeSearchText),
 );
 const ALL_AREA_SUFFIXES = dedupeLongestFirst(
-  Object.values(LOCALE_SEARCH_GRAMMAR).flatMap((g) => g.areaSuffixes),
+  RAW_AREA_SUFFIXES.map(normalizeSearchText),
 );
+const RAW_AREA_PREFIX_SET = new Set(RAW_AREA_PREFIXES);
+const RAW_AREA_SUFFIX_SET = new Set(RAW_AREA_SUFFIXES);
 
 const DIACRITIC_CHECK_REGEX = /[\u0300-\u036fđ]/i;
 
@@ -114,30 +126,55 @@ export const DEFAULT_CATEGORY_ALIASES = dedupeCategoryAliases(
 
 function expandAreaAliases(rawNames: string[]): string[] {
   const set = new Set<string>();
-  const addAlias = (candidate: string) => {
+  const coreNames = new Set<string>();
+  const addAlias = (candidate: string): string | undefined => {
     const norm = normalizeSearchText(candidate);
-    if (!norm) return;
+    if (!norm) return undefined;
     if (
       !CJK_CHAR_REGEX.test(norm) &&
       norm.length < PLACE_SEARCH_CONFIG.MIN_GAZETTEER_LATIN_TOKEN_LEN
     ) {
-      return;
+      return undefined;
     }
     set.add(norm);
+    return norm;
   };
 
   for (const raw of rawNames) {
     if (!raw) continue;
-    addAlias(raw);
-    const norm = normalizeSearchText(raw);
+    const norm = addAlias(raw);
+    if (!norm) continue;
+    let stripped = false;
     for (const prefix of ALL_AREA_PREFIXES) {
       if (norm.startsWith(`${prefix} `)) {
-        addAlias(norm.slice(prefix.length + 1));
+        const core = addAlias(norm.slice(prefix.length + 1));
+        if (core) coreNames.add(core);
+        stripped = true;
       }
     }
     for (const suffix of ALL_AREA_SUFFIXES) {
       if (norm.endsWith(` ${suffix}`)) {
-        addAlias(norm.slice(0, -(suffix.length + 1)));
+        const core = addAlias(norm.slice(0, -(suffix.length + 1)));
+        if (core) coreNames.add(core);
+        stripped = true;
+      }
+    }
+    if (!stripped && !CJK_CHAR_REGEX.test(norm)) {
+      coreNames.add(norm);
+    }
+  }
+
+  for (const core of coreNames) {
+    const hasPrefix = ALL_AREA_PREFIXES.some((p) => core.startsWith(`${p} `));
+    const hasSuffix = ALL_AREA_SUFFIXES.some((s) => core.endsWith(` ${s}`));
+    if (!hasPrefix) {
+      for (const prefix of ALL_AREA_PREFIXES) {
+        addAlias(`${prefix} ${core}`);
+      }
+    }
+    if (!hasSuffix) {
+      for (const suffix of ALL_AREA_SUFFIXES) {
+        addAlias(`${core} ${suffix}`);
       }
     }
   }
@@ -257,6 +294,44 @@ function isToneCompatible(
   return rawFormsLower.some((raw) => raw.includes(clean));
 }
 
+function stripAdministrativeAffixesForToneCheck(slice: string): string | null {
+  const clean = slice.normalize('NFC').toLowerCase().trim();
+  if (!clean) return null;
+  let working = clean;
+  let changed = false;
+
+  const idx = buildNormalizedSpanIndex(working);
+  for (const prefix of ALL_AREA_PREFIXES) {
+    if (!idx.norm.startsWith(`${prefix} `)) continue;
+    const origPrefixEnd = idx.origEnd[prefix.length - 1];
+    const origPrefix = working.slice(0, origPrefixEnd).trim();
+    const hasDiacritic = DIACRITIC_CHECK_REGEX.test(
+      origPrefix.normalize('NFD'),
+    );
+    if (hasDiacritic && !RAW_AREA_PREFIX_SET.has(origPrefix)) continue;
+    working = working.slice(origPrefixEnd).trim();
+    changed = true;
+    break;
+  }
+
+  const suffixIdx = changed ? buildNormalizedSpanIndex(working) : idx;
+  for (const suffix of ALL_AREA_SUFFIXES) {
+    if (!suffixIdx.norm.endsWith(` ${suffix}`)) continue;
+    const startNorm = suffixIdx.norm.length - suffix.length;
+    const origSuffixStart = suffixIdx.origStart[startNorm];
+    const origSuffix = working.slice(origSuffixStart).trim();
+    const hasDiacritic = DIACRITIC_CHECK_REGEX.test(
+      origSuffix.normalize('NFD'),
+    );
+    if (hasDiacritic && !RAW_AREA_SUFFIX_SET.has(origSuffix)) continue;
+    working = working.slice(0, origSuffixStart).trim();
+    changed = true;
+    break;
+  }
+
+  return changed && working ? working : null;
+}
+
 /**
  * Ensures an accented input slice (e.g. "Huệ" in "Nguyễn Huệ") does not falsely match
  * an area with a different tone ("Huế"), while unaccented ASCII input ("hue") still matches fuzzily.
@@ -265,7 +340,9 @@ export function isToneCompatibleWithArea(
   originalMatchedSlice: string,
   area: GazetteerAreaEntry,
 ): boolean {
-  return isToneCompatible(originalMatchedSlice, area.rawNamesLower);
+  if (isToneCompatible(originalMatchedSlice, area.rawNamesLower)) return true;
+  const core = stripAdministrativeAffixesForToneCheck(originalMatchedSlice);
+  return core ? isToneCompatible(core, area.rawNamesLower) : false;
 }
 
 /**

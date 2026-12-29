@@ -605,4 +605,139 @@ describe('search-query-parser.util', () => {
     expect(enRes.extractedRadiusMeters).toBe(5000);
     expect(enRes.landmarkAnchor).toBeUndefined();
   });
+
+  it('symmetrically expands multi-locale area prefixes/suffixes without breaking target inheritance or tone guards', () => {
+    const gazetteer = buildSearchEntityGazetteer(
+      [
+        {
+          id: 5,
+          name: 'Cà phê & Tráng miệng',
+          slug: 'ca-phe',
+          translations: { vi: 'Cà phê & Tráng miệng', en: 'Coffee Shops' },
+          iconUrl: 'coffee',
+          sortOrder: 1,
+          _count: { places: 10 },
+        },
+      ],
+      [
+        {
+          id: 7,
+          name: 'Đà Nẵng',
+          slug: 'da-nang',
+          parentId: null,
+          type: 'CITY',
+          oldNames: [],
+          bboxMinLat: 15.9,
+          bboxMaxLat: 16.2,
+          bboxMinLng: 108.0,
+          bboxMaxLng: 108.35,
+          translations: { vi: 'Đà Nẵng', en: 'Da Nang' },
+          transitHubs: [],
+        },
+        {
+          id: 2,
+          name: 'TP. Hồ Chí Minh',
+          slug: 'ho-chi-minh',
+          parentId: null,
+          type: 'CITY',
+          oldNames: ['Sài Gòn'],
+          bboxMinLat: 10.6,
+          bboxMaxLat: 11.0,
+          bboxMinLng: 106.5,
+          bboxMaxLng: 106.9,
+          translations: { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' },
+          transitHubs: [],
+        },
+        {
+          id: 9,
+          name: 'Đà Lạt',
+          slug: 'da-lat',
+          parentId: null,
+          type: 'CITY',
+          oldNames: [],
+          bboxMinLat: 11.8,
+          bboxMaxLat: 12.0,
+          bboxMinLng: 108.3,
+          bboxMaxLng: 108.55,
+          translations: { vi: 'Đà Lạt', en: 'Da Lat' },
+          transitHubs: [],
+        },
+        {
+          id: 12,
+          name: 'Huế',
+          slug: 'hue',
+          parentId: null,
+          type: 'CITY',
+          oldNames: [],
+          bboxMinLat: 16.4,
+          bboxMaxLat: 16.5,
+          bboxMinLng: 107.5,
+          bboxMaxLng: 107.65,
+          translations: { vi: 'Huế', en: 'Hue' },
+          transitHubs: [],
+        },
+      ],
+    );
+
+    // 1. Vietnamese multi-intent with "thành phố" prefix inherits primaryTarget
+    const viMulti = analyzeSearchQuery(
+      'quán cafe yên tĩnh, ở Đà Nẵng hoặc thành phố hồ chí minh',
+      gazetteer,
+    );
+    expect(viMulti.primary.matchedAreaId).toBe(7);
+    expect(viMulti.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(viMulti.primary.cleanedKeyword).toBe('yên tĩnh');
+    expect(viMulti.alternativeIntents).toEqual([
+      {
+        query: 'quán cafe yên tĩnh thành phố hồ chí minh',
+        label: 'quán cafe yên tĩnh thành phố hồ chí minh',
+        isNearbyIntent: false,
+      },
+    ]);
+
+    // 2. Clicking the generated chip strips "thành phố" cleanly
+    const viClick = analyzeSearchQuery(
+      viMulti.alternativeIntents[0].query,
+      gazetteer,
+    );
+    expect(viClick.primary.matchedAreaId).toBe(2);
+    expect(viClick.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(viClick.primary.cleanedKeyword).toBe('yên tĩnh');
+
+    // 3. Leading area with prefix ("ở thành phố đà nẵng quán cafe")
+    const viLeading = analyzeSearchQuery(
+      'ở thành phố đà nẵng quán cafe',
+      gazetteer,
+    );
+    expect(viLeading.primary.matchedAreaId).toBe(7);
+    expect(viLeading.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(viLeading.primary.cleanedKeyword).toBe('');
+
+    // 4. English multi-intent with "City" suffix inherits primaryTarget and strips cleanly on click
+    const enMulti = analyzeSearchQuery(
+      'quiet coffee shops, in Da Nang or Da Lat City',
+      gazetteer,
+      { locales: ['en', 'vi'] },
+    );
+    expect(enMulti.primary.matchedAreaId).toBe(7);
+    expect(enMulti.alternativeIntents).toEqual([
+      {
+        query: 'quiet coffee shops Da Lat City',
+        label: 'quiet coffee shops Da Lat City',
+        isNearbyIntent: false,
+      },
+    ]);
+    const enClick = analyzeSearchQuery(
+      enMulti.alternativeIntents[0].query,
+      gazetteer,
+      { locales: ['en', 'vi'] },
+    );
+    expect(enClick.primary.matchedAreaId).toBe(9);
+    expect(enClick.primary.categorySlugs).toEqual(['ca-phe']);
+    expect(enClick.primary.cleanedKeyword).toBe('quiet');
+
+    // 5. Tone guard preserved ("thành phố huệ" must NOT match "Huế")
+    const wrongTone = analyzeSearchQuery('quán cafe thành phố huệ', gazetteer);
+    expect(wrongTone.primary.matchedAreaId).toBeUndefined();
+  });
 });

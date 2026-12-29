@@ -1,0 +1,11 @@
+{
+  "scripts": {
+    "test:e2e": "playwright test -c test/playwright/playwright.config.ts",
+    "test:e2e:ui": "playwright test -c test/playwright/playwright.config.ts --ui",
+    "test:e2e:headed": "playwright test -c test/playwright/playwright.config.ts --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "playwright": "^1.65.0"
+  }
+}

@@ -71,7 +71,7 @@ export function RegisterForm() {
       fullName: '',
       password: '',
       confirmPassword: '',
-      agreeTerms: true,
+      agreeTerms: false,
     },
   });
 
@@ -393,11 +393,11 @@ export function RegisterForm() {
           />
           <label htmlFor="agreeTerms" className="text-xs text-muted-foreground cursor-pointer select-none leading-relaxed">
             {a.fields.agreeTermsPrefix}{' '}
-            <Link href="/" className="text-primary hover:underline font-medium">
+            <Link href="/terms" className="text-primary hover:underline font-medium">
               {a.fields.termsOfService}
             </Link>{' '}
             {a.fields.and}{' '}
-            <Link href="/" className="text-primary hover:underline font-medium">
+            <Link href="/privacy" className="text-primary hover:underline font-medium">
               {a.fields.privacyPolicy}
             </Link>
           </label>

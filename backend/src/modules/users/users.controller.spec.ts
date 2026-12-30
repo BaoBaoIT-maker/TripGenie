@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { BudgetLevel, UserRole } from '@prisma/client';
+import { AUTH_CONSTANTS } from '@/common/constants/auth.constants';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -10,6 +12,10 @@ describe('UsersController', () => {
     updateAvatar: jest.Mock;
     getUserPreferences: jest.Mock;
     updateUserPreferences: jest.Mock;
+    deleteMyAccount: jest.Mock;
+  };
+  let mockConfigService: {
+    get: jest.Mock;
   };
 
   const mockUser = {
@@ -24,6 +30,10 @@ describe('UsersController', () => {
       updateAvatar: jest.fn(),
       getUserPreferences: jest.fn(),
       updateUserPreferences: jest.fn(),
+      deleteMyAccount: jest.fn(),
+    };
+    mockConfigService = {
+      get: jest.fn().mockReturnValue('test'),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -32,6 +42,10 @@ describe('UsersController', () => {
         {
           provide: UsersService,
           useValue: mockUsersService,
+        },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
       ],
     }).compile();
@@ -112,6 +126,36 @@ describe('UsersController', () => {
         'user-1',
         dto,
       );
+    });
+  });
+
+  describe('deleteMe', () => {
+    it('should delete account and clear both auth cookies with proper paths', async () => {
+      mockUsersService.deleteMyAccount.mockResolvedValue(undefined);
+      const mockRes = { clearCookie: jest.fn() } as any;
+
+      const result = await controller.deleteMe(mockUser, mockRes);
+
+      expect(mockUsersService.deleteMyAccount).toHaveBeenCalledWith('user-1');
+      expect(mockRes.clearCookie).toHaveBeenCalledWith(
+        AUTH_CONSTANTS.ACCESS_TOKEN_COOKIE_NAME,
+        {
+          httpOnly: true,
+          secure: false,
+          sameSite: AUTH_CONSTANTS.COOKIE_SAME_SITE,
+          path: AUTH_CONSTANTS.COOKIE_PATH,
+        },
+      );
+      expect(mockRes.clearCookie).toHaveBeenCalledWith(
+        AUTH_CONSTANTS.REFRESH_TOKEN_COOKIE_NAME,
+        {
+          httpOnly: true,
+          secure: false,
+          sameSite: AUTH_CONSTANTS.COOKIE_SAME_SITE,
+          path: AUTH_CONSTANTS.REFRESH_COOKIE_PATH,
+        },
+      );
+      expect(result.message).toBe('Xóa tài khoản thành công');
     });
   });
 });

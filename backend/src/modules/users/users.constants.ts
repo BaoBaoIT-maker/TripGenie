@@ -9,4 +9,5 @@ export const USERS_CONSTANTS = {
    * and dangerous pseudo-schemes (javascript:, vbscript:).
    */
   SAFE_AVATAR_URL_REGEX: /^(\/avatars\/|\/api\/v1\/uploads\/|https?:\/\/)/i,
+  DELETED_USER_FULL_NAME: 'Người dùng đã xóa',
 } as const;

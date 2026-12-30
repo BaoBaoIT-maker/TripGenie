@@ -2,13 +2,15 @@ import {
   Injectable,
   Inject,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { INJECT_TOKENS } from '@/common/constants/inject-tokens';
 import { IUsersRepository } from './interfaces/users-repository.interface';
-import { User, UserPreference, BudgetLevel } from '@prisma/client';
+import { User, UserPreference, BudgetLevel, UserRole } from '@prisma/client';
 import { UpdateUserPreferenceDto } from './dto/update-user-preference.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { USERS_CONSTANTS } from './users.constants';
 
 @Injectable()
 export class UsersService {
@@ -104,6 +106,36 @@ export class UsersService {
       travelStyle: dto.travelStyle || [],
       preferredCategories: dto.preferredCategories || [],
       dietaryRestrictions: dto.dietaryRestrictions || [],
+    });
+  }
+
+  /**
+   * Soft-deletes and anonymizes a user account without breaking shared trips/content.
+   * Incrementing authVersion invalidates all existing JWTs and refresh sessions.
+   */
+  async deleteMyAccount(userId: string): Promise<void> {
+    const user = await this.usersRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    if (user.role === UserRole.ADMIN) {
+      throw new ForbiddenException('Không thể tự xóa tài khoản quản trị viên');
+    }
+
+    await this.usersRepository.update(userId, {
+      email: null,
+      username: null,
+      passwordHash: null,
+      fullName: USERS_CONSTANTS.DELETED_USER_FULL_NAME,
+      avatarUrl: null,
+      bio: null,
+      isActive: false,
+      isVerified: false,
+      deletedAt: new Date(),
+      authVersion: { increment: 1 },
+      identities: { deleteMany: {} },
+      chatSessions: { deleteMany: {} },
     });
   }
 }

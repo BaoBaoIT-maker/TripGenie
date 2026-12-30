@@ -1,8 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
 import { INJECT_TOKENS } from '@/common/constants/inject-tokens';
-import { BudgetLevel } from '@prisma/client';
-import { NotFoundException } from '@nestjs/common';
+import { BudgetLevel, UserRole } from '@prisma/client';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -141,6 +141,59 @@ describe('UsersService', () => {
         preferredCategories: ['hostel'],
         dietaryRestrictions: [],
       });
+    });
+  });
+
+  describe('deleteMyAccount', () => {
+    it('should throw NotFoundException if user does not exist', async () => {
+      mockRepo.findById.mockResolvedValue(null);
+
+      await expect(service.deleteMyAccount('user-999')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject self-deletion for ADMIN accounts', async () => {
+      mockRepo.findById.mockResolvedValue({
+        id: 'admin-1',
+        role: UserRole.ADMIN,
+      });
+
+      await expect(service.deleteMyAccount('admin-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('should anonymize PII, remove identities/chats, soft-delete, and bump authVersion', async () => {
+      mockRepo.findById.mockResolvedValue({
+        id: 'user-1',
+        email: 'user@example.com',
+        fullName: 'Nguyen Van A',
+        role: UserRole.USER,
+      });
+      mockRepo.update.mockResolvedValue({ id: 'user-1' });
+
+      await service.deleteMyAccount('user-1');
+
+      expect(mockRepo.update).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({
+          email: null,
+          username: null,
+          passwordHash: null,
+          fullName: 'Người dùng đã xóa',
+          avatarUrl: null,
+          bio: null,
+          isActive: false,
+          isVerified: false,
+          deletedAt: expect.any(Date),
+          authVersion: { increment: 1 },
+          identities: { deleteMany: {} },
+          chatSessions: { deleteMany: {} },
+        }),
+      );
     });
   });
 });

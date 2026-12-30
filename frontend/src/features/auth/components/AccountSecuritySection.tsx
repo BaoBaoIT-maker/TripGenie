@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ShieldCheck,
   Mail,
@@ -13,13 +15,23 @@ import {
   Save,
   Loader2,
   FileText,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useAuth } from '../hooks/use-auth';
 import { useUpdateProfile } from '../hooks/use-update-profile';
+import { userService } from '@/services/user.service';
 import { DEFAULT_AVATAR } from '@/config/avatars';
 import { useI18n } from '@/i18n';
 import { AvatarPickerModal } from './AvatarPickerModal';
@@ -29,10 +41,14 @@ interface AccountSecuritySectionProps {
 }
 
 export function AccountSecuritySection({ onOpenAvatarModal }: AccountSecuritySectionProps = {}) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useI18n();
   const { user, logout, isLoggingOut } = useAuth();
   const updateProfileMutation = useUpdateProfile();
   const [internalModalOpen, setInternalModalOpen] = React.useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
 
   const [fullName, setFullName] = React.useState(user?.fullName || '');
   const [bio, setBio] = React.useState(user?.bio || '');
@@ -76,6 +92,23 @@ export function AccountSecuritySection({ onOpenAvatarModal }: AccountSecuritySec
       toast.success(t('profile.account.updateSuccess'));
     } catch {
       toast.error(t('profile.account.updateError'));
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    try {
+      await userService.deleteAccount();
+      setIsDeleteDialogOpen(false);
+      queryClient.setQueryData(['auth', 'me'], null);
+      queryClient.clear();
+      toast.success(t('profile.account.deleteAccount.success'));
+      router.push('/');
+      router.refresh();
+    } catch {
+      toast.error(t('profile.account.deleteAccount.error'));
+    } finally {
+      setIsDeletingAccount(false);
     }
   };
 
@@ -292,6 +325,30 @@ export function AccountSecuritySection({ onOpenAvatarModal }: AccountSecuritySec
         </div>
       </div>
 
+      {/* 3. Delete Account (Data Subject Right — hidden for ADMIN) */}
+      {user?.role !== 'ADMIN' && (
+        <div className="rounded-3xl border border-destructive/25 bg-destructive/5 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-destructive flex items-center gap-2">
+              <Trash2 className="size-4" />
+              <span>{t('profile.account.deleteAccount.title')}</span>
+            </h3>
+            <p className="text-xs leading-relaxed text-muted-foreground max-w-xl">
+              {t('profile.account.deleteAccount.description')}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsDeleteDialogOpen(true)}
+            className="text-xs font-semibold rounded-xl h-10 px-5 gap-2 text-destructive border-destructive/30 hover:bg-destructive hover:text-destructive-foreground shrink-0 cursor-pointer transition-colors"
+          >
+            <Trash2 className="size-3.5" />
+            <span>{t('profile.account.deleteAccount.triggerButton')}</span>
+          </Button>
+        </div>
+      )}
+
       {/* Standalone Logout Button */}
       <div className="pt-1 flex justify-start">
         <Button
@@ -309,6 +366,42 @@ export function AccountSecuritySection({ onOpenAvatarModal }: AccountSecuritySec
           <span>{t('profile.account.logoutButton')}</span>
         </Button>
       </div>
+
+      {user?.role !== 'ADMIN' && (
+        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <DialogContent className="sm:max-w-md rounded-2xl">
+            <DialogHeader>
+              <DialogTitle className="text-destructive">
+                {t('profile.account.deleteAccount.confirmTitle')}
+              </DialogTitle>
+              <DialogDescription className="text-xs leading-relaxed">
+                {t('profile.account.deleteAccount.confirmDescription')}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeletingAccount}
+                onClick={() => setIsDeleteDialogOpen(false)}
+                className="rounded-xl text-xs cursor-pointer"
+              >
+                {t('profile.account.deleteAccount.cancelButton')}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={isDeletingAccount}
+                onClick={handleDeleteAccount}
+                className="rounded-xl text-xs gap-2 cursor-pointer"
+              >
+                {isDeletingAccount && <Loader2 className="size-3.5 animate-spin" />}
+                <span>{t('profile.account.deleteAccount.confirmButton')}</span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {!onOpenAvatarModal && (
         <AvatarPickerModal

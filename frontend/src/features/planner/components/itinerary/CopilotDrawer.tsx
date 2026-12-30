@@ -1097,6 +1097,9 @@ export default function CopilotDrawer({
             <span>{t('planner.copilot.brandFooter')}</span>
           </span>
         </div>
+        <p className="mt-1 px-1 text-[11px] leading-snug text-slate-500">
+          {t('planner.copilot.aiDisclaimer')}
+        </p>
       </div>
     </div>
   );

@@ -40,7 +40,56 @@
   },
   "footer": {
     "copyright": "© 2026 TripGenie Platform. Thiết kế tinh gọn, chuẩn trải nghiệm du lịch hiện đại.",
+    "privacyPolicy": "Chính sách bảo mật",
+    "termsOfService": "Điều khoản sử dụng",
     "versionBadge": "Phiên bản 2.0 • Đồng hành du lịch Việt Nam"
+  },
+  "legal": {
+    "backHome": "Quay lại trang chủ",
+    "privacy": {
+      "metaTitle": "Chính sách bảo mật",
+      "metaDescription": "Cách TripGenie thu thập, sử dụng, bảo vệ và cho phép bạn xóa dữ liệu cá nhân.",
+      "eyebrow": "Pháp lý & Bảo vệ dữ liệu",
+      "title": "Chính sách bảo mật",
+      "updatedAt": "Cập nhật lần cuối: 30/12/2026",
+      "s1Title": "1. Dữ liệu chúng tôi thu thập",
+      "s1Items": [
+        "Thông tin tài khoản: địa chỉ email, họ tên, tên người dùng, ảnh đại diện, giới thiệu và sở thích du lịch.",
+        "Dữ liệu vị trí (GPS): chỉ được yêu cầu khi bạn tìm kiếm địa điểm quanh vị trí hiện tại và chỉ dùng trong phiên tìm kiếm đó.",
+        "Dữ liệu tương tác AI: câu hỏi và yêu cầu bạn gửi tới Cố vấn AI và Copilot để tạo gợi ý lịch trình.",
+        "Nội dung do người dùng tạo: bài viết, bình luận, đánh giá, lịch trình và ảnh/video bạn tải lên."
+      ],
+      "s2Title": "2. Mục đích xử lý & Bên thứ ba tiếp nhận",
+      "s2Intro": "Chúng tôi xử lý dữ liệu để vận hành TripGenie (xác thực tài khoản, lập lịch trình, kiểm duyệt cộng đồng và tìm kiếm). Để cung cấp dịch vụ, một phần dữ liệu có thể đi qua các nhà cung cấp sau:",
+      "s2Items": [
+        "Hạ tầng lưu trữ: Vercel (giao diện) và Render (máy chủ, cơ sở dữ liệu, bộ nhớ đệm).",
+        "Dịch vụ AI: Google Gemini API (tư vấn du lịch, hỗ trợ lịch trình và kiểm duyệt nội dung tự động). Vui lòng không nhập thông tin nhạy cảm (CCCD, số thẻ, mật khẩu) vào khung chat.",
+        "Media, email & xác thực: Cloudinary (ảnh/video tải lên), Brevo (email xác thực) và Google OAuth (đăng nhập tùy chọn).",
+        "Bản đồ & thời tiết: Open-Meteo (dự báo thời tiết) và Nominatim / OpenStreetMap (tra cứu địa chỉ)."
+      ],
+      "s3Title": "3. Chính sách Cookie",
+      "s3Body": "TripGenie chỉ sử dụng cookie chức năng thiết yếu: cookie lưu ngôn ngữ hiển thị và cookie HttpOnly phục vụ phiên đăng nhập. Hệ thống không gắn mã theo dõi quảng cáo của bên thứ ba.",
+      "s4Title": "4. Quyền của bạn đối với dữ liệu",
+      "s4Body": "Theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, bạn có quyền xem, chỉnh sửa hồ sơ hoặc tự xóa và ẩn danh hóa tài khoản trực tiếp tại trang Hồ sơ cá nhân.",
+      "profileLink": "Đi tới Cài đặt hồ sơ →",
+      "crossLink": "Xem Điều khoản sử dụng"
+    },
+    "terms": {
+      "metaTitle": "Điều khoản sử dụng",
+      "metaDescription": "Quy định về sử dụng tài khoản, nội dung cộng đồng và tính năng AI trên TripGenie.",
+      "eyebrow": "Quy định nền tảng",
+      "title": "Điều khoản sử dụng",
+      "updatedAt": "Cập nhật lần cuối: 30/12/2026",
+      "s1Title": "1. Trách nhiệm tài khoản",
+      "s1Body": "Bạn có trách nhiệm bảo mật thông tin đăng nhập và mọi hoạt động diễn ra dưới tài khoản của mình. Bạn có thể tự xóa tài khoản bất kỳ lúc nào tại trang Hồ sơ cá nhân.",
+      "s2Title": "2. Nội dung cộng đồng & Kiểm duyệt",
+      "s2Body": "Bài viết, đánh giá, bình luận và hình ảnh/video tải lên phải tuân thủ pháp luật Việt Nam, không chứa nội dung vi phạm, lừa đảo, xúc phạm hoặc xâm phạm bản quyền. TripGenie áp dụng cơ chế lọc tự động, kiểm duyệt hỗ trợ bởi AI và quản trị viên xét duyệt.",
+      "s3Title": "3. Miễn trừ trách nhiệm đối với nội dung AI",
+      "s3Body": "TripGenie cung cấp các tính năng hỗ trợ bởi Trí tuệ nhân tạo (Cố vấn AI, Copilot và lập lịch trình tự động). Mọi phản hồi, giá vé, giờ mở cửa và gợi ý từ AI chỉ mang tính tham khảo. Vui lòng kiểm tra lại thông tin thực tế tại địa điểm hoặc nhà cung cấp trước khi di chuyển.",
+      "s4Title": "4. Cập nhật điều khoản",
+      "s4Body": "Chúng tôi có thể cập nhật điều khoản này khi nền tảng phát triển thêm tính năng. Các thay đổi sẽ được công bố trực tiếp tại trang này kèm ngày cập nhật mới nhất.",
+      "crossLink": "Xem Chính sách bảo mật"
+    }
   },
   "explore": {
     "pageTitle": "Khám phá địa điểm",
@@ -982,7 +1031,18 @@
       "roleLabel": "Vai trò hệ thống",
       "roleAdmin": "Quản trị viên (Admin)",
       "roleMember": "Thành viên du lịch",
-      "logoutButton": "Đăng xuất tài khoản"
+      "logoutButton": "Đăng xuất tài khoản",
+      "deleteAccount": {
+        "title": "Xóa tài khoản",
+        "description": "Tài khoản và thông tin cá nhân của bạn sẽ bị vô hiệu hóa và ẩn danh hóa vĩnh viễn. Bạn sẽ được đăng xuất trên tất cả thiết bị.",
+        "triggerButton": "Xóa tài khoản của tôi",
+        "confirmTitle": "Xác nhận xóa tài khoản?",
+        "confirmDescription": "Hành động này không thể hoàn tác. Email, họ tên, ảnh đại diện và thông tin giới thiệu của bạn sẽ được ẩn danh hóa.",
+        "confirmButton": "Xóa vĩnh viễn",
+        "cancelButton": "Hủy",
+        "success": "Tài khoản của bạn đã được xóa và ẩn danh hóa.",
+        "error": "Không thể xóa tài khoản. Vui lòng thử lại sau."
+      }
     },
     "avatarModal": {
       "title": "Chọn ảnh đại diện",
@@ -1013,6 +1073,7 @@
     "restoring": "Đang khôi phục cuộc trò chuyện...",
     "welcomeTitle": "Xin chào! Mình là Cố vấn Du lịch TripGenie",
     "welcomeDescription": "Mình được trang bị hệ thống cẩm nang thực chiến và cơ sở dữ liệu địa điểm xác thực tại Việt Nam. Bạn cần tra cứu giá vé, lưu ý an toàn hay tìm quán ngon?",
+    "aiDisclaimer": "Bạn đang trò chuyện với Trợ lý AI của TripGenie. Thông tin mang tính tham khảo, vui lòng kiểm tra lại giá vé và giờ mở cửa thực tế.",
     "quickPromptsHeading": "Gợi ý câu hỏi nhanh",
     "inputPlaceholder": "Hỏi về địa điểm, cẩm nang, giá vé...",
     "inputAria": "Nhập câu hỏi cho trợ lý du lịch",
@@ -2100,6 +2161,7 @@
       "sendAria": "Gửi tin nhắn",
       "inputShortcutHint": "Nhấn Enter để gửi • Shift + Enter xuống dòng",
       "brandFooter": "Genie AI đồng hành",
+      "aiDisclaimer": "Bạn đang tương tác với Trợ lý AI. Đề xuất lịch trình và thông tin mang tính tham khảo.",
       "historyLoading": "Đang tải lịch sử trò chuyện...",
       "viewPlaceTitle": "Xem trên bản đồ",
       "addPlaceQuick": "Thêm vào Ngày {day}",

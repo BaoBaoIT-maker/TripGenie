@@ -40,7 +40,56 @@
   },
   "footer": {
     "copyright": "© 2026 TripGenie Platform. Thoughtfully crafted for modern travel experiences.",
+    "privacyPolicy": "Privacy Policy",
+    "termsOfService": "Terms of Service",
     "versionBadge": "Version 2.0 • Vietnam Travel Companion"
+  },
+  "legal": {
+    "backHome": "Back to Home",
+    "privacy": {
+      "metaTitle": "Privacy Policy",
+      "metaDescription": "How TripGenie collects, uses, protects, and lets you delete personal data.",
+      "eyebrow": "Legal & Data Protection",
+      "title": "Privacy Policy",
+      "updatedAt": "Last updated: December 30, 2026",
+      "s1Title": "1. Data We Collect",
+      "s1Items": [
+        "Account information: email address, full name, username, avatar image, bio, and travel preferences.",
+        "Location data (GPS): requested only when you search for nearby places; used within the active search request.",
+        "AI interaction data: questions and prompts submitted to AI Advisor and Itinerary Copilot to generate recommendations.",
+        "User-generated content: posts, comments, ratings, itineraries, and photos/videos you upload."
+      ],
+      "s2Title": "2. Purposes & Third-Party Processors",
+      "s2Intro": "We process your data strictly to operate TripGenie (authentication, trip planning, community moderation, and search). To provide the service, limited data may pass through the following third-party providers:",
+      "s2Items": [
+        "Hosting & infrastructure: Vercel (frontend) and Render (backend, database, cache).",
+        "AI services: Google Gemini API (travel advisory, itinerary assistant, and automated content moderation). Do not enter sensitive personal data such as ID numbers or payment cards into chat prompts.",
+        "Media, email & authentication: Cloudinary (uploaded images/videos), Brevo (verification emails), and Google OAuth (optional sign-in).",
+        "Maps & weather: Open-Meteo (weather forecasts) and Nominatim / OpenStreetMap (geocoding)."
+      ],
+      "s3Title": "3. Cookies",
+      "s3Body": "TripGenie only uses essential functional cookies: a language preference cookie and HttpOnly authentication cookies. We do not install third-party advertising or behavioral tracking pixels.",
+      "s4Title": "4. Your Data Rights",
+      "s4Body": "In accordance with Vietnam’s Law on Personal Data Protection 91/2025/QH15 and Decree 356/2025/ND-CP, you can view and edit your profile or permanently delete and anonymize your account directly from your Profile page.",
+      "profileLink": "Go to Profile settings →",
+      "crossLink": "Read Terms of Service"
+    },
+    "terms": {
+      "metaTitle": "Terms of Service",
+      "metaDescription": "Terms governing account use, community content, and AI-assisted features on TripGenie.",
+      "eyebrow": "Platform Rules",
+      "title": "Terms of Service",
+      "updatedAt": "Last updated: December 30, 2026",
+      "s1Title": "1. Account Responsibility",
+      "s1Body": "You are responsible for keeping your login credentials secure and for activity occurring under your account. You may delete your account at any time in your Profile settings.",
+      "s2Title": "2. Community Content & Moderation",
+      "s2Body": "Posts, reviews, comments, and uploaded media must comply with Vietnamese law and must not contain illegal, hateful, fraudulent, or infringing material. TripGenie applies automated filtering, AI-assisted moderation, and administrator review to protect the community.",
+      "s3Title": "3. AI-Generated Information Disclaimer",
+      "s3Body": "TripGenie provides AI-assisted features (AI Advisor, Itinerary Copilot, and automated trip planning). All AI-generated answers, ticket prices, opening hours, and travel recommendations are for reference only. Always verify critical details with official venues or providers before traveling.",
+      "s4Title": "4. Changes to These Terms",
+      "s4Body": "We may update these terms as the platform evolves. Continued use of TripGenie after updates are published indicates awareness of the revised terms.",
+      "crossLink": "Read Privacy Policy"
+    }
   },
   "explore": {
     "pageTitle": "Explore Places",
@@ -982,7 +1031,18 @@
       "roleLabel": "Account role",
       "roleAdmin": "Administrator",
       "roleMember": "Travel Member",
-      "logoutButton": "Sign out"
+      "logoutButton": "Sign out",
+      "deleteAccount": {
+        "title": "Delete account",
+        "description": "Your account and personal data will be permanently deactivated and anonymized. You will be signed out across all devices.",
+        "triggerButton": "Delete my account",
+        "confirmTitle": "Delete your account?",
+        "confirmDescription": "This action cannot be undone. Your email, full name, avatar, and bio will be permanently anonymized.",
+        "confirmButton": "Delete permanently",
+        "cancelButton": "Cancel",
+        "success": "Your account has been deleted and anonymized.",
+        "error": "Could not delete your account. Please try again later."
+      }
     },
     "avatarModal": {
       "title": "Choose profile photo",
@@ -1013,6 +1073,7 @@
     "restoring": "Restoring conversation...",
     "welcomeTitle": "Hi! I'm TripGenie Travel Advisor",
     "welcomeDescription": "I combine practical Vietnam travel guides with a verified local place database. Need ticket prices, safety tips, or authentic food spots?",
+    "aiDisclaimer": "You are chatting with TripGenie's AI Assistant. Responses are for reference only — please verify ticket prices and opening hours directly.",
     "quickPromptsHeading": "Quick questions",
     "inputPlaceholder": "Ask about places, local guides, ticket prices...",
     "inputAria": "Ask the travel advisor a question",
@@ -2100,6 +2161,7 @@
       "sendAria": "Send message",
       "inputShortcutHint": "Enter to send • Shift + Enter for new line",
       "brandFooter": "Powered by Genie AI",
+      "aiDisclaimer": "You are interacting with an AI Assistant. Itinerary suggestions and details are for reference only.",
       "historyLoading": "Loading chat history...",
       "viewPlaceTitle": "View on map",
       "addPlaceQuick": "Add to Day {day}",

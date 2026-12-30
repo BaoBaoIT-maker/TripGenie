@@ -4,6 +4,22 @@ import { AccountSecuritySection } from "@/features/auth/components/AccountSecuri
 
 const mockLogout = vi.fn();
 const mockMutateAsync = vi.fn();
+const mockPush = vi.fn();
+const mockRefresh = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+    refresh: mockRefresh,
+  }),
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({
+    setQueryData: vi.fn(),
+    clear: vi.fn(),
+  }),
+}));
 
 vi.mock("@/features/auth/hooks/use-auth", () => ({
   useAuth: vi.fn(() => ({

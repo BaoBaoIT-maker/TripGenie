@@ -50,7 +50,13 @@ export function Footer() {
 
         <div className="pt-6 border-t border-slate-200/80 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>{t("footer.copyright")}</p>
-          <div className="flex items-center gap-6 font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-6 font-medium">
+            <Link href="/privacy" className="hover:text-[#0194F3] transition-colors">
+              {t("footer.privacyPolicy")}
+            </Link>
+            <Link href="/terms" className="hover:text-[#0194F3] transition-colors">
+              {t("footer.termsOfService")}
+            </Link>
             <span className="text-slate-400 font-medium">
               {t("footer.versionBadge")}
             </span>

@@ -295,6 +295,9 @@ export function AdvisorDrawer({
                 </button>
               )}
             </form>
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+              {t('advisor.aiDisclaimer')}
+            </p>
           </footer>
         </Dialog.Popup>
       </Dialog.Portal>

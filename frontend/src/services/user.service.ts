@@ -25,4 +25,10 @@ export const userService = {
       body: JSON.stringify(data),
     });
   },
+
+  async deleteAccount(): Promise<{ message: string }> {
+    return apiClient<{ message: string }>('/users/me', {
+      method: 'DELETE',
+    });
+  },
 };

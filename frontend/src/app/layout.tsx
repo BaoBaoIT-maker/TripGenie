@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { Inter, Geist_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Providers } from "./providers";
 import { SiteChrome } from "@/components/common/SiteChrome";
 import { Toaster } from "@/components/ui/sonner";
-import {
-  LOCALE_COOKIE_NAME,
-  LOCALE_METADATA,
-  parseLocale,
-  type Locale,
-} from "@/i18n/config";
+import { LOCALE_METADATA } from "@/i18n/config";
 import { getMessages } from "@/i18n/core";
+import { resolveServerLocale } from "@/i18n/server";
 import { SEO_CONFIG } from "@/config/seo";
 
 const inter = Inter({
@@ -31,11 +26,6 @@ const playfair = Playfair_Display({
   subsets: ["latin", "vietnamese"],
   display: "swap",
 });
-
-async function resolveServerLocale(): Promise<Locale> {
-  const cookieStore = await cookies();
-  return parseLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
-}
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await resolveServerLocale();

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -228,7 +229,7 @@ export function AuthModal() {
       fullName: "",
       password: "",
       confirmPassword: "",
-      agreeTerms: true,
+      agreeTerms: false,
     },
   });
 
@@ -740,6 +741,46 @@ export function AuthModal() {
                 {registerForm.formState.errors.confirmPassword && (
                   <p className="text-xs text-rose-600 font-medium">
                     {registerForm.formState.errors.confirmPassword.message}
+                  </p>
+                )}
+              </div>
+
+              {/* Agree Terms & Privacy Policy */}
+              <div className="space-y-1 pt-0.5">
+                <div className="flex items-start gap-2.5">
+                  <input
+                    {...registerForm.register("agreeTerms")}
+                    type="checkbox"
+                    id="auth-modal-agree-terms"
+                    className="size-4 mt-0.5 rounded border-slate-300 text-[#0194F3] focus:ring-[#0194F3] cursor-pointer accent-[#0194F3]"
+                  />
+                  <label
+                    htmlFor="auth-modal-agree-terms"
+                    className="text-xs text-slate-600 cursor-pointer select-none leading-relaxed"
+                  >
+                    {a.fields.agreeTermsPrefix}{" "}
+                    <Link
+                      href="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#0194F3] hover:underline font-semibold"
+                    >
+                      {a.fields.termsOfService}
+                    </Link>{" "}
+                    {a.fields.and}{" "}
+                    <Link
+                      href="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#0194F3] hover:underline font-semibold"
+                    >
+                      {a.fields.privacyPolicy}
+                    </Link>
+                  </label>
+                </div>
+                {registerForm.formState.errors.agreeTerms && (
+                  <p className="text-xs text-rose-600 font-medium">
+                    {registerForm.formState.errors.agreeTerms.message}
                   </p>
                 )}
               </div>

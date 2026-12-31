@@ -53,20 +53,16 @@
       "title": "Chính sách bảo mật",
       "updatedAt": "Cập nhật lần cuối: 30/12/2026",
       "s1Title": "1. Dữ liệu chúng tôi thu thập",
-      "s1Items": [
-        "Thông tin tài khoản: địa chỉ email, họ tên, tên người dùng, ảnh đại diện, giới thiệu và sở thích du lịch.",
-        "Dữ liệu vị trí (GPS): chỉ được yêu cầu khi bạn tìm kiếm địa điểm quanh vị trí hiện tại và chỉ dùng trong phiên tìm kiếm đó.",
-        "Dữ liệu tương tác AI: câu hỏi và yêu cầu bạn gửi tới Cố vấn AI và Copilot để tạo gợi ý lịch trình.",
-        "Nội dung do người dùng tạo: bài viết, bình luận, đánh giá, lịch trình và ảnh/video bạn tải lên."
-      ],
+      "s1Item1": "Thông tin tài khoản: địa chỉ email, họ tên, tên người dùng, ảnh đại diện, giới thiệu và sở thích du lịch.",
+      "s1Item2": "Dữ liệu vị trí (GPS): chỉ được yêu cầu khi bạn tìm kiếm địa điểm quanh vị trí hiện tại và chỉ dùng trong phiên tìm kiếm đó.",
+      "s1Item3": "Dữ liệu tương tác AI: câu hỏi và yêu cầu bạn gửi tới Cố vấn AI và Copilot để tạo gợi ý lịch trình.",
+      "s1Item4": "Nội dung do người dùng tạo: bài viết, bình luận, đánh giá, lịch trình và ảnh/video bạn tải lên.",
       "s2Title": "2. Mục đích xử lý & Bên thứ ba tiếp nhận",
       "s2Intro": "Chúng tôi xử lý dữ liệu để vận hành TripGenie (xác thực tài khoản, lập lịch trình, kiểm duyệt cộng đồng và tìm kiếm). Để cung cấp dịch vụ, một phần dữ liệu có thể đi qua các nhà cung cấp sau:",
-      "s2Items": [
-        "Hạ tầng lưu trữ: Vercel (giao diện) và Render (máy chủ, cơ sở dữ liệu, bộ nhớ đệm).",
-        "Dịch vụ AI: Google Gemini API (tư vấn du lịch, hỗ trợ lịch trình và kiểm duyệt nội dung tự động). Vui lòng không nhập thông tin nhạy cảm (CCCD, số thẻ, mật khẩu) vào khung chat.",
-        "Media, email & xác thực: Cloudinary (ảnh/video tải lên), Brevo (email xác thực) và Google OAuth (đăng nhập tùy chọn).",
-        "Bản đồ & thời tiết: Open-Meteo (dự báo thời tiết) và Nominatim / OpenStreetMap (tra cứu địa chỉ)."
-      ],
+      "s2Item1": "Hạ tầng lưu trữ: Vercel (giao diện) và Render (máy chủ, cơ sở dữ liệu, bộ nhớ đệm).",
+      "s2Item2": "Dịch vụ AI: Google Gemini API (tư vấn du lịch, hỗ trợ lịch trình và kiểm duyệt nội dung tự động). Vui lòng không nhập thông tin nhạy cảm (CCCD, số thẻ, mật khẩu) vào khung chat.",
+      "s2Item3": "Media, email & xác thực: Cloudinary (ảnh/video tải lên), Brevo (email xác thực) và Google OAuth (đăng nhập tùy chọn).",
+      "s2Item4": "Bản đồ & thời tiết: Open-Meteo (dự báo thời tiết) và Nominatim / OpenStreetMap (tra cứu địa chỉ).",
       "s3Title": "3. Chính sách Cookie",
       "s3Body": "TripGenie chỉ sử dụng cookie chức năng thiết yếu: cookie lưu ngôn ngữ hiển thị và cookie HttpOnly phục vụ phiên đăng nhập. Hệ thống không gắn mã theo dõi quảng cáo của bên thứ ba.",
       "s4Title": "4. Quyền của bạn đối với dữ liệu",

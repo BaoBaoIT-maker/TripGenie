@@ -53,20 +53,16 @@
       "title": "Privacy Policy",
       "updatedAt": "Last updated: December 30, 2026",
       "s1Title": "1. Data We Collect",
-      "s1Items": [
-        "Account information: email address, full name, username, avatar image, bio, and travel preferences.",
-        "Location data (GPS): requested only when you search for nearby places; used within the active search request.",
-        "AI interaction data: questions and prompts submitted to AI Advisor and Itinerary Copilot to generate recommendations.",
-        "User-generated content: posts, comments, ratings, itineraries, and photos/videos you upload."
-      ],
+      "s1Item1": "Account information: email address, full name, username, avatar image, bio, and travel preferences.",
+      "s1Item2": "Location data (GPS): requested only when you search for nearby places; used within the active search request.",
+      "s1Item3": "AI interaction data: questions and prompts submitted to AI Advisor and Itinerary Copilot to generate recommendations.",
+      "s1Item4": "User-generated content: posts, comments, ratings, itineraries, and photos/videos you upload.",
       "s2Title": "2. Purposes & Third-Party Processors",
       "s2Intro": "We process your data strictly to operate TripGenie (authentication, trip planning, community moderation, and search). To provide the service, limited data may pass through the following third-party providers:",
-      "s2Items": [
-        "Hosting & infrastructure: Vercel (frontend) and Render (backend, database, cache).",
-        "AI services: Google Gemini API (travel advisory, itinerary assistant, and automated content moderation). Do not enter sensitive personal data such as ID numbers or payment cards into chat prompts.",
-        "Media, email & authentication: Cloudinary (uploaded images/videos), Brevo (verification emails), and Google OAuth (optional sign-in).",
-        "Maps & weather: Open-Meteo (weather forecasts) and Nominatim / OpenStreetMap (geocoding)."
-      ],
+      "s2Item1": "Hosting & infrastructure: Vercel (frontend) and Render (backend, database, cache).",
+      "s2Item2": "AI services: Google Gemini API (travel advisory, itinerary assistant, and automated content moderation). Do not enter sensitive personal data such as ID numbers or payment cards into chat prompts.",
+      "s2Item3": "Media, email & authentication: Cloudinary (uploaded images/videos), Brevo (verification emails), and Google OAuth (optional sign-in).",
+      "s2Item4": "Maps & weather: Open-Meteo (weather forecasts) and Nominatim / OpenStreetMap (geocoding).",
       "s3Title": "3. Cookies",
       "s3Body": "TripGenie only uses essential functional cookies: a language preference cookie and HttpOnly authentication cookies. We do not install third-party advertising or behavioral tracking pixels.",
       "s4Title": "4. Your Data Rights",

@@ -28,7 +28,7 @@ export function LegalDocument({ type }: LegalDocumentProps) {
           <section className="space-y-3 text-sm leading-relaxed text-foreground/90">
             <h2 className="text-lg font-bold text-foreground">{privacy.s1Title}</h2>
             <ul className="list-disc space-y-1.5 pl-5">
-              {privacy.s1Items.map((item) => (
+              {[privacy.s1Item1, privacy.s1Item2, privacy.s1Item3, privacy.s1Item4].map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
@@ -38,7 +38,7 @@ export function LegalDocument({ type }: LegalDocumentProps) {
             <h2 className="text-lg font-bold text-foreground">{privacy.s2Title}</h2>
             <p>{privacy.s2Intro}</p>
             <ul className="list-disc space-y-1.5 pl-5">
-              {privacy.s2Items.map((item) => (
+              {[privacy.s2Item1, privacy.s2Item2, privacy.s2Item3, privacy.s2Item4].map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
